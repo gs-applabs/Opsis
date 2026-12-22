@@ -489,6 +489,12 @@ internal static class Program
                 Verify(overflow.Overflow&&overflow.Offset==overflow.MaxOffset&&overflow.Position(1000)==overflow.End,"deskstrip overflow end reachable without moving owner");
                 Verify(overflow.Direction(0)==-1&&overflow.Direction(399)==1&&!overflow.Contains(0)&&!overflow.Contains(399),"deskstrip overflow gutters are not item targets");
                 Verify(MotionDesk.Widgets.DeskStripEdge.Viewport(1000,400,-100).Offset==0,"deskstrip negative scroll clamped");
+                Verify(MotionDesk.Widgets.DeskStripEdge.MayDragScroll(1,1000,null)&&
+                    !MotionDesk.Widgets.DeskStripEdge.MayDragScroll(1,1249,1000)&&
+                    MotionDesk.Widgets.DeskStripEdge.MayDragScroll(1,1250,1000),
+                    "deskstrip drag edge scroll rate limited");
+                Verify(!MotionDesk.Widgets.DeskStripEdge.MayDragScroll(0,1250,1000)&&
+                    !MotionDesk.Widgets.DeskStripEdge.MayDragScroll(1,900,1000),"deskstrip drag edge invalid direction and clock rejected");
                 foreach(var orientation in new[]{MotionDesk.Widgets.DockPosition.Bottom,MotionDesk.Widgets.DockPosition.Left})
                 {
                     var config=new MotionDesk.Widgets.DeskStripSettings{Position=orientation,ShowRunning=false,Magnify=false,IconSize=64,
@@ -500,7 +506,21 @@ internal static class Program
                     Verify(view.Overflow&&screen.Contains(dockWindow.Bounds),"actual "+orientation+" dock clipped to monitor work area");
                     var edgePoint=vertical?new Point(dockWindow.Width/2,1):new Point(1,dockWindow.Height/2);
                     Verify(dockWindow.HitTest(edgePoint)==-1&&dockWindow.InsertionIndex(edgePoint)==-1,"actual "+orientation+" arrow gutter cannot activate or drop item");
+                    Point At(double axis)=>vertical?new Point(dockWindow.Width/2,(int)axis):new Point((int)axis,dockWindow.Height/2);
+                    var first=At(view.Position(10+64*1.32/2));
+                    var second=At(view.Position(10+64*1.32*1.5));
+                    dockWindow.BeginPointerGesture(first,MouseButtons.Left);
+                    Verify(dockWindow.CompletePointerGesture(second,MouseButtons.Left)==null,"actual "+orientation+" different release item rejected");
+                    dockWindow.BeginPointerGesture(first,MouseButtons.Left);
+                    Verify(dockWindow.CompletePointerGesture(first,MouseButtons.Left)?.Key==config.Paths[0],"actual "+orientation+" exact pressed item retained");
+                    Verify(dockWindow.CompletePointerGesture(first,MouseButtons.Left)==null,"actual "+orientation+" release token consumed once");
+                    dockWindow.BeginPointerGesture(edgePoint,MouseButtons.Left);
+                    Verify(dockWindow.CompletePointerGesture(first,MouseButtons.Left)==null,"actual "+orientation+" gutter press cannot activate item");
+                    dockWindow.BeginPointerGesture(first,MouseButtons.Left);
                     Verify(dockWindow.ScrollItems(1)&&dockWindow.ScrollViewport.Offset>0,"actual "+orientation+" scrolling reaches later items");
+                    Verify(dockWindow.CompletePointerGesture(first,MouseButtons.Left)==null,"actual "+orientation+" scroll invalidates prior press");
+                    var beforeDrag=dockWindow.ScrollViewport.Offset;
+                    Verify(!dockWindow.DragScrollAt(At(view.End+1),1000)&&dockWindow.ScrollViewport.Offset==beforeDrag,"actual "+orientation+" edge scrolling requires admitted drag");
                     int moves=0;while(moves++<150&&dockWindow.ScrollItems(1)){}
                     Verify(Math.Abs(dockWindow.ScrollViewport.Offset-dockWindow.ScrollViewport.MaxOffset)<.01&&!dockWindow.ScrollItems(1),
                         "actual "+orientation+" scroll stops at real extent");

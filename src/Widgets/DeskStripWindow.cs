@@ -82,7 +82,11 @@ namespace MotionDesk.Widgets
         private double _scrollOffset;
         private int _hoverIndex = -1;
         private int _dropIndex = -1;
-        private Point _dragStart; private int _dragIndex = -1;
+        private Point _dragStart;
+        internal readonly record struct PointerTarget(string? Key,int Direction,MouseButtons Button);
+        private PointerTarget? _pressedTarget;
+        private long? _lastDragScroll;
+        private bool _sourceDragActive;
         private bool _shown, _hiddenByAutoHide, _hiddenByFullscreen;
         private long _lastInside = Environment.TickCount64;
         private Point _slideFrom, _slideTo; private double _slideT = 1;
@@ -260,6 +264,7 @@ namespace MotionDesk.Widgets
         {
             if (!MirrorPresent || _hiddenByAutoHide || _hiddenByFullscreen)
             {
+                _pressedTarget=null;
                 HidePopup();
                 _mouse = null;
                 _hoverIndex = -1;
@@ -398,7 +403,17 @@ namespace MotionDesk.Widgets
             _items.Clear(); _items.AddRange(list);
             PruneIconCaches();
             UpdateActiveFlags();
-            return !before.SequenceEqual(_items.Select(item => item.Key), StringComparer.OrdinalIgnoreCase);
+            bool changed=!before.SequenceEqual(_items.Select(item=>item.Key),StringComparer.OrdinalIgnoreCase);
+            if(changed)
+            {
+                // A pointer press must not migrate to a new item after a poll,
+                // or let the old hover preview refer to another window.
+                _pressedTarget=null;
+                _hoverIndex=-1;
+                _mouse=null;
+                HidePopup();
+            }
+            return changed;
         }
 
         private static void ReleaseItemIcon(Item item)
@@ -549,15 +564,18 @@ namespace MotionDesk.Widgets
                 : "All dock items fit / Όλα τα στοιχεία χωρούν";
         }
 
-        internal bool ScrollItems(int direction)
+        internal bool ScrollItems(int direction) => ScrollItemsCore(direction,false);
+
+        private bool ScrollItemsCore(int direction,bool duringDrag)
         {
-            if(_dockResourcesReleased||_dragActive||_contextOpen||direction==0)return false;
+            if(_dockResourcesReleased||(!duringDrag&&(_dragActive||_sourceDragActive))||
+                _contextOpen||direction==0||!MirrorPresent||RuntimeSessionPolicy.IsTerminating)return false;
             var view=ScrollViewport;
             if(!view.Overflow)return false;
             double offset=Math.Clamp(view.Offset+Math.Sign(direction)*Cell*3,0,view.MaxOffset);
             if(Math.Abs(offset-view.Offset)<.01)return false;
             _scrollOffset=offset;
-            _hoverIndex=-1;_mouse=null;_dragIndex=-1;
+            _hoverIndex=-1;_mouse=null;_pressedTarget=null;_dropIndex=-1;
             HidePopup();
             UpdateScrollDescription();
             Invalidate();
@@ -585,12 +603,13 @@ namespace MotionDesk.Widgets
             // Yield existing bars before any visible movement, not one tick
             // after overlap. The existing bar timer will resolve placement.
             ShellAuthorityManager.YieldToDock(Visible ? Rectangle.Union(Bounds, r) : r);
+            if(Size!=r.Size||Location!=r.Location)_pressedTarget=null;
             Size = r.Size;
             var view=ScrollViewport;
             if(Math.Abs(view.Offset-_scrollOffset)>.01)
             {
                 _scrollOffset=view.Offset;
-                _hoverIndex=-1;_mouse=null;_dragIndex=-1;
+                _hoverIndex=-1;_mouse=null;_pressedTarget=null;_dropIndex=-1;
                 HidePopup();
             }
             UpdateScrollDescription();
@@ -666,8 +685,8 @@ namespace MotionDesk.Widgets
             }
             bool inside=Bounds.Contains(p)||DeskStripEdge.KeepAliveArea(area,shown,_s.Position).Contains(p);
             bool popup=_popup is { Visible:true };
-            if(inside||popup||_contextOpen||_dragActive)_lastInside=now;
-            else if(DeskStripEdge.ShouldHide(inside,popup,_contextOpen,_dragActive,now,_lastInside))
+            if(inside||popup||_contextOpen||_dragActive||_sourceDragActive)_lastInside=now;
+            else if(DeskStripEdge.ShouldHide(inside,popup,_contextOpen,_dragActive||_sourceDragActive,now,_lastInside))
             {
                 _hiddenByAutoHide=true;
                 UpdateDockVisibility();
@@ -924,13 +943,16 @@ namespace MotionDesk.Widgets
             _mouse = e.Location;
             int idx = HitTest(e.Location);
             if (idx != _hoverIndex) { _hoverIndex = idx; HidePopup(); if (idx >= 0) { _hoverTimer.Stop(); _hoverTimer.Start(); } }
-            if (e.Button == MouseButtons.Left && _dragIndex >= 0 && _dragIndex < _items.Count && _items[_dragIndex].Pinned)
+            if(e.Button==MouseButtons.Left&&_pressedTarget is {Button:MouseButtons.Left,Key:string key}&&
+                _items.Any(item=>item.Pinned&&string.Equals(item.Key,key,StringComparison.OrdinalIgnoreCase))&&
+                (Math.Abs(e.X-_dragStart.X)>=SystemInformation.DragSize.Width||Math.Abs(e.Y-_dragStart.Y)>=SystemInformation.DragSize.Height))
             {
-                if (Math.Abs(e.X - _dragStart.X) >= SystemInformation.DragSize.Width || Math.Abs(e.Y - _dragStart.Y) >= SystemInformation.DragSize.Height)
+                _pressedTarget=null;_sourceDragActive=true;HidePopup();
+                try{DoDragDrop(new DataObject(ReorderFormat,key),DragDropEffects.Move);}
+                finally
                 {
-                    int from = _dragIndex; _dragIndex = -1; _dragActive = true; HidePopup();
-                    DoDragDrop(new DataObject(ReorderFormat, _items[from].Key), DragDropEffects.Move);
-                    _dragActive = false; _dropIndex = -1; Invalidate();
+                    _sourceDragActive=false;_dragActive=false;_lastDragScroll=null;_dropIndex=-1;_pressedTarget=null;
+                    if(!IsDisposed)Invalidate();
                 }
             }
             StartAnim();
@@ -950,24 +972,48 @@ namespace MotionDesk.Widgets
             if(e.Delta!=0)ScrollItems(-Math.Sign(e.Delta));
         }
 
+        private PointerTarget? TargetAt(Point point,MouseButtons button)
+        {
+            if(!ClientRectangle.Contains(point)||button is not (MouseButtons.Left or MouseButtons.Middle or MouseButtons.Right))return null;
+            int direction=ScrollViewport.Direction(Vertical?point.Y:point.X);
+            if(direction!=0)return button==MouseButtons.Left?new PointerTarget(null,direction,button):null;
+            int idx=HitTest(point);
+            return idx>=0&&idx<_items.Count?new PointerTarget(_items[idx].Key,0,button):null;
+        }
+
+        internal void BeginPointerGesture(Point point,MouseButtons button)
+        {
+            _pressedTarget=TargetAt(point,button);
+            _dragStart=point;
+        }
+
+        internal PointerTarget? CompletePointerGesture(Point point,MouseButtons button)
+        {
+            var pressed=_pressedTarget;_pressedTarget=null;
+            var release=TargetAt(point,button);
+            return pressed.HasValue&&release.HasValue&&pressed.Value.Direction==release.Value.Direction&&
+                pressed.Value.Button==release.Value.Button&&string.Equals(pressed.Value.Key,release.Value.Key,StringComparison.OrdinalIgnoreCase)
+                ?pressed:null;
+        }
+
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
-            if (e.Button == MouseButtons.Left) { _dragIndex = HitTest(e.Location); _dragStart = e.Location; }
+            BeginPointerGesture(e.Location,e.Button);
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
-            _dragIndex = -1;
-            int direction=ScrollViewport.Direction(Vertical?e.Y:e.X);
-            if(e.Button==MouseButtons.Left&&direction!=0){ScrollItems(direction);return;}
-            int idx = HitTest(e.Location);
-            if (idx < 0 || idx >= _items.Count) return;
+            if(CompletePointerGesture(e.Location,e.Button) is not {} target||
+                _dockResourcesReleased||!MirrorPresent||RuntimeSessionPolicy.IsTerminating)return;
+            if(target.Direction!=0){ScrollItems(target.Direction);return;}
+            var item=_items.FirstOrDefault(x=>string.Equals(x.Key,target.Key,StringComparison.OrdinalIgnoreCase));
+            if(item==null)return;
             HidePopup();
-            if (e.Button == MouseButtons.Left) ActivateItem(_items[idx]);
-            else if (e.Button == MouseButtons.Middle) Launch(_items[idx], admin: false);
-            else if (e.Button == MouseButtons.Right) ShowMenu(_items[idx], e.Location);
+            if(e.Button==MouseButtons.Left)ActivateItem(item);
+            else if(e.Button==MouseButtons.Middle)Launch(item,admin:false);
+            else if(e.Button==MouseButtons.Right)ShowMenu(item,e.Location);
         }
 
         /// <summary>Κλικ: αν τρέχει → ενεργοποίηση (ή ελαχιστοποίηση αν είναι ήδη το μοναδικό ενεργό, κύκλος ανάμεσα σε πολλά), αλλιώς εκκίνηση.</summary>
@@ -1198,7 +1244,7 @@ namespace MotionDesk.Widgets
         private void ShowPopupForHover()
         {
             if (_dockResourcesReleased || RuntimeSessionPolicy.IsTerminating || !Visible ||
-                _hoverIndex < 0 || _hoverIndex >= _items.Count || _dragActive || _contextOpen) return;
+                _hoverIndex < 0 || _hoverIndex >= _items.Count || _dragActive || _sourceDragActive || _contextOpen) return;
             var it = _items[_hoverIndex];
             _popup ??= new DockPopup(_s.LabelFontScalePercent);
             var windows = it.Windows.Take(_s.ShowPreviews && !Low ? 3 : 0).ToList();
@@ -1228,29 +1274,55 @@ namespace MotionDesk.Widgets
         protected override void OnDragEnter(DragEventArgs e)
         {
             base.OnDragEnter(e);
-            e.Effect = e.Data?.GetDataPresent(ReorderFormat) == true ? DragDropEffects.Move
-                     : e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
-            _dragActive = true;
+            e.Effect=AllowedDrop(e);
+            _dragActive=e.Effect!=DragDropEffects.None;
+            _lastDragScroll=null;
+        }
+
+        private static DragDropEffects AllowedDrop(DragEventArgs e)
+        {
+            var wanted=e.Data?.GetDataPresent(ReorderFormat)==true?DragDropEffects.Move:
+                e.Data?.GetDataPresent(DataFormats.FileDrop)==true?DragDropEffects.Copy:DragDropEffects.None;
+            return (e.AllowedEffect&wanted)!=0?wanted:DragDropEffects.None;
+        }
+
+        internal bool DragScrollAt(Point point,long now)
+        {
+            if(!_dragActive||!ClientRectangle.Contains(point))return false;
+            int direction=ScrollViewport.Direction(Vertical?point.Y:point.X);
+            if(direction==0){_lastDragScroll=null;return false;}
+            if(!DeskStripEdge.MayDragScroll(direction,now,_lastDragScroll))return false;
+            _lastDragScroll=now;
+            return ScrollItemsCore(direction,true);
         }
 
         protected override void OnDragOver(DragEventArgs e)
         {
             base.OnDragOver(e);
-            _dropIndex = InsertionIndex(PointToClient(new Point(e.X, e.Y)));
-            e.Effect=_dropIndex<0?DragDropEffects.None:
-                e.Data?.GetDataPresent(ReorderFormat)==true?DragDropEffects.Move:
-                e.Data?.GetDataPresent(DataFormats.FileDrop)==true?DragDropEffects.Copy:DragDropEffects.None;
+            var allowed=AllowedDrop(e);
+            var point=PointToClient(new Point(e.X,e.Y));
+            _dragActive=allowed!=DragDropEffects.None;
+            if(_dragActive)DragScrollAt(point,Environment.TickCount64);
+            _dropIndex=_dragActive?InsertionIndex(point):-1;
+            // Gutters navigate only. They are never a drop destination.
+            e.Effect=_dropIndex<0?DragDropEffects.None:allowed;
             Invalidate();
         }
 
-        protected override void OnDragLeave(EventArgs e) { base.OnDragLeave(e); _dropIndex = -1; _dragActive = false; Invalidate(); }
+        protected override void OnDragLeave(EventArgs e)
+        {
+            base.OnDragLeave(e);_dropIndex=-1;_dragActive=false;_lastDragScroll=null;Invalidate();
+        }
 
         protected override void OnDragDrop(DragEventArgs e)
         {
             base.OnDragDrop(e);
             int at = InsertionIndex(PointToClient(new Point(e.X, e.Y)));
-            _dropIndex = -1; _dragActive = false;
-            if(at<0||!MirrorPresent){Invalidate();return;}
+            var allowed=AllowedDrop(e);
+            _dropIndex=-1;_dragActive=false;_lastDragScroll=null;_pressedTarget=null;
+            if(at<0||allowed==DragDropEffects.None||!MirrorPresent||RuntimeSessionPolicy.IsTerminating)
+            {e.Effect=DragDropEffects.None;Invalidate();return;}
+            e.Effect=allowed;
             if (e.Data?.GetData(ReorderFormat) is string key) MovePinned(key, at);
             else if (e.Data?.GetData(DataFormats.FileDrop) is string[] files) AddFiles(files, at);
             Invalidate();

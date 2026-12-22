@@ -75,6 +75,10 @@ internal static class DeskStripEdge
         };
     }
 
+    internal const long DragScrollDelayMs=250;
+    internal static bool MayDragScroll(int direction,long now,long? last) =>
+        direction!=0 && (!last.HasValue || (now>=last.Value && now-last.Value>=DragScrollDelayMs));
+
     internal const long HideDelayMs=650;
     internal static bool ShouldHide(bool inCorridor,bool popup,bool context,bool dragging,long now,long lastInside) =>
         !inCorridor&&!popup&&!context&&!dragging&&now>=lastInside&&now-lastInside>=HideDelayMs;

@@ -3074,6 +3074,38 @@
       "validation": "P118 exact 256 PASS and structural gates successful, P119 exact CI in progress at preflight. Six pure geometry assertions and ten actual isolated dock assertions plus two actual painter captures authored; exact execution pending.",
       "limitations": "No real multi-monitor, mixed-DPI, wheel delivery to no-activate native surface or screen-reader navigation acceptance. Drag scrolling across pages and full keyboard accessibility remain open; current actual renderer captures are isolated fixtures, not a native screen photo. No wallpaper changes.",
       "assetRights": "Existing first-party icons/fallback and original arrow geometry; no copied assets."
+    },
+    {
+      "id": "R5-P121-DESKSTRIP-POINTER-IDENTITY",
+      "kind": "design",
+      "target": "DeskStrip overflow pointer identity, safe drop gutters and drag edge navigation",
+      "paths": [
+        "src/Widgets/DeskStripEdge.cs",
+        "src/Widgets/DeskStripWindow.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50968778648/artifacts/17510475101",
+          "type": "P120 exact actual overflow painter; horizontal fixture inspected, clipped content and arrow states visible",
+          "version": "a7a04a13c997b1d6a6d525a2d420cfa071fc7304"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/a7a04a13c997b1d6a6d525a2d420cfa071fc7304/src/Widgets/DeskStripWindow.cs",
+          "type": "Existing pointer, drag/drop, hover, scroll and pin identity owner",
+          "version": "a7a04a13c997b1d6a6d525a2d420cfa071fc7304"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/desktop/winforms/advanced/drag-and-drop-operations-and-clipboard-support",
+          "type": "Microsoft WinForms drag/drop event lifecycle, reviewed 2026-12-22",
+          "version": "2025-11-11"
+        }
+      ],
+      "decisions": "Preserve P120 actual painter and gutter geometry. Bind pointer release to exact pressed key/button or arrow, consume once, cancel after geometry or scroll or membership change, clear stale hover. Use existing drag-over events for rate-limited scrolling; gutters remain forbidden drop targets; intersect requested and allowed effects. No new timer or hook.",
+      "validation": "P120 exact UI 276 PASS, all four workflows passed; inspected actual horizontal painter capture. Fourteen new scoped assertions authored, exact CI pending.",
+      "limitations": "No real mouse capture-loss, cross-monitor drag delivery or accessibility certification; drag-scroll timing depends on native DragOver callbacks. Fixtures do not launch programs. No wallpapers.",
+      "assetRights": "Existing first-party geometry, no new assets."
     }
   ]
 }
