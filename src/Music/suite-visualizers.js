@@ -413,6 +413,7 @@ return {
    const cx=w/2,cy=h/2,base=Math.min(w,h),bass=level(f,0,20);
    const line=(points,color,width=1)=>{c.strokeStyle=color;c.lineWidth=width;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();};
 
+   if(['cymaticPlate','spectralPrism','ferrofluid','sonicMechanism'].includes(mode))p=Array.from({length:4},(_,i)=>p[i%p.length]);
    // Distinct reduced-quality CPU paths: preserve the defining mechanism,
    // not an unrelated legacy animation. Each has bounded drawing work.
    if(mode==='cymaticPlate'){
@@ -433,7 +434,7 @@ return {
     const g=c.createRadialGradient(cx-r*.26,cy-r*.29,0,cx,cy,r*1.15);g.addColorStop(0,p[3]);g.addColorStop(.18,p[2]);g.addColorStop(.42,p[0]);g.addColorStop(.65,p[1]);g.addColorStop(.9,p[2]);g.addColorStop(1,p[0]);c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=g;c.fill();c.strokeStyle=rgba(p[3],.7);c.stroke();return;
    }
    if(mode==='sonicMechanism'){
-    const r=base*.225;for(let k=0;k<3;k++){const x=cx+(k===0?-r*.84:k===1?r*.84:0),y=cy+(k===2?r*1.42:-r*.14),rr=r*(k===2?.76:1),teeth=k===2?14:18,a=(k===1?-1:1)*phase*(1+bass)*18/teeth;c.save();c.translate(x,y);c.rotate(a);const g=c.createLinearGradient(-rr,-rr,rr,rr);g.addColorStop(0,p[1]);g.addColorStop(.4,p[3]);g.addColorStop(.56,p[2]);g.addColorStop(1,p[0]);c.fillStyle=g;c.beginPath();for(let i=0;i<teeth*4;i++){const theta=i/(teeth*4)*Math.PI*2,rad=rr*(i%4===0||i%4===3?.85:1);i?c.lineTo(rad*Math.cos(theta),rad*Math.sin(theta)):c.moveTo(rad*Math.cos(theta),rad*Math.sin(theta));}c.closePath();c.moveTo(rr*.57,0);c.arc(0,0,rr*.57,0,Math.PI*2,true);c.fill('evenodd');for(let i=0;i<6;i++){const th=i*Math.PI/3;c.lineWidth=Math.max(1,rr*.10);c.strokeStyle=p[2];c.beginPath();c.moveTo(Math.cos(th)*rr*.2,Math.sin(th)*rr*.2);c.lineTo(Math.cos(th)*rr*.6,Math.sin(th)*rr*.6);c.stroke();}c.strokeStyle=p[3];c.lineWidth=Math.max(1,rr*.035);c.beginPath();c.arc(0,0,rr*.23,0,Math.PI*2);c.stroke();c.restore();}return;
+    const r=Math.min(base*.225,w*.18);for(let k=0;k<3;k++){const x=cx+r*(k===0?-1.56:k===1?.156:1.49),y=cy,rr=r*(k===0?1:k===1?.875:.646),teeth=k===0?18:k===1?16:12,a=(k===1?-1:1)*phase*(1+bass)*18/teeth;c.save();c.translate(x,y);c.rotate(a);const g=c.createLinearGradient(-rr,-rr,rr,rr);g.addColorStop(0,p[1]);g.addColorStop(.4,p[3]);g.addColorStop(.56,p[2]);g.addColorStop(1,p[0]);c.fillStyle=g;c.beginPath();for(let i=0;i<teeth*4;i++){const theta=i/(teeth*4)*Math.PI*2,rad=rr*(i%4===0||i%4===3?.85:1);i?c.lineTo(rad*Math.cos(theta),rad*Math.sin(theta)):c.moveTo(rad*Math.cos(theta),rad*Math.sin(theta));}c.closePath();c.moveTo(rr*.57,0);c.arc(0,0,rr*.57,0,Math.PI*2,true);c.fill('evenodd');for(let i=0;i<6;i++){const th=i*Math.PI/3;c.lineWidth=Math.max(1,rr*.10);c.strokeStyle=p[2];c.beginPath();c.moveTo(Math.cos(th)*rr*.2,Math.sin(th)*rr*.2);c.lineTo(Math.cos(th)*rr*.6,Math.sin(th)*rr*.6);c.stroke();}c.strokeStyle=p[3];c.lineWidth=Math.max(1,rr*.035);c.beginPath();c.arc(0,0,rr*.23,0,Math.PI*2);c.stroke();c.restore();}return;
    }
    if(mode==='waterfall'){
     for(let i=0;i<bands;i++)history[head*bands+i]=Math.round(255*level(f,i,bands));
@@ -517,6 +518,18 @@ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);}
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=rot(.61)*p*2.03+vec2(5.1,1.7);a*=.5;}return v;}
 vec3 ramp(float t){t=clamp(t,0.,1.);return t<.34?mix(palette[0]*.15,palette[1],t/.34):t<.67?mix(palette[1],palette[2],(t-.34)/.33):mix(palette[2],mix(palette[3],vec3(1),.6),(t-.67)/.33);}
+// Bounded signed-distance surface for a stylised ferrofluid sample.
+float softUnion(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
+float spike(vec3 p,float h,float r){float y=clamp(p.y/h,0.,1.);return max(max(-p.y,p.y-h),(length(p.xz)-mix(r,.018,pow(y,.7)))*.65)-.012;}
+float fluidSurface(vec3 v,float t,float bass,float mid){
+ float rr=length(v.xz),a=atan(v.z,v.x);
+ float disk=length(max(vec2(rr-.77,abs(v.y+.095)-.08),0.))+min(max(rr-.77,abs(v.y+.095)-.08),0.)-.055;
+ float angle=mod(a+t*.20+PI/9.,2.*PI/9.)-PI/9.;
+ vec2 folded=vec2(rr*cos(angle)-.49,rr*sin(angle));
+ float ring=spike(vec3(folded.x,v.y+.035,folded.y),.36+.32*bass+.09*sin(t*1.1+a*3.),.14+.025*mid);
+ float center=spike(vec3(v.x,v.y+.035,v.z),.43+.32*mid+.09*sin(t*.9),.21);
+ return softUnion(softUnion(disk,ring,.07),center,.10);
+}
 void main(){
  vec2 uv=gl_FragCoord.xy/size,p=(2.*gl_FragCoord.xy-size)/min(size.x,size.y);
  float bass=audio.x,mid=audio.y,high=audio.z,wave=audio.w;
@@ -609,30 +622,32 @@ void main(){
    col+=dispersion*(.75+1.4*mid);
    opacity=clamp(glass*.43+rim*.82+incidence*.9+rays*.72+internalRay*.4,0.,.96);
  }else if(mode==5){
-   // Reflective ferrofluid: heightfield peaks, normal-based environment lighting.
-   vec2 q=p*1.10;float r=length(q),a=atan(q.y,q.x);
-   float envelope=1.-smoothstep(.62,.95,r);
-   float peak=pow(.5+.5*cos(a*9.+t*.55+2.*r),8.);
-   float radius=.65+.11*bass+.09*peak;
-   float mask=1.-smoothstep(radius-.025,radius+.015,r);
-   float ring=exp(-pow((r-.45-.07*sin(t*.8))/max(.09,.17-.05*mid),2.));
-   float z=mask*(.40*sqrt(max(0.,1.-r*r/(radius*radius)))+ring*peak*(.22+.42*bass));
-   float angular=sin(a*9.+t*.55+2.*r),radial=sin(r*18.-t*.8);
-   vec3 n=normalize(vec3(q.x*(1.2+ring*peak*4.)-sin(a)*angular*ring*(.55+bass),q.y*(1.2+ring*peak*4.)+cos(a)*angular*ring*(.55+bass),.5+z+radial*.06));
-   vec3 refl=reflect(vec3(0.,0.,-1.),n);
-   float strip=pow(max(0.,1.-abs(refl.x+.24)),16.)*smoothstep(-.9,.7,refl.y);
-   float rim=pow(1.-clamp(n.z,0.,1.),2.);
-   float glint=pow(max(0.,dot(n,normalize(vec3(-.4,.65,1.)))),28.);
-   float bands=.5+.5*cos(refl.y*11.+refl.x*3.+t*.2);
-   col=palette[0]*.5+palette[1]*(.3+bands*.65)+palette[2]*(strip*1.8+rim*.65)+palette[3]*glint*(1.2+.65*high);
-   col*=.55+.45*envelope;opacity=mask*.96;
+   // Bounded 3D distance-field raymarch. Actual occluding peaks, finite-difference
+   // surface normals, environment strips and a soft contact shadow.
+   vec3 target=vec3(0.,.16,0.),eye=vec3(1.7,1.65,2.7),fw=normalize(target-eye),rt=normalize(cross(fw,vec3(0,1,0))),up=cross(rt,fw);
+   vec3 origin=eye+(rt*p.x+up*p.y)*.96,dir=fw;
+   float travel=0.;vec3 pos=origin;bool hit=false;
+   for(int i=0;i<64;i++){pos=origin+dir*travel;float d=fluidSurface(pos,t,bass,mid);if(d<.003){hit=true;break;}travel+=max(.006,d*.8);if(travel>6.)break;}
+   if(hit){
+    const float e=.004;vec3 n=normalize(vec3(fluidSurface(pos+vec3(e,0,0),t,bass,mid)-fluidSurface(pos-vec3(e,0,0),t,bass,mid),fluidSurface(pos+vec3(0,e,0),t,bass,mid)-fluidSurface(pos-vec3(0,e,0),t,bass,mid),fluidSurface(pos+vec3(0,0,e),t,bass,mid)-fluidSurface(pos-vec3(0,0,e),t,bass,mid)));
+    vec3 refl=reflect(dir,n);float fres=pow(1.-clamp(dot(n,-dir),0.,1.),4.);
+    float strip=pow(max(0.,1.-abs(refl.x+.24)),20.)*smoothstep(-.8,.7,refl.y);
+    float strip2=pow(max(0.,1.-abs(refl.z-.40)),25.)*smoothstep(-.4,.8,refl.y);
+    float spec=pow(max(0.,dot(n,normalize(vec3(-.6,.9,.4)-dir))),34.);
+    float sky=.5+.5*refl.y,occlusion=.45+.55*clamp((pos.y+.14)*3.,0.,1.);
+    col=(palette[0]*.45+palette[1]*(.3+sky*.9)+palette[2]*(strip*1.9+fres*.5)+palette[3]*(strip2*1.25+spec*(1.+high)))*occlusion;
+    opacity=.96;
+   }else{float ground=-(origin.y+.19)/dir.y;vec3 g=origin+dir*ground;float shadow=exp(-dot(g.xz,g.xz)*3.3);col=palette[0]*.22;opacity=shadow*.36;}
+
  }else{
-   // Mechanical transmission: tooth geometry, counter-rotation and engraved steel.
+   // Three gears in a serial train: tooth pitch ratios, alternate spin,
+   // no impossible closed odd-gear loop, all tips inside the viewport.
+   vec2 view=p*max(1.,1.18/(size.x/min(size.x,size.y)));view.y-=.03;
    vec3 metal=vec3(0);float cover=0.;
    for(int i=0;i<3;i++){
-     float fi=float(i);vec2 center=i==0?vec2(-.43,.04):i==1?vec2(.43,.04):vec2(.0,-.69);
-     float radius=i==2?.39:.51,teeth=i==2?14.:18.;
-     vec2 q=p-center;float rr=length(q)/radius,aa=atan(q.y,q.x);
+     vec2 center=vec2(i==0?-.75:i==1?.075:.715,0.);
+     float radius=i==0?.48:i==1?.42:.31,teeth=i==0?18.:i==1?16.:12.;
+     vec2 q=view-center;float rr=length(q)/radius,aa=atan(q.y,q.x);
      float spin=(i==1?-1.:1.)*t*(.55+.5*bass)*(18./teeth)+(i==1?PI/teeth:0.);
      float tooth=.5+.5*cos((aa+spin)*teeth);
      float outer=.89+.11*smoothstep(.22,.62,tooth);
@@ -642,11 +657,14 @@ void main(){
      float groove=exp(-abs(fract(rr*18.)-.5)*36.);
      float edge=exp(-abs(rr-outer)*95.)+exp(-abs(rr-.22)*95.)+exp(-abs(rr-.70)*80.);
      float anis=.5+.5*cos(aa*2.-.7),brushed=.85+.15*sin(rr*size.y*1.5+hash(floor(q*90.))*3.);
-     vec3 alloy=mix(palette[1],palette[2],anis)*brushed*(.48+.43*groove+.42*mid);
-     alloy+=palette[3]*edge*(.5+.7*high)+palette[3]*pow(anis,20.)*.4;
+     float boltAngle=mod(aa+spin+PI/3.,2.*PI/3.)-PI/3.;float bolt=exp(-length(vec2(rr-.80,boltAngle*.80))*80.);
+     float bevel=clamp((outer-rr)*24.,0.,1.),light=.55+.45*cos(aa-.8);
+     vec3 alloy=mix(palette[1],palette[2],anis)*brushed*(.48+.43*groove+.42*mid)*(.6+.4*bevel);
+     alloy+=palette[3]*(edge*(.5+.7*high)*light+pow(anis,20.)*.4+bolt*.65);
      metal=mix(metal,alloy,solid);cover=max(cover,solid);
    }
    col=metal;opacity=clamp(cover*.96,0.,.96);
+
  }
  // Soft highlight compression, no clipping to a flat white drawing.
  col=col/(vec3(.70)+col);col=pow(max(col,vec3(0)),vec3(.84));

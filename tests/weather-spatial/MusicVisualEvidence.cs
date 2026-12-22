@@ -9,7 +9,7 @@ internal static class MusicVisualEvidence
     // Test only. The production overlay uses the guarded WallpaperMusicSurface
     // path; this harness executes its actual embedded installer in a disposable
     // WebView2 with the published wallpaper document, never a second renderer.
-    private const string ProducerBlob = "6fd9648f1bf52f9b17d7ee5da550fbae88f05b29";
+    private const string ProducerBlob = "df8a9ea859c481f825063d9ade2ba46676265e34";
     private static readonly string[] Modes = [
         "bars","wave","circular","mirrorBars","dualWave","particles","starfield","tunnel","spiral","battery",
         "plasma","fireworks","ribbon","kaleidoscope","rain","pulseRings","gridWave","vortex","sunburst","bubbles",

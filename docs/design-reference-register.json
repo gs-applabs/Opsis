@@ -4481,6 +4481,38 @@
       "validation": "Producer code and exact Git blob fetched; Spectrum tests updated to 31 selection entries including Album Art, 30 rendered modes and exact producer hash. CI pending.",
       "limitations": "No new actual WebView2 or physical GPU/endpoint results yet. Aesthetic superiority remains unproven.",
       "assetRights": "Original first-party mathematical shader and fallback commands under existing MIT; no third-party art."
+    },
+    {
+      "id": "R5-MED-SPECTRUM-P62-DEPTH-PALETTE-20261222",
+      "kind": "design",
+      "target": "Shared existing 30-mode catalogue — ferrofluid depth, serial gear train and short palette fallback",
+      "paths": [
+        "src/Music/suite-visualizers.js",
+        "tests/weather-spatial/MusicVisualEvidence.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/commit/9d6dcbff2499f05b70b516933729060636bc2804",
+          "type": "Exact shared producer, actual local GLES and focused fallback regression",
+          "version": "9d6dcbff2499f05b70b516933729060636bc2804"
+        },
+        {
+          "url": "https://www.geisswerks.com/about_milkdrop.html",
+          "type": "Existing shader quality precedent",
+          "version": "MilkDrop 2"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/60a80e5eb8dbdbba0852672d013386c5b54ec9cf/src/Music/suite-visualizers.js",
+          "type": "Current consumer source after independent widget changes",
+          "version": "60a80e5eb8dbdbba0852672d013386c5b54ec9cf"
+        }
+      ],
+      "decisions": "Sync exact bytes and update existing embedded resource hash. 64 bounded SDF steps and reflective normals for ferrofluid; serial gear train and corrected CPU fallback geometry; repeat short custom palette colors consistently. No new IDs, capture owner or renderer. Preserve all parallel widget discovery work.",
+      "validation": "Producer exact 360-case helper and 1/2/4-color test passed locally; standalone GLES 1280x720 exact fragment length 10206, FNV-1a 13fc9d67, 4/4 signal, motion and alpha passed. Native exact candidate pending.",
+      "limitations": "No new physical or actual installed certification; raymarch GPU resource and comparative human review pending.",
+      "assetRights": "Original first-party mathematical shader and fallback commands under existing MIT; no third-party art."
     }
   ]
 }
