@@ -87,3 +87,55 @@ test('native photo cities use a safe procedural fallback while the WebP loads', 
   const pal={amb:.8,fog:0,haze:[120,140,160],hor:[150,160,170]};
   for(const terrain of ['city','plain','unknown']) assert.doesNotThrow(()=>sandbox.window.OpsisCityLandscape.draw(g,{id:'eu-test-'+terrain,terrain,motif:'photo'},960,250,pal));
 });
+
+ 
+// Exercise the exact shipping upload helper with a deterministic GL/staging double.
+// The existing real WebView smoke still requires WebGL and pixel differences.
+function signatureUploadFixture(errors,limit=4096){
+  const source=fs.readFileSync(path.join(__dirname,'../../wallpapers/samples/opsis-glass-signature/signature.js'),'utf8');
+  const start=source.indexOf(' function uploadSignatureTexture(');
+  const end=source.indexOf(' function initGPU(){',start);
+  assert.ok(start>=0&&end>start);
+  const calls=[], pixels=new Uint8ClampedArray(16);
+  const ctx={translate:(...a)=>calls.push(['translate',...a]),scale:(...a)=>calls.push(['scale',...a]),drawImage:(...a)=>calls.push(['draw',...a]),getImageData:(...a)=>{calls.push(['read',...a]);return {data:pixels};}};
+  const staging={width:0,height:0,getContext:()=>ctx};
+  const gl={NO_ERROR:0,CONTEXT_LOST_WEBGL:37442,MAX_TEXTURE_SIZE:3379,UNPACK_FLIP_Y_WEBGL:37440,TEXTURE_2D:3553,RGBA:6408,UNSIGNED_BYTE:5121,
+    getParameter:()=>limit,getError:()=>errors.shift()??0,isContextLost:()=>false,
+    pixelStorei:(...a)=>calls.push(['flip',...a]),texImage2D:(...a)=>calls.push(['upload',...a])};
+  const sandbox={document:{createElement:()=>staging}};
+  vm.runInNewContext(source.slice(start,end)+';this.upload=uploadSignatureTexture;',sandbox);
+  return {gl,calls,staging,pixels,upload:sandbox.upload};
+}
+test('Signature direct image upload keeps original resolution',()=>{
+  const f=signatureUploadFixture([0,0]);
+  assert.equal(f.upload(f.gl,{complete:true,naturalWidth:3840,naturalHeight:2160},'scene'),'image');
+  assert.equal(f.calls.filter(c=>c[0]==='upload').length,1);
+  assert.equal(f.calls.some(c=>c[0]==='draw'),false);
+});
+test('Signature GL image error stages flipped RGBA and releases canvas',()=>{
+  const f=signatureUploadFixture([0,1282,0]);
+  assert.equal(f.upload(f.gl,{complete:true,naturalWidth:4,naturalHeight:2},'mask'),'rgba');
+  assert.deepEqual(f.calls.find(c=>c[0]==='scale'),['scale',1,-1]);
+  const uploads=f.calls.filter(c=>c[0]==='upload');
+  assert.equal(uploads.length,2);
+  assert.equal(uploads[1].at(-1),f.pixels);
+  assert.deepEqual([f.staging.width,f.staging.height],[1,1]);
+  assert.equal(f.calls.at(-1).at(-1),true);
+});
+test('Signature oversized image respects actual GPU texture limit',()=>{
+  const f=signatureUploadFixture([0,0],1024);
+  assert.equal(f.upload(f.gl,{complete:true,naturalWidth:4096,naturalHeight:2048},'scene'),'rgba');
+  assert.deepEqual(f.calls.find(c=>c[0]==='read'),['read',0,0,1024,512]);
+  assert.equal(f.calls.filter(c=>c[0]==='upload').length,1);
+});
+test('Signature persistent GL failure remains failure with exact diagnostics',()=>{
+  const f=signatureUploadFixture([0,1282,1285]);
+  assert.throws(()=>f.upload(f.gl,{complete:true,naturalWidth:4,naturalHeight:2},'mask'),/mask texture upload failed: direct=0x502 staged=0x505/);
+  assert.deepEqual([f.staging.width,f.staging.height],[1,1]);
+});
+test('Signature lost context and incomplete image never retry allocation',()=>{
+  const f=signatureUploadFixture([0,37442]);
+  assert.throws(()=>f.upload(f.gl,{complete:true,naturalWidth:4,naturalHeight:2},'scene'),/context lost/);
+  assert.equal(f.calls.filter(c=>c[0]==='upload').length,1);
+  assert.throws(()=>f.upload(f.gl,{complete:false,naturalWidth:4,naturalHeight:2},'scene'),/source unavailable/);
+});

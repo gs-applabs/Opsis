@@ -4121,11 +4121,29 @@ try
           AppSettings.Load().CursorFxIntensity == 80,
           "Cursor FX settings persist without changing system mouse hooks");
 
-    OpsisFeatureSwitcher.Set("windows.hot-corners", true);
-    Check(AppSettings.Load().HotCornersEnabled && OpsisFeatureSwitcher.IsEnabled("windows.hot-corners"),
-        "core enabled a real Hot Corners service preference");
-    OpsisFeatureSwitcher.Set("windows.hot-corners", false);
-    Check(!AppSettings.Load().HotCornersEnabled, "core restored Hot Corners opt-out");
+    if (WindowsPlatformCapabilities.IsSupportedHost)
+    {
+        OpsisFeatureSwitcher.Set("windows.hot-corners", true);
+        Check(AppSettings.Load().HotCornersEnabled && OpsisFeatureSwitcher.IsEnabled("windows.hot-corners"),
+            "core enabled a real Hot Corners service preference");
+        OpsisFeatureSwitcher.Set("windows.hot-corners", false);
+        Check(!AppSettings.Load().HotCornersEnabled, "core restored Hot Corners opt-out");
+    }
+    else
+    {
+        // The shipping admission guard deliberately rejects Server 2022.
+        // Test actual denial and unchanged preferences, not fake activation.
+        bool beforeHotCorners = AppSettings.Load().HotCornersEnabled;
+        bool deniedHotCorners = false;
+        try { OpsisFeatureSwitcher.Set("windows.hot-corners", true); }
+        catch (InvalidOperationException) { deniedHotCorners = true; }
+        Check(deniedHotCorners && !WindowsUpdateGuard.CanStartNativeMutation() &&
+            AppSettings.Load().HotCornersEnabled == beforeHotCorners &&
+            OpsisFeatureSwitcher.IsEnabled("windows.hot-corners") == beforeHotCorners,
+            "unsupported host rejects actual Hot Corners activation without preference mutation");
+        OpsisFeatureSwitcher.Set("windows.hot-corners", false);
+        Check(!AppSettings.Load().HotCornersEnabled, "unsupported host allows safe Hot Corners opt-out");
+    }
     var plugin = Path.Combine(folder, "plugins", "example-plugin");
     Directory.CreateDirectory(plugin);
     File.WriteAllText(Path.Combine(plugin, "cover.webp"), "fixture");

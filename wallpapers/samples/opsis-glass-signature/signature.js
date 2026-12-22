@@ -62,7 +62,7 @@
    hostPolicy=next;governor.reset();dimensions();frame(elapsed);sync();
  }
  const governor=window.OpsisAdaptiveQuality(); let gpuW=1,gpuH=1, measuredCost=0, measuredGap=0;
- const gpu=document.getElementById('gpu'); let gl=null, program=null, uniforms=null, textures=[], vertexBuffer=null, gpuReady=false, fallbackReason='initializing';
+ const gpu=document.getElementById('gpu'); let gl=null, program=null, uniforms=null, textures=[], vertexBuffer=null, gpuReady=false, fallbackReason='initializing', textureUploads=[];
  const vertex=`attribute vec2 position; varying vec2 uv; void main(){uv=position*.5+.5; gl_Position=vec4(position,0.,1.);}`;
  const fragment=`precision highp float; varying vec2 uv; uniform sampler2D scene, mask; uniform vec2 coverScale; uniform float phase, intensity, waveStrength, glintStrength, depthStrength, floorStrength, layerSeparation, bloomStrength, dispersionStrength; uniform vec3 lightTint, pointerLight;
  float bell(float x){return exp(-x*x);}
@@ -120,17 +120,51 @@
    textures=[];program=null;vertexBuffer=null;gpuReady=false;
    if(gpu.width!==1||gpu.height!==1){gpu.width=1;gpu.height=1;}
  }
+ function uploadSignatureTexture(gl, im, name){
+   const width=im.naturalWidth,height=im.naturalHeight,limit=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+   if(!im.complete||!width||!height||!Number.isFinite(limit)||limit<1)throw Error(name+' texture source unavailable');
+   const prior=gl.getError();
+   if(prior!==gl.NO_ERROR)throw Error(name+' texture setup GL error 0x'+prior.toString(16));
+   let directError=gl.NO_ERROR;
+   if(width<=limit&&height<=limit){
+     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
+     directError=gl.getError();
+     if(directError===gl.NO_ERROR)return 'image';
+     if(gl.isContextLost()||directError===gl.CONTEXT_LOST_WEBGL)throw Error(name+' texture context lost');
+   }
+   // Some WebView2/ANGLE configurations reject decoded image uploads. Reuse
+   // the exact image pixels via one bounded CPU staging canvas, never a new renderer.
+   const scale=Math.min(1,limit/width,limit/height,3840/Math.max(width,height));
+   const tw=Math.max(1,Math.floor(width*scale)),th=Math.max(1,Math.floor(height*scale));
+   const staging=document.createElement('canvas');staging.width=tw;staging.height=th;
+   try {
+     const ctx=staging.getContext('2d',{willReadFrequently:true});
+     if(!ctx)throw Error(name+' texture staging unavailable');
+     // Explicit Y flip for byte uploads; preserve the original mask alpha.
+     ctx.translate(0,th);ctx.scale(1,-1);ctx.drawImage(im,0,0,tw,th);
+     const rgba=ctx.getImageData(0,0,tw,th).data;
+     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,tw,th,0,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+     const error=gl.getError();
+     if(error!==gl.NO_ERROR)throw Error(name+' texture upload failed: direct=0x'+directError.toString(16)+' staged=0x'+error.toString(16));
+     return 'rgba';
+   }finally{
+     staging.width=staging.height=1;
+     if(!gl.isContextLost())gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+   }
+ }
  function initGPU(){
    releaseGPU();
-   let vs=null,fs=null;
+   let vs=null,fs=null; textureUploads=[];
    try {gl=gpu.getContext('webgl',{alpha:false,antialias:false,preserveDrawingBuffer:false,powerPreference:'low-power'}); if(!gl)throw Error('WebGL unavailable');
    function shader(type,code){const sh=gl.createShader(type);gl.shaderSource(sh,code);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){const err=gl.getShaderInfoLog(sh);gl.deleteShader(sh);throw Error(err);}return sh;}
    program=gl.createProgram();vs=shader(gl.VERTEX_SHADER,vertex);fs=shader(gl.FRAGMENT_SHADER,gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT)?.precision ? fragment : fragment.replace("precision highp float","precision mediump float"));gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);vs=fs=null;
    const buffer=vertexBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const pos=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(pos);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,0,0);
    uniforms=Object.fromEntries(['scene','mask','coverScale','phase','intensity','waveStrength','glintStrength','depthStrength','floorStrength','layerSeparation','lightTint','bloomStrength','dispersionStrength','pointerLight'].map(k=>[k,gl.getUniformLocation(program,k)]));
    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-   [image,mask].forEach((im,i)=>{const t=gl.createTexture();textures.push(t);gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);});
-   if(gl.getError()!==gl.NO_ERROR)throw Error('Texture upload failed');gl.uniform1i(uniforms.scene,0);gl.uniform1i(uniforms.mask,1);gpuReady=true;gpu.width=gpuW;gpu.height=gpuH;fallbackReason='';
+   [image,mask].forEach((im,i)=>{const t=gl.createTexture();textures.push(t);gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);textureUploads.push(uploadSignatureTexture(gl,im,i===0?'scene':'mask'));});
+   gl.uniform1i(uniforms.scene,0);gl.uniform1i(uniforms.mask,1);gpuReady=true;gpu.width=gpuW;gpu.height=gpuH;fallbackReason='';
    }catch(e){if(gl&&!gl.isContextLost()){if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);}releaseGPU();fallbackReason=String(e);gpu.style.display='none';}
  }
  function gpuFrame(sec){if(rendererPreference==='Canvas2D'||!gpuReady||gl.isContextLost())return false;
@@ -363,10 +397,10 @@
       }
       frame(elapsed);sync();
    },
-   status(){return {renderer:gpuReady&&rendererPreference!=="Canvas2D"?"WebGL":"Canvas2D",fallbackReason,width:w,height:h,effectWidth:effectW,effectHeight:effectH,quality,strength,speed,waves,glints,rendererPreference,adaptive,depth,floor,layerDepth,palette,bloom,dispersion,staticView,pointerStrength,pointer:{x:pointerX,y:pointerY,weight:pointerWeight(),subscribed:pointerSubscribed},adaptiveTier:governor.state().tier,renderScale:adaptive?governor.state().scale:1,gpuWidth:gpuW,gpuHeight:gpuH,lastFrameCpuMs:measuredCost,lastFrameGapMs:measuredGap,ready:readyState,phase:elapsed,playing:canAnimate(),hostPaused,hostPolicy:{...hostPolicy},fps:effectiveFps(),renderedFrames:rendered};}
+   status(){return {renderer:gpuReady&&rendererPreference!=="Canvas2D"?"WebGL":"Canvas2D",fallbackReason,textureUploads:[...textureUploads],width:w,height:h,effectWidth:effectW,effectHeight:effectH,quality,strength,speed,waves,glints,rendererPreference,adaptive,depth,floor,layerDepth,palette,bloom,dispersion,staticView,pointerStrength,pointer:{x:pointerX,y:pointerY,weight:pointerWeight(),subscribed:pointerSubscribed},adaptiveTier:governor.state().tier,renderScale:adaptive?governor.state().scale:1,gpuWidth:gpuW,gpuHeight:gpuH,lastFrameCpuMs:measuredCost,lastFrameGapMs:measuredGap,ready:readyState,phase:elapsed,playing:canAnimate(),hostPaused,hostPolicy:{...hostPolicy},fps:effectiveFps(),renderedFrames:rendered};}
  };
  let initialized=false;
- function ready(){if(initialized||!image.naturalWidth||!mask.naturalWidth)return;initialized=true;readyState=true;dimensions();if(rendererPreference!=='Canvas2D')initGPU();frame(elapsed);sync();}
+ function ready(){if(initialized||!image.complete||!mask.complete||!image.naturalWidth||!mask.naturalWidth)return;initialized=true;readyState=true;dimensions();if(rendererPreference!=='Canvas2D')initGPU();frame(elapsed);sync();}
  // The installed Opsis host delivers typed manifest properties through its local iframe API.
  // Only the actual parent frame can change these options; no native or network access.
  addEventListener('message',e=>{
