@@ -125,7 +125,17 @@ internal static class Program
                     Verify(!restore.Enabled&&!verify.Enabled,"actual "+language+" recovery requires explicit selection");
                     list.Items[0].Selected=true;Application.DoEvents();verify.PerformClick();Application.DoEvents();
                     Verify(restore.Enabled&&rows.Items.Count==review.Rows.Length&&dialog.SelectedReview==null,"actual "+language+" recovery shows verified effects without applying");
+                    var identity=AllControls(dialog).OfType<Label>().Single(x=>x.Name=="recovery-identity");
+                    var status=AllControls(dialog).OfType<Label>().Single(x=>x.Name=="recovery-status");
+                    Verify(identity.Text.Contains(snapshot.Id)&&identity.Text.Contains(snapshot.WindowsBuild),"actual "+language+" recovery selected ID and recorded build visible");
+                    Verify(status.Text.Contains(language=="el"?"Δημιουργία: 1":"Create: 1")&&
+                        status.Text.Contains(language=="el"?"Αντικατάσταση: 1":"Replace: 1"),"actual "+language+" recovery separate effects counts");
                     using(var frame=new Bitmap(dialog.Width,dialog.Height)){dialog.DrawToBitmap(frame,new Rectangle(Point.Empty,dialog.Size));frame.Save(Path.Combine(output,$"recovery-review-{language}.png"));}
+                    dialog.Size=new Size(640,520);Application.DoEvents();
+                    Verify(list.Columns.Cast<ColumnHeader>().Sum(x=>x.Width)<=list.ClientSize.Width&&
+                        rows.Columns.Cast<ColumnHeader>().Sum(x=>x.Width)<=rows.ClientSize.Width,"actual "+language+" recovery columns fit narrow viewport");
+                    Verify(restore.Visible&&restore.Enabled&&restore.Bottom<=restore.Parent!.ClientSize.Height,"actual "+language+" recovery action remains visible at narrow size");
+                    using(var frame=new Bitmap(dialog.Width,dialog.Height)){dialog.DrawToBitmap(frame,new Rectangle(Point.Empty,dialog.Size));frame.Save(Path.Combine(output,$"recovery-review-narrow-{language}.png"));}
                     list.Items[0].Selected=false;Application.DoEvents();
                     Verify(!restore.Enabled&&rows.Items.Count==0,"actual "+language+" recovery changing selection invalidates preview");
                     dialog.Close();
@@ -138,6 +148,19 @@ internal static class Program
                 File.WriteAllText(savedPath,"tampered");
                 bool tampered=false;try{OpsisRecoveryHub.ReviewOwnedSettings(snapshot.Id);}catch(InvalidDataException){tampered=true;}
                 Verify(tampered&&File.ReadAllText(rules)=="{\"fixture\":1}","recovery rejects tampered snapshot without changing live files");
+                using(var dialog=new RecoverySnapshotReviewDialog(new[]{snapshot}))
+                {
+                    dialog.Show();Application.DoEvents();
+                    var list=AllControls(dialog).OfType<ListView>().Single(x=>x.Name=="recovery-snapshots");
+                    list.Items[0].Selected=true;Application.DoEvents();
+                    AllControls(dialog).OfType<Button>().Single(x=>x.Name=="recovery-verify").PerformClick();Application.DoEvents();
+                    Verify(!AllControls(dialog).OfType<Button>().Single(x=>x.Name=="recovery-restore").Enabled&&dialog.SelectedReview==null,
+                        "actual recovery tampered snapshot cannot authorize restore");
+                    Verify(AllControls(dialog).OfType<ListView>().Single(x=>x.Name=="recovery-files").Items.Count==0,
+                        "actual recovery failed verification clears effects list");
+                    using(var frame=new Bitmap(dialog.Width,dialog.Height)){dialog.DrawToBitmap(frame,new Rectangle(Point.Empty,dialog.Size));frame.Save(Path.Combine(output,"recovery-review-invalid.png"));}
+                    dialog.Close();
+                }
                 File.WriteAllText(Path.Combine(output,"recovery-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual dialog and isolated owned-settings preview/restore; no Windows system writes",checks}));
                 return 0;
             }

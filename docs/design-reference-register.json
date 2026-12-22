@@ -3174,6 +3174,37 @@
       "validation": "P121 exact 290 PASS and structural gates successful; P122 exact focused compile success and tests in progress at preflight. Fourteen new focused assertions, two actual control captures, existing About node regression enabled; exact CI pending.",
       "limitations": "No cryptographic signature or published installer lifecycle certification, no real update transfer in UI fixture, cancellation cannot undo an already committed package; no wallpaper work.",
       "assetRights": "Existing first-party controls, no new assets."
+    },
+    {
+      "id": "R5-P124-RECOVERY-VISUAL-REVIEW",
+      "kind": "design",
+      "target": "Actual Recovery Hub review: responsive columns, selected identity and explicit action counts",
+      "paths": [
+        "src/UI/RecoverySnapshotReviewDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50973822720/artifacts/17510319989",
+          "type": "P122 exact actual Greek screenshot inspected: fixed columns at wide layout, summary does not distinguish create/replace/keep or show build/identity separately",
+          "version": "e58cdadc34dab0b0f37efc3b2bba35571a04c8ac"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/aae3dd445519aafa116371f49b4c27413622271f/src/UI/RecoverySnapshotReviewDialog.cs",
+          "type": "Existing actual recovery review dialog",
+          "version": "aae3dd445519aafa116371f49b4c27413622271f"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/desktop/winforms/controls/listview-control-windows-forms",
+          "type": "Existing native ListView reference reviewed in P122",
+          "version": "2025-05-07"
+        }
+      ],
+      "decisions": "Keep original actual dialog, restore service and confirmation. Responsive proportionate columns, full row tooltips, explicit selected snapshot ID and recorded Windows build marked informational, counts for create/replace/keep, actual narrow and invalid payload evidence. No new owner or write path.",
+      "validation": "P122 exact focused UI 304 PASS, design and continuity successful. Downloaded actual Greek screenshot and inspected. P123 exact CI in progress. Ten new actual assertions and three new screenshots; exact CI pending.",
+      "limitations": "No real mixed DPI/installed recovery lifecycle or encrypted backup certification; recorded build is informational, not compatibility certification; bounded preview remains synchronous. No wallpaper changes.",
+      "assetRights": "Existing first-party dialog and theme."
     }
   ]
 }
