@@ -1291,24 +1291,39 @@ namespace MotionDesk.Widgets
             var volumeLabel = Readout();
             AddRow(SliderRow(muteBtn, volumeSlider, volumeLabel), 38);
             bool updatingVolume = false;
+            SystemControlService.AudioReading? displayedAudio = null;
             void RefreshVolumeUi()
             {
-                var volume = SystemControlService.GetVolumeSnapshot();
-                muteBtn.Enabled = volumeSlider.Enabled = volume.Available;
-                muteBtn.Text = volume.Muted ? "🔇" : "🔊";
-                muteBtn.AccessibleName = T(volume.Muted ? "QuickSettings.Unmute" : "QuickSettings.Mute");
-                int pct = (int)Math.Round(volume.Volume * 100);
+                displayedAudio = SystemControlService.GetVolumeTarget();
+                var volume = displayedAudio;
+                muteBtn.Enabled = volumeSlider.Enabled = volume != null;
+                muteBtn.Text = volume == null ? "—" : volume.Muted ? "🔇" : "🔊";
+                muteBtn.AccessibleName = volume == null ? unavailable : T(volume.Muted ? "QuickSettings.Unmute" : "QuickSettings.Mute");
                 updatingVolume = true;
-                try { volumeSlider.Value = Math.Clamp(pct, 0, 100); }
+                try
+                {
+                    if (volume != null) volumeSlider.Value = Math.Clamp((int)Math.Round(volume.Volume * 100), 0, 100);
+                }
                 finally { updatingVolume = false; }
-                volumeLabel.Text = !volume.Available ? "—" : $"{pct}%";
+                volumeLabel.Text = volume == null ? "—" : $"{(int)Math.Round(volume.Volume * 100)}%";
             }
-            muteBtn.Click += (_, _) => { SystemControlService.ToggleMute(); RefreshVolumeUi(); };
+            void AudioFeedback(bool verified)
+            {
+                status.Text = verified ? MainWindow.StudioText("Audio verified","Ο ήχος επαληθεύτηκε") :
+                    MainWindow.StudioText("Audio not confirmed; review","Μη επιβεβαιωμένος ήχος· έλεγχος");
+            }
+            muteBtn.Click += (_, _) =>
+            {
+                bool verified = displayedAudio != null && SystemControlService.TryToggleMute(displayedAudio);
+                RefreshVolumeUi();
+                AudioFeedback(verified);
+            };
             volumeSlider.ValueChanged += (_, _) =>
             {
                 if (updatingVolume || !volumeSlider.Enabled) return;
-                SystemControlService.SetVolumeAndUnmute(volumeSlider.Value / 100f);
+                bool verified = displayedAudio != null && SystemControlService.TrySetVolumeAndUnmute(displayedAudio, volumeSlider.Value / 100f);
                 RefreshVolumeUi();
+                AudioFeedback(verified);
             };
 
             string displayName = T("QuickSettings.Display");

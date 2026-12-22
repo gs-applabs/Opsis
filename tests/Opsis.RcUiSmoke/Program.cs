@@ -48,6 +48,13 @@ internal static class Program
             {
                 Verify(SystemControlService.ValidVolume(0)&&SystemControlService.ValidVolume(1)&&SystemControlService.ValidVolume(.42f),"audio snapshot accepts finite endpoint boundaries");
                 Verify(!SystemControlService.ValidVolume(float.NaN)&&!SystemControlService.ValidVolume(float.PositiveInfinity)&&!SystemControlService.ValidVolume(-.01f)&&!SystemControlService.ValidVolume(1.01f),"audio snapshot rejects invalid device values");
+                var audioReading = new SystemControlService.AudioReading("fixture-audio",.42f,false);
+                Verify(SystemControlService.SameAudioReading(audioReading,audioReading with{Volume=.421f},true,true),"audio target accepts small readback tolerance");
+                Verify(!SystemControlService.SameAudioReading(audioReading,audioReading with{Id="other"},true,true),"audio target rejects switched output");
+                Verify(!SystemControlService.SameAudioReading(audioReading,audioReading with{Volume=.5f},true,true),"audio slider rejects stale displayed volume");
+                Verify(!SystemControlService.SameAudioReading(audioReading,audioReading with{Muted=true},true,true),"audio slider rejects stale mute");
+                Verify(SystemControlService.SameAudioReading(audioReading,audioReading with{Volume=.5f},false,true),"mute-only action preserves unrelated volume change");
+                Verify(!SystemControlService.SameAudioReading(audioReading,audioReading with{Volume=float.NaN},false,true)&&!SystemControlService.SameAudioReading(audioReading,null,true,true),"audio target rejects invalid and unavailable readings");
                 var bright = new SystemControlService.BrightnessReading("fixture-display",40);
                 Verify(SystemControlService.SelectBrightnessTarget(new[]{bright})==bright,"single active brightness identity admitted");
                 Verify(SystemControlService.SelectBrightnessTarget(Array.Empty<SystemControlService.BrightnessReading>())==null,"no brightness identity stays unknown");
@@ -80,17 +87,20 @@ internal static class Program
                     Verify(slider.Value==42&&percent.Text=="42%"&&!apply.Enabled&&feedback.Text.Contains("Current"),key+" initial readback is not an applied change");
                     slider.Value=65;mute.Checked=true;Application.DoEvents();
                     Verify(apply.Enabled&&percent.Text=="65%"&&feedback.Text.Contains("Not applied"),key+" draft explicitly pending");
+                    Verify(refresh.Text.Contains("Discard")&&refresh.AccessibleName.Contains("refresh"),key+" explicit discard label for pending changes");
                     apply.PerformClick();Application.DoEvents();
                     Verify(apply.Enabled&&feedback.Text.Contains("Not applied"),key+" fixture Apply cannot change native audio");
                     using(var frame=new Bitmap(audio.Width,audio.Height)){audio.DrawToBitmap(frame,new Rectangle(Point.Empty,audio.Size));frame.Save(Path.Combine(output,key+"-pending.png"));}
                     state=state with{Id="fixture-replaced",Volume=.31f,Muted=false};
                     refresh.PerformClick();Application.DoEvents();
                     Verify(slider.Value==31&&!mute.Checked&&!apply.Enabled&&percent.Text=="31%",key+" explicit refresh discards stale draft");
+                    Verify(refresh.Text.Contains("Refresh"),key+" refresh label restored after draft");
                     Verify(!device.Bounds.IntersectsWith(feedback.Bounds)&&!Find("audio-actions").Bounds.IntersectsWith(feedback.Bounds),key+" distinct status and footer layout");
                     if(quick)
                     {
                         var shortcuts=Find("quick-settings-shortcuts");
                         Verify(shortcuts.Height>100&&shortcuts.Bottom<=Find("audio-actions").Top, key+" scrolling shortcuts do not cover footer");
+                        if(!SystemInformation.HighContrast)Verify(apply.BackColor==SpectrumShellStyle.Current.Base&&apply.FlatAppearance.BorderColor==SpectrumShellStyle.Current.Base,key+" disabled action has distinct Spectrum surface");
                     }
                     fail=true;refresh.PerformClick();Application.DoEvents();
                     Verify(!slider.Enabled&&!mute.Enabled&&!apply.Enabled&&percent.Text=="—"&&device.Text.Contains("unavailable"),key+" unavailable device never reported as zero or applied");

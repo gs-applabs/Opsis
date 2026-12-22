@@ -2805,6 +2805,43 @@
       "validation": "P110 exact 141 PASS and four workflows successful. P111 pushed, exact tests in progress at preflight. Ten new pure isolated target-selection checks added to existing audio-review mode; static Quick Settings checks updated to require new identity path. Physical acceptance pending.",
       "limitations": "WMI hardware support and quantization vary; non-exact readback is not confirmed, not a guarantee of no change. Multiple active WMI displays deliberately disable the single slider; no new DDC or selector. Power/native concurrent race cannot be made atomic. No actual new screenshots or physical proof.",
       "assetRights": "Existing first-party widget and Windows APIs; no copied assets."
+    },
+    {
+      "id": "R5-P113-AUDIO-EXACT-TARGET-AND-REVIEW",
+      "kind": "design",
+      "target": "Actual P111 Volume/Quick Settings flyout feedback and widget audio identity",
+      "paths": [
+        "src/Widgets/OpsisVolumeFlyout.cs",
+        "src/Widgets/WidgetEngine.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50954600436/artifacts/17503951570",
+          "type": "Downloaded P111 actual four PNGs inspected: non-overlapping layout and pending state visible; Quick Settings unavailable Apply looks almost like enabled action, refresh does not disclose discard",
+          "version": "4fa5310cf8285d1b38fcd61e33664968cb0dbc67"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/78c597e455a67ed5513274774ee3149db97371bd/src/Widgets/WidgetEngine.cs",
+          "type": "Existing widget source and immediate gesture owner",
+          "version": "78c597e455a67ed5513274774ee3149db97371bd"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/coreaudio/endpoint-volume-controls",
+          "type": "Microsoft native endpoint volume and mixer semantics, retrieved 2026-12-22",
+          "version": "2026-12-22"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/buttons",
+          "type": "Microsoft clear action purpose and state reference, retrieved 2026-12-22",
+          "version": "2026-12-22"
+        }
+      ],
+      "decisions": "Actual artifact confirms layout correction but disabled Quick Settings Apply needs distinct background/border and pending refresh must disclose discard. Keep Spectrum colors and historical painting; distinguish disabled surface without changing shared palette. Widget retains exact displayed audio ID/volume/mute; revalidate before write and unmute, report unconfirmed readback, never imply unavailable mute state. Preserve existing explicit slider positive-unmute semantics and current cadence. Add static regression to existing Windows workflow.",
+      "validation": "P111 exact 158/158 logged assertions, design and continuity successful, Weather workflow still running at preflight. Four actual P111 images inspected. P112 structural checks successful, focused CI in progress at preflight. Eleven additional assertions and existing static regression execution authored; exact P113 CI pending.",
+      "limitations": "No live hardware/mixer readback in isolated fixtures or physical acceptance; no OS transaction atomicity, live notification event subscription or new global hook. Updated actual visual evidence pending.",
+      "assetRights": "Existing first-party controls/palette and documented native APIs; no copied assets."
     }
   ]
 }

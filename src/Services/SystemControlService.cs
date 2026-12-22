@@ -41,51 +41,101 @@ namespace MotionDesk.Services
 
         internal static bool ValidVolume(float value) => float.IsFinite(value) && value >= 0f && value <= 1f;
 
-        // Both values from one actual default render endpoint.
-        internal static (float Volume, bool Muted, bool Available) GetVolumeSnapshot()
+        internal sealed record AudioReading(string Id, float Volume, bool Muted);
+
+        internal static AudioReading? GetVolumeTarget()
         {
             using var dev = GetDefaultRenderDevice();
             try
             {
-                if (dev == null) return (0f, false, false);
+                if (dev == null) return null;
                 var endpoint = dev.AudioEndpointVolume;
                 float value = endpoint.MasterVolumeLevelScalar;
-                return ValidVolume(value) ? (value, endpoint.Mute, true) : (0f, false, false);
+                return ValidVolume(value) && !string.IsNullOrWhiteSpace(dev.ID)
+                    ? new AudioReading(dev.ID, value, endpoint.Mute) : null;
             }
-            catch (Exception) { return (0f, false, false); }
+            catch (Exception) { return null; }
         }
+
+        // Preserve the existing shape for callers that only need a display readout.
+        internal static (float Volume, bool Muted, bool Available) GetVolumeSnapshot()
+        {
+            var reading = GetVolumeTarget();
+            return reading == null ? (0f, false, false) : (reading.Volume, reading.Muted, true);
+        }
+
+        internal static bool SameAudioReading(AudioReading? expected, AudioReading? actual, bool checkVolume, bool checkMute) =>
+            expected != null && actual != null && !string.IsNullOrWhiteSpace(expected.Id)
+            && string.Equals(expected.Id, actual.Id, StringComparison.Ordinal)
+            && ValidVolume(expected.Volume) && ValidVolume(actual.Volume)
+            && (!checkVolume || Math.Abs(expected.Volume - actual.Volume) <= .005f)
+            && (!checkMute || expected.Muted == actual.Muted);
 
         public static void SetVolume(float scalar01)
         {
             using var dev = GetDefaultRenderDevice();
-            try { if (dev != null) dev.AudioEndpointVolume.MasterVolumeLevelScalar = Math.Clamp(scalar01, 0f, 1f); }
+            try { if (dev != null && float.IsFinite(scalar01)) dev.AudioEndpointVolume.MasterVolumeLevelScalar = Math.Clamp(scalar01, 0f, 1f); }
             catch (Exception) { }
         }
 
-        // A slider gesture has one endpoint owner, not two or three enumerators.
-        internal static void SetVolumeAndUnmute(float scalar01)
+        // Preserve the existing slider's positive-volume unmute behavior, but
+        // never apply a previously displayed endpoint's values to a new device.
+        internal static bool TrySetVolumeAndUnmute(AudioReading expected, float scalar01)
         {
-            using var dev = GetDefaultRenderDevice();
+            if (RuntimeSessionPolicy.IsTerminating || !ValidVolume(scalar01)) return false;
             try
             {
-                if (dev == null) return;
-                var endpoint = dev.AudioEndpointVolume;
-                endpoint.MasterVolumeLevelScalar = Math.Clamp(scalar01, 0f, 1f);
-                if (scalar01 > 0 && endpoint.Mute) endpoint.Mute = false;
+                using var enumerator = new MMDeviceEnumerator();
+                using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                var endpoint = device.AudioEndpointVolume;
+                AudioReading ReadDevice() => new(device.ID, endpoint.MasterVolumeLevelScalar, endpoint.Mute);
+                bool StillDefault()
+                {
+                    if (RuntimeSessionPolicy.IsTerminating) return false;
+                    using var active = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                    return string.Equals(active.ID, expected.Id, StringComparison.Ordinal);
+                }
+                if (!StillDefault() || !SameAudioReading(expected, ReadDevice(), true, true)) return false;
+                endpoint.MasterVolumeLevelScalar = scalar01;
+                bool requestedMute = scalar01 > 0f ? false : expected.Muted;
+                var afterVolume = new AudioReading(expected.Id, scalar01, expected.Muted);
+                if (!StillDefault() || !SameAudioReading(afterVolume, ReadDevice(), true, true)) return false;
+                if (requestedMute != expected.Muted) endpoint.Mute = requestedMute;
+                return StillDefault() && SameAudioReading(new AudioReading(expected.Id, scalar01, requestedMute), ReadDevice(), true, true);
             }
-            catch (Exception) { }
+            catch (Exception) { return false; }
+        }
+
+        internal static bool TryToggleMute(AudioReading expected)
+        {
+            if (RuntimeSessionPolicy.IsTerminating) return false;
+            try
+            {
+                using var enumerator = new MMDeviceEnumerator();
+                using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                var endpoint = device.AudioEndpointVolume;
+                var current = new AudioReading(device.ID, endpoint.MasterVolumeLevelScalar, endpoint.Mute);
+                if (!SameAudioReading(expected,current,false,true) || RuntimeSessionPolicy.IsTerminating) return false;
+                using (var active = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia))
+                    if (!string.Equals(active.ID,expected.Id,StringComparison.Ordinal)) return false;
+                if (endpoint.Mute != expected.Muted) return false;
+                endpoint.Mute = !expected.Muted;
+                using var readback = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                return string.Equals(readback.ID,expected.Id,StringComparison.Ordinal) && readback.AudioEndpointVolume.Mute == !expected.Muted;
+            }
+            catch (Exception) { return false; }
+        }
+
+        internal static void SetVolumeAndUnmute(float scalar01)
+        {
+            var target = GetVolumeTarget();
+            if (target != null && float.IsFinite(scalar01)) _ = TrySetVolumeAndUnmute(target, Math.Clamp(scalar01, 0f, 1f));
         }
 
         internal static void ToggleMute()
         {
-            using var dev = GetDefaultRenderDevice();
-            try
-            {
-                if (dev == null) return;
-                var endpoint = dev.AudioEndpointVolume;
-                endpoint.Mute = !endpoint.Mute;
-            }
-            catch (Exception) { }
+            var target = GetVolumeTarget();
+            if (target != null) _ = TryToggleMute(target);
         }
 
         public static bool GetMute()
@@ -181,7 +231,7 @@ namespace MotionDesk.Services
                 target.Get();
                 if (target["Active"] is not true || !string.Equals(target["InstanceName"] as string, expected.Instance, StringComparison.OrdinalIgnoreCase)
                     || RuntimeSessionPolicy.IsTerminating || !SameBrightnessReading(expected, GetBrightnessTarget())) return false;
-                var code = target.InvokeMethod("WmiSetBrightness", new object[] { 0, (byte)percent });
+                var code = target.InvokeMethod("WmiSetBrightness", new object[] { 0u, (byte)percent });
                 if (code == null || Convert.ToUInt32(code) != 0) return false;
                 var actual = GetBrightnessTarget();
                 return SameBrightnessReading(new BrightnessReading(expected.Instance, percent), actual);

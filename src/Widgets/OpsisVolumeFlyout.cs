@@ -25,6 +25,8 @@ internal sealed class OpsisVolumeFlyout : Form
     private int _originalPercent;
     private bool _originalMute;
     private readonly EraCommandButton _apply = new() { Text = "Apply / Εφαρμογή", Dock = DockStyle.Bottom, Height = 34, Enabled = false };
+    private readonly EraCommandButton _reload = new() { Text = "Refresh / Ανανέωση", Dock = DockStyle.Bottom, Height = 30 };
+    private SpectrumShellStyle.Palette? _spectrumPalette;
 
     internal static void CloseCurrent() { _current?.Close(); _current = null; }
     internal static void Open(Rectangle anchor, string style, bool quickSettings = false)
@@ -63,7 +65,8 @@ internal sealed class OpsisVolumeFlyout : Form
         if(spectrum){BackColor=palette.Base;ForeColor=palette.Ink;_status.ForeColor=palette.Ink;_mute.ForeColor=palette.Ink;}
         if(SystemInformation.HighContrast){BackColor=SystemColors.Window;ForeColor=SystemColors.WindowText;}
         _volume.SetProfile(era);
-        var reload = new EraCommandButton { Text = "Refresh / Ανανέωση", Dock = DockStyle.Bottom, Height = 30 };
+        var reload = _reload;
+        if (spectrum) _spectrumPalette = palette;
         if(historical)
         {
             Font=EraShellTypography.Body(era);
@@ -86,8 +89,7 @@ internal sealed class OpsisVolumeFlyout : Form
         root.RowStyles.Add(new RowStyle(SizeType.Absolute,38));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute,28));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute,48));
-        if (quickSettings) root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-        else root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         if (quickSettings) root.RowStyles.Add(new RowStyle(SizeType.Absolute,42));
         var volumeRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
         volumeRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
@@ -233,6 +235,20 @@ internal sealed class OpsisVolumeFlyout : Form
         bool available = _deviceId != null && _volume.Enabled;
         bool dirty = available && (_volume.Value != _originalPercent || _mute.Checked != _originalMute);
         _apply.Enabled = dirty;
+        _reload.Text = dirty ? "Discard / Απόρριψη" : "Refresh / Ανανέωση";
+        _reload.AccessibleName = dirty ? "Discard edits and refresh / Απόρριψη αλλαγών και ανανέωση" : _reload.Text;
+        if (_spectrumPalette is { } palette)
+        {
+            SpectrumShellStyle.ApplyButton(_apply,palette,false);
+            if (!dirty)
+            {
+                _apply.BackColor = palette.Base;
+                _apply.ForeColor = palette.Edge;
+                _apply.FlatAppearance.BorderColor = palette.Base;
+                _apply.FlatAppearance.MouseOverBackColor = palette.Base;
+                _apply.FlatAppearance.MouseDownBackColor = palette.Base;
+            }
+        }
         _percent.Text = available ? $"{_volume.Value}%" : "—";
         _apply.AccessibleName = _apply.Text;
         if (!preserveFeedback && available)
