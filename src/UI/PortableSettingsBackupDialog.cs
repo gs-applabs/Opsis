@@ -13,11 +13,15 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
     private static string T(string en,string el)=>MainWindow.StudioText(en,el);
     internal OpsisRecoveryHub.SnapshotManifest? ImportedSnapshot {get;private set;}
 
-    internal PortableSettingsBackupDialog(bool importing,IReadOnlyList<OpsisRecoveryHub.SnapshotManifest>? snapshots=null)
+    internal PortableSettingsBackupDialog(bool importing,IReadOnlyList<OpsisRecoveryHub.SnapshotManifest>? snapshots=null,
+        bool differential=false)
     {
         Name="portable-backup-dialog";
-        Text=importing?T("Import encrypted backup","Εισαγωγή κρυπτογραφημένου backup"):
+        Text=differential?(importing?T("Import differential backup","Εισαγωγή διαφορικού backup"):
+            T("Export differential backup","Εξαγωγή διαφορικού backup")):
+            importing?T("Import encrypted backup","Εισαγωγή κρυπτογραφημένου backup"):
             T("Export encrypted backup","Εξαγωγή κρυπτογραφημένου backup");
+        string extension=differential?OpsisRecoveryHub.DifferentialBackupExtension:OpsisRecoveryHub.PortableBackupExtension;
         StartPosition=FormStartPosition.CenterParent;ClientSize=new Size(740,540);MinimumSize=new Size(590,480);
         AutoScaleMode=AutoScaleMode.Dpi;ShowInTaskbar=false;MinimizeBox=false;MaximizeBox=false;
         Font=UiTheme.FontBody;
@@ -27,7 +31,7 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
         var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=4,Padding=new Padding(12)};
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         body.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-        body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        body.RowStyles.Add(new RowStyle(SizeType.Absolute,42));
         body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var scroll=new Panel{Dock=DockStyle.Fill,AutoScroll=true,Name="portable-content"};
@@ -52,6 +56,9 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
                 "Εισήγαγε μόνο αντίγραφα που εμπιστεύεσαι. Ο έλεγχος δημιουργεί απλό, μη κρυπτογραφημένο τοπικό αντίγραφο· καμία ρύθμιση δεν εφαρμόζεται πριν από ξεχωριστό έλεγχο και επιβεβαίωση.") :
             T("The exported file is encrypted. A new backup also creates an unencrypted local snapshot of saved settings. Keep the passphrase safely: it cannot be recovered. Existing archive files are never overwritten.",
                 "Το εξαγόμενο αρχείο κρυπτογραφείται. Νέο backup δημιουργεί επίσης μη κρυπτογραφημένο τοπικό αντίγραφο των αποθηκευμένων ρυθμίσεων. Φύλαξε τον κωδικό: δεν μπορεί να ανακτηθεί. Δεν αντικαθίστανται υπάρχοντα αρχεία backup.")));
+        if(differential)Add(Line("portable-differential-note",T(
+            "Keep the exact full .opsisbackup and the .opsisdelta together. Both use the same passphrase. Missing base files are not deletion requests.",
+            "Φύλαξε μαζί το ακριβές πλήρες .opsisbackup και το .opsisdelta. Χρησιμοποιούν τον ίδιο κωδικό. Η απουσία αρχείων βάσης δεν αποτελεί εντολή διαγραφής.")));
         var source=new ComboBox{Name="portable-source",DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill,
             AccessibleName=T("Backup source","Πηγή αντιγράφου"),MaxDropDownItems=12};
         if(!importing)
@@ -66,14 +73,32 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
                 ?T("Selected ID: ","Επιλεγμένο ID: ")+choice.Id:T("Saved settings, DeskStrip and named workspaces.","Αποθηκευμένες ρυθμίσεις, DeskStrip και ονομασμένα Workspace Profiles.");
             source.SelectedIndex=0;
         }
-        Add(Line("portable-path-label",importing?T("Encrypted backup file","Κρυπτογραφημένο αρχείο backup"):T("New destination file","Νέο αρχείο προορισμού")));
+        var basePath=new TextBox{Name="portable-base-path",ReadOnly=true,Dock=DockStyle.Fill,
+            AccessibleName=T("Exact full backup base","Ακριβές πλήρες backup βάσης")};
+        var baseBrowse=new Button{Name="portable-base-browse",Text=T("Browse…","Αναζήτηση…"),AutoSize=true};
+        if(differential)
+        {
+            Add(Line("portable-base-label",T("Exact full backup (.opsisbackup)","Ακριβές πλήρες backup (.opsisbackup)")));
+            var baseRow=new TableLayoutPanel{ColumnCount=2,RowCount=1,Dock=DockStyle.Fill,AutoSize=true,Margin=Padding.Empty};
+            baseRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));baseRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            baseRow.Controls.Add(basePath,0,0);baseRow.Controls.Add(baseBrowse,1,0);Add(baseRow);
+            baseBrowse.Click+=(_,_) =>
+            {
+                using var picker=new OpenFileDialog{Filter=T("OPSIS full backup","Πλήρες backup OPSIS")+" (*.opsisbackup)|*.opsisbackup",CheckFileExists=true,Multiselect=false};
+                if(picker.ShowDialog(this)==DialogResult.OK)basePath.Text=picker.FileName;
+            };
+        }
+        Add(Line("portable-path-label",differential?(importing?T("Differential file (.opsisdelta)","Διαφορικό αρχείο (.opsisdelta)"):
+            T("New differential file (.opsisdelta)","Νέο διαφορικό αρχείο (.opsisdelta)")):
+            importing?T("Encrypted backup file","Κρυπτογραφημένο αρχείο backup"):T("New destination file","Νέο αρχείο προορισμού")));
         var path=new TextBox{Name="portable-path",ReadOnly=true,Dock=DockStyle.Fill,
             AccessibleName=importing?T("Backup file path","Διαδρομή αρχείου backup"):T("Destination path","Διαδρομή προορισμού")};
         var browse=new Button{Name="portable-browse",Text=T("Browse…","Αναζήτηση…"),AutoSize=true};
         var fileRow=new TableLayoutPanel{ColumnCount=2,RowCount=1,Dock=DockStyle.Fill,AutoSize=true,Margin=Padding.Empty};
         fileRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));fileRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         fileRow.Controls.Add(path,0,0);fileRow.Controls.Add(browse,1,0);Add(fileRow);
-        string filter=T("OPSIS encrypted backup","Κρυπτογραφημένο backup OPSIS")+" (*.opsisbackup)|*.opsisbackup";
+        string filter=(differential?T("OPSIS differential backup","Διαφορικό backup OPSIS"):
+            T("OPSIS encrypted backup","Κρυπτογραφημένο backup OPSIS"))+" (*"+extension+")|*"+extension;
         browse.Click+=(_,_) =>
         {
             if(importing)
@@ -83,8 +108,8 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
             }
             else
             {
-                using var picker=new SaveFileDialog{Filter=filter,DefaultExt="opsisbackup",AddExtension=true,
-                    CheckPathExists=true,OverwritePrompt=false,FileName="OPSIS-settings-"+DateTime.Now.ToString("yyyyMMdd")+".opsisbackup"};
+                using var picker=new SaveFileDialog{Filter=filter,DefaultExt=extension.TrimStart('.'),AddExtension=true,
+                    CheckPathExists=true,OverwritePrompt=false,FileName="OPSIS-settings-"+DateTime.Now.ToString("yyyyMMdd")+extension};
                 if(picker.ShowDialog(this)==DialogResult.OK)path.Text=picker.FileName;
             }
         };
@@ -99,6 +124,9 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
         status.AccessibleName=T("Backup operation status","Κατάσταση αντιγράφου");
         // Result/status remains outside the scrollable editor at every size.
         status.Margin=new Padding(3,8,3,5);
+        labels.Remove(status);
+        status.AutoSize=false;status.Dock=DockStyle.Fill;status.MaximumSize=Size.Empty;
+        status.TextAlign=ContentAlignment.TopLeft;
         var progress=new ProgressBar{Name="portable-progress",Dock=DockStyle.Fill,Height=12,Style=ProgressBarStyle.Marquee,
             MarqueeAnimationSpeed=0,Visible=false,AccessibleName=T("Backup operation in progress","Επεξεργασία αντιγράφου")};
         var footer=new FlowLayoutPanel{Name="portable-footer",Dock=DockStyle.Fill,AutoSize=true,
@@ -111,15 +139,27 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
         body.Controls.Add(status,0,1);body.Controls.Add(progress,0,2);body.Controls.Add(footer,0,3);Controls.Add(body);
         CancelButton=close;
         bool busy=false,completed=false;
-        void Status(string text){status.Text=text;status.AccessibleDescription=text;}
+        void FitStatus()
+        {
+            int width=Math.Max(180,body.ClientSize.Width-body.Padding.Horizontal-status.Margin.Horizontal);
+            int measured=TextRenderer.MeasureText(status.Text,status.Font,new Size(width,32767),
+                TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height;
+            float height=Math.Max(status.Font.Height+4,measured+4)+status.Margin.Vertical;
+            if(body.RowStyles[1].Height!=height)body.RowStyles[1].Height=height;
+        }
+        void Status(string text){status.Text=text;status.AccessibleDescription=text;FitStatus();}
         void Fit()
         {
             int width=Math.Max(180,scroll.ClientSize.Width-SystemInformation.VerticalScrollBarWidth-12);
             foreach(var label in labels)label.MaximumSize=new Size(width,0);
+            FitStatus();
         }
-        scroll.ClientSizeChanged+=(_,_)=>Fit();Shown+=(_,_)=>Fit();
+        scroll.ClientSizeChanged+=(_,_)=>Fit();body.ClientSizeChanged+=(_,_)=>FitStatus();
+        status.FontChanged+=(_,_)=>FitStatus();Shown+=(_,_)=>Fit();
         bool Ready()=>!string.IsNullOrWhiteSpace(path.Text)&&
-            Path.GetExtension(path.Text).Equals(OpsisRecoveryHub.PortableBackupExtension,StringComparison.OrdinalIgnoreCase)&&
+            Path.GetExtension(path.Text).Equals(extension,StringComparison.OrdinalIgnoreCase)&&
+            (!differential||(!string.IsNullOrWhiteSpace(basePath.Text)&&
+                Path.GetExtension(basePath.Text).Equals(OpsisRecoveryHub.PortableBackupExtension,StringComparison.OrdinalIgnoreCase)))&&
             OpsisRecoveryHub.ValidPortablePassword(pass.Text)&&(importing||pass.Text==confirm.Text)&&
             (importing||source.SelectedItem is Choice);
         void ValidateInputs()
@@ -128,9 +168,11 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
             action.Enabled=Ready();
             if(!importing&&confirm.TextLength>0&&pass.Text!=confirm.Text)
                 Status(T("Passphrases do not match.","Οι κωδικοί δεν συμφωνούν."));
-            else Status(T("Choose a file and enter the passphrase.","Επίλεξε αρχείο και πληκτρολόγησε τον κωδικό."));
+            else Status(differential?T("Choose the exact full base, differential file and passphrase.","Επίλεξε το ακριβές πλήρες backup, το διαφορικό αρχείο και τον κωδικό."):
+                T("Choose a file and enter the passphrase.","Επίλεξε αρχείο και πληκτρολόγησε τον κωδικό."));
         }
         path.TextChanged+=(_,_)=>ValidateInputs();pass.TextChanged+=(_,_)=>ValidateInputs();
+        if(differential)basePath.TextChanged+=(_,_)=>ValidateInputs();
         if(!importing){confirm.TextChanged+=(_,_)=>ValidateInputs();source.SelectedIndexChanged+=(_,_)=>ValidateInputs();}
         void SetBusy(bool value)
         {
@@ -140,6 +182,7 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
             progress.Visible=value;progress.MarqueeAnimationSpeed=value?30:0;
             browse.Enabled=pass.Enabled=!value&&!completed;
             close.Enabled=!value;
+            if(differential)baseBrowse.Enabled=!value&&!completed;
             if(!importing){source.Enabled=confirm.Enabled=!value&&!completed;}
             busy=value;
             action.Enabled=!value&&(completed?importing:Ready());
@@ -154,8 +197,9 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
                 return;
             }
             if(!Ready())return;
-            string file=path.Text,secret=pass.Text;
+            string file=path.Text,secret=pass.Text,baseFile=basePath.Text;
             string? id=(source.SelectedItem as Choice)?.Id;
+            OpsisRecoveryHub.DifferentialBackupResult? deltaResult=null;
             SetBusy(true);
             pass.Clear();if(!importing)confirm.Clear();
             Status(T("Authenticating and verifying files…","Έλεγχος κωδικού και ακεραιότητας αρχείων…"));
@@ -164,10 +208,12 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
             {
                 var result=await Task.Run(()=>
                 {
-                    if(importing)return OpsisRecoveryHub.ImportEncryptedSnapshot(file,secret);
+                    if(importing)return differential?OpsisRecoveryHub.ImportDifferentialSnapshot(baseFile,file,secret):
+                        OpsisRecoveryHub.ImportEncryptedSnapshot(file,secret);
                     if(File.Exists(file)||Directory.Exists(file))throw new IOException("Destination already exists.");
                     var snapshot=id==null?OpsisRecoveryHub.SnapshotManualSettings():null;
-                    OpsisRecoveryHub.ExportEncryptedSnapshot(id??snapshot!.Id,file,secret);
+                    if(differential)deltaResult=OpsisRecoveryHub.ExportDifferentialSnapshot(id??snapshot!.Id,baseFile,file,secret);
+                    else OpsisRecoveryHub.ExportEncryptedSnapshot(id??snapshot!.Id,file,secret);
                     return snapshot;
                 });
                 if(IsDisposed||Disposing)return;
@@ -179,6 +225,11 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
                     action.Text=T("Review imported snapshot","Έλεγχος εισαχθέντος αντιγράφου");
                     outcome=T("Authenticated; staged locally. No settings have been applied. Files: ","Επαληθεύτηκε και αποθηκεύτηκε τοπικά. Δεν εφαρμόστηκαν ρυθμίσεις. Αρχεία: ")+result!.Files.Count;
                 }
+                else if(deltaResult is {} delta)
+                    outcome=T("Differential exported. Changed: ","Εξήχθη διαφορικό backup. Αλλαγμένα: ")+delta.ChangedFiles+
+                        T(" · Reused: "," · Από τη βάση: ")+delta.ReusedFiles+
+                        T(" · Omitted: "," · Εκτός αντιγράφου: ")+delta.OmittedBaseFiles+
+                        Environment.NewLine+T("Keep the exact full base and passphrase.","Φύλαξε το ακριβές πλήρες backup και τον κωδικό.");
                 else outcome=T("Encrypted file exported. Keep the passphrase separately.","Το κρυπτογραφημένο αρχείο εξήχθη. Φύλαξε τον κωδικό χωριστά.");
             }
             catch(Exception ex)
@@ -186,7 +237,9 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
                 if(IsDisposed||Disposing)return;
                 // Do not log paths, passwords or decrypted content.
                 RotatingLogger.Write("Portable backup operation failed: "+ex.GetType().Name);
-                outcome=ex is InvalidDataException&&importing?
+                outcome=ex is InvalidDataException&&differential?
+                    T("Could not validate the exact full base, differential file or passphrase.","Αποτυχία ελέγχου του ακριβούς πλήρους backup, του διαφορικού αρχείου ή του κωδικού."):
+                    ex is InvalidDataException&&importing?
                     T("Could not authenticate or validate this backup. Check the passphrase and file.","Αποτυχία ελέγχου αντιγράφου. Έλεγξε τον κωδικό και το αρχείο."):
                     ex is IOException||ex is UnauthorizedAccessException?
                     T("File operation failed. Choose an accessible new destination or check the source.","Αποτυχία αρχείου. Έλεγξε την πηγή ή επίλεξε νέο προσβάσιμο προορισμό."):
@@ -206,7 +259,7 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
                 }
             }
         };
-        Disposed+=(_,_)=>{if(importing){source.Dispose();confirm.Dispose();}};
+        Disposed+=(_,_)=>{if(importing){source.Dispose();confirm.Dispose();}if(!differential){basePath.Dispose();baseBrowse.Dispose();}};
         ValidateInputs();
     }
 }

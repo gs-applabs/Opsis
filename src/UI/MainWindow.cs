@@ -4568,6 +4568,26 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         }
                         catch(Exception ex){MessageBox.Show(this,ex.Message,"Opsis Recovery Hub",MessageBoxButtons.OK,MessageBoxIcon.Error);}
                     }));
+                AddButtonGrid(recoveryCard,
+                    (StudioText("Export differential","Εξαγωγή διαφορικού"),(_,_) =>
+                    {
+                        try
+                        {
+                            using var portable=new PortableSettingsBackupDialog(false,OpsisRecoveryHub.List(),differential:true);
+                            portable.ShowDialog(this);
+                        }
+                        catch(Exception ex){MessageBox.Show(this,ex.Message,"Opsis Recovery Hub",MessageBoxButtons.OK,MessageBoxIcon.Error);}
+                    }),
+                    (StudioText("Import differential","Εισαγωγή διαφορικού"),(_,_) =>
+                    {
+                        try
+                        {
+                            using var portable=new PortableSettingsBackupDialog(true,differential:true);
+                            if(portable.ShowDialog(this)==DialogResult.OK&&portable.ImportedSnapshot is {} staged)
+                                ReviewSnapshots(new[]{staged});
+                        }
+                        catch(Exception ex){MessageBox.Show(this,ex.Message,"Opsis Recovery Hub",MessageBoxButtons.OK,MessageBoxIcon.Error);}
+                    }));
             }
 
             if (section == "explorer")

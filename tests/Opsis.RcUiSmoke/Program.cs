@@ -458,6 +458,10 @@ internal static class Program
                         Verify(status.Parent!=AllControls(export).Single(x=>x.Name=="portable-content")&&
                             status.Parent!.ClientRectangle.Contains(status.Bounds)&&status.Bottom<=footer.Top,
                             "actual "+language+" portable result stays outside editor scroll above footer");
+                        Verify(status.Width>=status.Parent.ClientSize.Width-status.Parent.Padding.Horizontal-status.Margin.Horizontal-4&&
+                            status.Height>=TextRenderer.MeasureText(status.Text,status.Font,new Size(status.Width,32767),
+                                TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height,
+                            "actual "+language+" portable result reserves measured full caption height");
                         using(var frame=new Bitmap(export.Width,export.Height)){export.DrawToBitmap(frame,new Rectangle(Point.Empty,export.Size));frame.Save(Path.Combine(output,"portable-export-"+language+".png"));}
                         export.Close();
                     }
@@ -488,12 +492,70 @@ internal static class Program
                             importDialog.DialogResult!=DialogResult.OK&&File.ReadAllBytes(named).SequenceEqual(namedBefore)&&
                             status.Text.Contains(language=="el"?"Δεν εφαρμόστηκαν":"No settings have been applied"),
                             "actual "+language+" portable import stages without automatic restore or review consent");
+                        Verify(status.Parent!.ClientRectangle.Contains(status.Bounds)&&
+                            status.Height>=TextRenderer.MeasureText(status.Text,status.Font,new Size(status.Width,32767),
+                                TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height,
+                            "actual "+language+" portable import result fits all wrapped lines");
                         using(var frame=new Bitmap(importDialog.Width,importDialog.Height)){importDialog.DrawToBitmap(frame,new Rectangle(Point.Empty,importDialog.Size));frame.Save(Path.Combine(output,"portable-import-"+language+".png"));}
                         action.PerformClick();Application.DoEvents();
                         Verify(importDialog.DialogResult==DialogResult.OK,"actual "+language+" portable import requires separate explicit review action");
                     }
                 }
-                File.WriteAllText(Path.Combine(output,"recovery-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual recovery and portable export/import dialogs; authenticated isolated snapshots; no automatic restore or Windows system writes",checks}));
+                foreach(var language in new[]{"en","el"})
+                {
+                    LocalizationManager.SetLanguage(language);
+                    var outputDelta=Path.Combine(appdata,"ui-"+language+".opsisdelta");
+                    bool WaitUi(Func<bool> done)
+                    {
+                        var timer=Stopwatch.StartNew();
+                        while(timer.ElapsedMilliseconds<12000&&!done()){Application.DoEvents();Thread.Sleep(10);}
+                        Application.DoEvents();return done();
+                    }
+                    using(var export=new PortableSettingsBackupDialog(false,new[]{deltaTarget},differential:true))
+                    {
+                        export.Show();Application.DoEvents();
+                        export.Size=new Size(660,560);Application.DoEvents();
+                        var action=AllControls(export).OfType<Button>().Single(x=>x.Name=="portable-action");
+                        var source=AllControls(export).OfType<ComboBox>().Single(x=>x.Name=="portable-source");
+                        var baseBox=AllControls(export).OfType<TextBox>().Single(x=>x.Name=="portable-base-path");
+                        var pathBox=AllControls(export).OfType<TextBox>().Single(x=>x.Name=="portable-path");
+                        var pass=AllControls(export).OfType<TextBox>().Single(x=>x.Name=="portable-password");
+                        var confirm=AllControls(export).OfType<TextBox>().Single(x=>x.Name=="portable-confirm");
+                        var status=AllControls(export).Single(x=>x.Name=="portable-status");
+                        source.SelectedIndex=1;pathBox.Text=outputDelta;pass.Text=confirm.Text=backupPassword;
+                        Verify(!action.Enabled,"actual "+language+" differential export requires full base");
+                        baseBox.Text=archive;Application.DoEvents();
+                        Verify(action.Enabled,"actual "+language+" differential export accepts explicit complete pair");
+                        action.PerformClick();
+                        Verify(WaitUi(()=>status.Text.Contains(language=="el"?"Εξήχθη διαφορικό":"Differential exported"))&&File.Exists(outputDelta)&&
+                            status.Text.Contains(language=="el"?"Αλλαγμένα: 2":"Changed: 2"),
+                            "actual "+language+" differential export reports measured changed count");
+                        using(var frame=new Bitmap(export.Width,export.Height)){export.DrawToBitmap(frame,new Rectangle(Point.Empty,export.Size));frame.Save(Path.Combine(output,"portable-differential-export-"+language+".png"));}
+                        export.Close();
+                    }
+                    using(var importDialog=new PortableSettingsBackupDialog(true,differential:true))
+                    {
+                        importDialog.Show();Application.DoEvents();importDialog.Size=new Size(660,560);Application.DoEvents();
+                        var action=AllControls(importDialog).OfType<Button>().Single(x=>x.Name=="portable-action");
+                        var baseBox=AllControls(importDialog).OfType<TextBox>().Single(x=>x.Name=="portable-base-path");
+                        var pathBox=AllControls(importDialog).OfType<TextBox>().Single(x=>x.Name=="portable-path");
+                        var pass=AllControls(importDialog).OfType<TextBox>().Single(x=>x.Name=="portable-password");
+                        var status=AllControls(importDialog).Single(x=>x.Name=="portable-status");
+                        pathBox.Text=outputDelta;baseBox.Text=archive2;pass.Text=backupPassword;action.PerformClick();
+                        Verify(WaitUi(()=>status.Text.Contains(language=="el"?"Αποτυχία ελέγχου":"Could not validate"))&&pass.Enabled&&importDialog.ImportedSnapshot==null,
+                            "actual "+language+" differential wrong exact base fails safely and allows retry");
+                        baseBox.Text=archive;pass.Text=backupPassword;Application.DoEvents();action.PerformClick();
+                        Verify(WaitUi(()=>importDialog.ImportedSnapshot!=null&&action.Enabled&&
+                            status.Text.Contains(language=="el"?"Δεν εφαρμόστηκαν":"No settings have been applied"))&&
+                            importDialog.ImportedSnapshot!.Files.SequenceEqual(deltaTarget.Files)&&File.ReadAllBytes(named).SequenceEqual(namedBefore)&&
+                            importDialog.DialogResult!=DialogResult.OK,
+                            "actual "+language+" differential reconstructs verified snapshot without live apply");
+                        using(var frame=new Bitmap(importDialog.Width,importDialog.Height)){importDialog.DrawToBitmap(frame,new Rectangle(Point.Empty,importDialog.Size));frame.Save(Path.Combine(output,"portable-differential-import-"+language+".png"));}
+                        action.PerformClick();Application.DoEvents();
+                        Verify(importDialog.DialogResult==DialogResult.OK,"actual "+language+" differential requires separate explicit restore review");
+                    }
+                }
+                File.WriteAllText(Path.Combine(output,"recovery-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual recovery, full and differential portable export/import dialogs; authenticated isolated snapshots; no automatic restore or Windows system writes",checks}));
                 return 0;
             }
             if(args.Length==2&&args[1]=="--performance-review")
