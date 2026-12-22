@@ -130,6 +130,82 @@ public static class WorkspaceProfileService
         MotionDesk.Services.AtomicFile.WriteAllText(target, JsonSerializer.Serialize(profile, new JsonSerializerOptions { WriteIndented = true }));
     }
 
+    // Generate distinct ready-to-use profiles instead of three identical
+    // captures of the live desktop. Creation never activates a profile.
+    internal static WorkspaceProfile BuildReadyProfile(string name, AppSettings app,
+        WallpaperSettingsSnapshot current, IReadOnlyList<MonitorTopologyService.Display> screens)
+    {
+        if (name is not ("Work" or "Gaming" or "Focus")) throw new ArgumentException("Unknown ready workspace.", nameof(name));
+        var profile = new WorkspaceProfile
+        {
+            Name = name,
+            AppSettings = new AppSettings { GridSnap = app.GridSnap, SnapThreshold = app.SnapThreshold, GridSize = app.GridSize },
+            Wallpaper = new WallpaperSettingsSnapshot { VideoPath = current.VideoPath, PerformanceMode = current.PerformanceMode,
+                Enabled = name == "Work" && current.Enabled },
+            Zones = new()
+        };
+        var unique = screens.Where(s => screens.Count(m => m.Id.Equals(s.Id,StringComparison.OrdinalIgnoreCase)) == 1)
+            .Where(s => s.WorkingArea.Width > 0 && s.WorkingArea.Height > 0).Take(16).ToArray();
+        foreach (var display in unique)
+        {
+            profile.Monitors.Add(new ProfileMonitor { Id=display.Id,DeviceName=display.DeviceName,
+                Width=display.Bounds.Width,Height=display.Bounds.Height });
+            var area = display.WorkingArea;
+            var layout = name switch
+            {
+                "Gaming" => ZoneLayoutStore.BuildTemplate("No layout"),
+                "Focus" => ZoneLayoutStore.BuildTemplate("Focus"),
+                _ => ZoneLayoutStore.RecommendedLayout(area.Width,area.Height)
+            };
+            profile.Zones.Add(new ProfileZone(display.Id,layout));
+        }
+        // Only existing built-in widgets; no location prompt, plugin or launch.
+        var primary = unique.FirstOrDefault(s=>s.Primary) ?? unique.FirstOrDefault();
+        if (primary == null || name == "Gaming") return profile;
+        var workArea=primary.WorkingArea;
+        int w=Math.Clamp(app.WidgetDefaultWidth,160,1200), h=Math.Clamp(app.WidgetDefaultHeight,100,900);
+        if (workArea.Width < w || workArea.Height < h) return profile;
+        var occupied=new List<Rectangle>();
+        foreach(string id in name=="Focus" ? new[]{"clock"} : new[]{"clock","calendar","sysmon"})
+        {
+            var preferred=new Rectangle(workArea.Right-w-16,workArea.Top+16,w,h);
+            var position=WidgetHostEngine.RecommendNewWidgetBounds(workArea,preferred,occupied);
+            if(!workArea.Contains(position)||occupied.Any(r=>r.IntersectsWith(position))) continue;
+            occupied.Add(position);
+            profile.Widgets.Add(new WidgetSnapshot { WidgetId=id,X=position.X,Y=position.Y,Width=position.Width,Height=position.Height,
+                MonitorId=primary.Id,MonitorDevice=primary.DeviceName,MonitorWidth=primary.Bounds.Width,MonitorHeight=primary.Bounds.Height,
+                RelativeX=(position.X-workArea.Left)/(double)workArea.Width,RelativeY=(position.Y-workArea.Top)/(double)workArea.Height });
+        }
+        return profile;
+    }
+
+    public static int CreateReadyProfiles()
+    {
+        Directory.CreateDirectory(Root);
+        var app=AppSettings.Load();
+        var wallpaper=WallpaperSettings.Load();
+        var current=new WallpaperSettingsSnapshot { VideoPath=wallpaper.VideoPath,PerformanceMode=wallpaper.PerformanceMode,
+            Enabled=WallpaperHostEngine.Instance.IsEnabled };
+        var screens=MonitorTopologyService.Current();
+        int created=0;
+        var existing=ListProfiles().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach(string name in new[]{"Work","Gaming","Focus"})
+        {
+            string target=ManagedProfilePath(name);
+            if(existing.Contains(name)||File.Exists(target)||File.Exists(target+".bak")||Directory.Exists(target))continue;
+            var profile=BuildReadyProfile(name,app,current,screens);
+            var bytes=JsonSerializer.SerializeToUtf8Bytes(profile,new JsonSerializerOptions{WriteIndented=true});
+            AtomicFile.WritePortableBytes(target,bytes,overwrite:false,()=>
+            {
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(target);
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(target+".bak");
+                if(File.Exists(target+".bak"))throw new IOException("Recovery copy already exists.");
+            });
+            created++;
+        }
+        return created;
+    }
+
     internal static WorkspaceProfile? ReadValidated(string path)
     {
         // Never mutate a profile merely to preview it. A syntactically valid

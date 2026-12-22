@@ -5378,6 +5378,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         private void BuildProfilesSection(Control panel)
         {
             AddText(panel, LocalizationManager.T("Profiles.Intro"));
+            AddText(panel, StudioText("Ready profiles: Work uses useful widgets and screen-aware zones; Gaming disables animated wallpaper and removes workspace widgets; Focus keeps a clock and a central zone. Existing profiles are never replaced. Review a profile before applying it.",
+                "Έτοιμα προφίλ: Work με χρήσιμα widgets και ζώνες ανά οθόνη· Gaming χωρίς κινούμενο φόντο και widgets χώρου εργασίας· Focus με ρολόι και κεντρική ζώνη. Τα υπάρχοντα προφίλ δεν αντικαθίστανται. Έλεγξε το προφίλ πριν το εφαρμόσεις."));
             var list = new ListBox { Width = 440, Height = 180, Font = new Font("Segoe UI", 10) };
             void Refresh(string? select = null)
             {
@@ -5418,7 +5420,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 {
                     if (list.SelectedItem is string p) PreviewProfileWithRollback(p);
                 }),
-                ("Add", LocalizationManager.T("Profiles.CreateUpdateDefaults"), (_, _) => { foreach (var p in new[] { "Work", "Gaming", "Focus" }) { if (!WorkspaceProfileService.ListProfiles().Contains(p, StringComparer.OrdinalIgnoreCase)) WorkspaceProfileService.Save(p); } Refresh(); }),
+                ("Add", StudioText("Create ready profiles", "Δημιουργία έτοιμων προφίλ"), (_, _) => ProfileAction(() =>
+                {
+                    int created=WorkspaceProfileService.CreateReadyProfiles(); Refresh();
+                    _statusLabel.Text=created==0 ? StudioText("Ready profile names already exist; nothing replaced.", "Τα ονόματα των έτοιμων προφίλ υπάρχουν ήδη· δεν έγινε αντικατάσταση.") :
+                        StudioText("Ready profiles created: ", "Δημιουργήθηκαν έτοιμα προφίλ: ")+created;
+                })),
                 ("Delete", LocalizationManager.T("Profiles.DeleteSelected"), (_, _) => ProfileAction(() =>
                 {
                     if (list.SelectedItem is not string p || p.Equals("Last Session", StringComparison.OrdinalIgnoreCase)) return;

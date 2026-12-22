@@ -1530,16 +1530,30 @@ namespace MotionDesk.Widgets
             AtomicFile.WriteAllText(ConfigPath, JsonSerializer.Serialize(_s));
         }
 
+        internal static List<string> ReadyPins(IEnumerable<string> taskbarPins, IEnumerable<string> fallback, Func<string,bool> allowed)
+        {
+            var pins=taskbarPins.Where(p=>!string.IsNullOrWhiteSpace(p)&&allowed(p)).Distinct(StringComparer.OrdinalIgnoreCase).Take(64).ToList();
+            return pins.Count>0?pins:fallback.Where(p=>!string.IsNullOrWhiteSpace(p)&&allowed(p))
+                .Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToList();
+        }
+
+        internal static DeskStripSettings FreshSettings()
+        {
+            var fallback=new[]{Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),
+                Path.Combine(Environment.SystemDirectory,"notepad.exe")};
+            return new DeskStripSettings { Paths=ReadyPins(TaskbarPinsReader.GetPinnedAppPaths(),fallback,p=>SafeLaunch.IsAllowed(p)) };
+        }
+
         private void LoadState()
         {
-            if (!File.Exists(ConfigPath))
+            if (!File.Exists(ConfigPath) && !File.Exists(ConfigPath+".bak"))
             {
-                _s.Paths.AddRange(TaskbarPinsReader.GetPinnedAppPaths());     // πρώτη φορά: όσα είναι καρφιτσωμένα στην taskbar
+                _s.Paths=FreshSettings().Paths;
                 return;
             }
             try
             {
-                var state = JsonSerializer.Deserialize<DeskStripSettings>(AtomicFile.ReadAllText(ConfigPath));
+                var state = JsonSerializer.Deserialize<DeskStripSettings>(AtomicFile.ReadAllText(File.Exists(ConfigPath)?ConfigPath:ConfigPath+".bak"));
                 if (state == null) return;
                 _s.Paths = (state.Paths ?? new()).Where(p => IsPinnedSearch(p) || File.Exists(p) || Directory.Exists(p)).ToList();
                 _s.MonitorPinnedOrder = state.MonitorPinnedOrder ?? new(StringComparer.OrdinalIgnoreCase);
@@ -2021,7 +2035,9 @@ namespace MotionDesk.Widgets
             try
             {
                 string p = Path.Combine(AppPaths.AppDataFolder, "deskstrip", "config.json");
-                if (File.Exists(p)) return JsonSerializer.Deserialize<DeskStripSettings>(AtomicFile.ReadAllText(p)) ?? new DeskStripSettings();
+                if (File.Exists(p) || File.Exists(p+".bak"))
+                    return JsonSerializer.Deserialize<DeskStripSettings>(AtomicFile.ReadAllText(File.Exists(p)?p:p+".bak")) ?? new DeskStripSettings();
+                return DeskStripWindow.FreshSettings();
             }
             catch (Exception) { }
             return new DeskStripSettings();

@@ -1813,6 +1813,28 @@ try
     Check(readyArea.Contains(clippedWidget),"P155 first-use widget clamps off-screen preferred coordinates");
     var fullWidget=MotionDesk.Widgets.WidgetHostEngine.RecommendNewWidgetBounds(readyArea,wantedWidget,new[]{readyArea});
     Check(readyArea.Contains(fullWidget)&&fullWidget==wantedWidget,"P155 crowded desktop retains bounded stable least-overlap fallback");
+    var readyDisplay=new MonitorTopologyService.Display("ready-monitor","DISPLAY-READY",new Rectangle(-1920,0,1920,1080),new Rectangle(-1920,0,1920,1040),96,true);
+    var readyApp=new AppSettings{WidgetDefaultWidth=300,WidgetDefaultHeight=220,GridSnap=true};
+    var readyWallpaper=new WallpaperSettingsSnapshot{Enabled=true,PerformanceMode="High"};
+    var workProfile=WorkspaceProfileService.BuildReadyProfile("Work",readyApp,readyWallpaper,new[]{readyDisplay});
+    var gamingProfile=WorkspaceProfileService.BuildReadyProfile("Gaming",readyApp,readyWallpaper,new[]{readyDisplay});
+    var focusProfile=WorkspaceProfileService.BuildReadyProfile("Focus",readyApp,readyWallpaper,new[]{readyDisplay});
+    Check(workProfile.Widgets.Select(w=>w.WidgetId).SequenceEqual(new[]{"clock","calendar","sysmon"})&&workProfile.Wallpaper.Enabled&&
+        workProfile.Zones!.Single().Layout!.Zones.Count==3,"P156 Work profile has real built-in widgets and screen-aware zones");
+    Check(gamingProfile.Widgets.Count==0&&!gamingProfile.Wallpaper.Enabled&&gamingProfile.Zones!.Single().Layout!.Template=="No layout",
+        "P156 Gaming profile is deliberately quiet and has no explicit snapping zones");
+    Check(focusProfile.Widgets.Single().WidgetId=="clock"&&!focusProfile.Wallpaper.Enabled&&focusProfile.Zones!.Single().Layout!.Template=="Focus",
+        "P156 Focus profile has a clock and central focus zone");
+    var workBounds=workProfile.Widgets.Select(w=>new Rectangle(w.X,w.Y,w.Width,w.Height)).ToArray();
+    Check(workBounds.All(r=>readyDisplay.WorkingArea.Contains(r))&&workBounds.SelectMany((r,i)=>workBounds.Skip(i+1).Select(o=>!o.IntersectsWith(r))).All(v=>v)&&
+        readyWallpaper.Enabled&&readyWallpaper.PerformanceMode=="High"&&readyApp.GridSnap,
+        "P156 ready profiles do not overlap or mutate original preferences");
+    var smallReady=WorkspaceProfileService.BuildReadyProfile("Work",readyApp,readyWallpaper,new[]{readyDisplay with {WorkingArea=new Rectangle(0,0,300,220)}});
+    Check(smallReady.Widgets.Count==1&&smallReady.Widgets[0].WidgetId=="clock","P156 tight work area omits widgets without a free slot");
+    var admittedPins=MotionDesk.Widgets.DeskStripWindow.ReadyPins(new[]{"A","a","bad"},new[]{"fallback"},p=>p!="bad");
+    Check(admittedPins.SequenceEqual(new[]{"A"}),"P156 DeskStrip preserves admitted taskbar pin order and does not add fallback when populated");
+    Check(MotionDesk.Widgets.DeskStripWindow.ReadyPins(new[]{"bad"},new[]{"explorer","notepad","bad"},p=>p!="bad").SequenceEqual(new[]{"explorer","notepad"}),
+        "P156 empty taskbar uses only admitted fallback tools");
     var zoneExisting=new Dictionary<string,MotionDesk.Widgets.ZoneLayoutData>{{"other",MotionDesk.Widgets.ZoneLayoutStore.BuildTemplate("Rows",2,2)}};
     var zoneBatch=MotionDesk.Widgets.ZoneLayoutStore.PlanMonitorLayouts(zoneExisting,MotionDesk.Widgets.ZoneLayoutStore.BuildTemplate("Columns",3,2),new[]{("A",1920,1080),("B",2560,1440)});
     Check(zoneBatch.Count==3 && zoneBatch["A"].Resolution=="1920x1080" && zoneBatch["B"].Resolution=="2560x1440" && zoneExisting.Count==1 && !ReferenceEquals(zoneBatch["A"].Zones,zoneBatch["B"].Zones),"DeskZones multi-monitor layout plan preserves unrelated layout and independent geometry");

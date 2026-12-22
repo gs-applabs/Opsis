@@ -274,7 +274,10 @@ namespace MotionDesk.Containers
         public string NewContainerAtCursor(string kind = "Data", string? title = null)
         {
             var p = Cursor.Position;
-            var r = _service.Handle("create", new System.Text.Json.Nodes.JsonObject { ["title"] = title ?? (kind == "Note" ? "Note" : kind == "Portal" ? "Portal" : "New container"), ["kind"] = kind, ["x"] = p.X, ["y"] = p.Y, ["width"] = 320, ["height"] = 240 });
+            var area=Screen.FromPoint(p).WorkingArea;
+            var bounds=MotionDesk.Widgets.WidgetHostEngine.RecommendNewWidgetBounds(area,
+                new Rectangle(p.X,p.Y,320,240),_windows.Values.Where(w=>!w.IsDisposed&&w.Visible).Select(w=>w.Bounds));
+            var r = _service.Handle("create", new System.Text.Json.Nodes.JsonObject { ["title"] = title ?? (kind == "Note" ? "Note" : kind == "Portal" ? "Portal" : "New container"), ["kind"] = kind, ["x"] = bounds.X, ["y"] = bounds.Y, ["width"] = bounds.Width, ["height"] = bounds.Height });
             Sync();
             return r?["id"]?.ToString() ?? "";
         }

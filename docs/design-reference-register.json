@@ -4218,6 +4218,45 @@
       "validation": "P154 Weather and Signature workflows passed; startup and installer failed compiling ExperienceSmoke because of missing aliases. Eight new C# checks authored (four layout, four widget). No exact P155 runtime results yet.",
       "limitations": "Crowded screens may require overlap; no physical/mixed DPI, installed acceptance or new visual assets. No automatic shell or feature activation.",
       "assetRights": "Existing first-party geometry and UI."
+    },
+    {
+      "id": "R5-P156-READY-PROFILES-DOCK-CONTAINERS",
+      "kind": "design",
+      "target": "Existing workspace profile creation, first-use DeskStrip pins and container placement",
+      "paths": [
+        "src/Services/WorkspaceProfileService.cs",
+        "src/UI/MainWindow.cs",
+        "src/Widgets/DeskStripWindow.cs",
+        "src/Containers/ContainerHost.cs",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/41dccc35775f427b5f8d4bf0302937a1578bc74f/src/UI/MainWindow.cs",
+          "type": "Existing profile button saves three identical live snapshots",
+          "version": "41dccc35775f427b5f8d4bf0302937a1578bc74f"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/41dccc35775f427b5f8d4bf0302937a1578bc74f/src/Services/WorkspaceProfileService.cs",
+          "type": "Existing reviewed workspace transaction and portable schema",
+          "version": "41dccc35775f427b5f8d4bf0302937a1578bc74f"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/41dccc35775f427b5f8d4bf0302937a1578bc74f/src/Services/TaskbarPinsReader.cs",
+          "type": "Existing owner-approved taskbar pin seed",
+          "version": "41dccc35775f427b5f8d4bf0302937a1578bc74f"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/41dccc35775f427b5f8d4bf0302937a1578bc74f/src/Widgets/WidgetEngine.cs",
+          "type": "Existing P155 bounded placement owner",
+          "version": "41dccc35775f427b5f8d4bf0302937a1578bc74f"
+        }
+      ],
+      "decisions": "Replace existing defaults button with distinct Work/Gaming/Focus, built-in widgets and existing zones only; no automatic activation or overwrite. Gaming and Focus explicitly disable wallpaper in existing reviewed target; no change to global native shell or startup settings from creation. DeskStrip retains admitted Windows pins and offers existing local Explorer/Notepad only when none available; closed/open fresh settings share seed; retain backup-only settings. New containers use existing free-slot geometry without touching files or existing windows.",
+      "validation": "P155 core, startup, Explorer, continuity and design passed; workspace review failed on portable resize 800. Seven focused source assertions authored; new exact CI pending.",
+      "limitations": "Ready profiles generated when requested, not automatically activated; no actual native screenshots, physical DPI or full container preset library; no guarantee of free space on crowded desktop. Workspace portable dialog resize unresolved.",
+      "assetRights": "Existing first-party UI and Windows installed local application paths; no external assets."
     }
   ]
 }
