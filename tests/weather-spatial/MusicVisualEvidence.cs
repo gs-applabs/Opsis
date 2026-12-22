@@ -1,0 +1,135 @@
+using Microsoft.Web.WebView2.Core;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+internal static class MusicVisualEvidence
+{
+    // Test only. The production overlay uses the guarded WallpaperMusicSurface
+    // path; this harness executes its actual embedded installer in a disposable
+    // WebView2 with the published wallpaper document, never a second renderer.
+    private const string ProducerBlob = "f513b9d3de57f4cbbe08273cbd1e7b9bec793215";
+    private static readonly string[] Modes = [
+        "bars","wave","circular","mirrorBars","dualWave","particles","starfield","tunnel","spiral","battery",
+        "plasma","fireworks","ribbon","kaleidoscope","rain","pulseRings","gridWave","vortex","sunburst","bubbles",
+        "waterfall","frequencyTerrain","stereoConstellation","auroraRibbons","harmonicLattice","cinematicOrbit"
+    ];
+
+    private static string Sha256(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+
+    internal static async Task CaptureAsync(CoreWebView2 core, string wallpaper, string output)
+    {
+        if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true")
+            throw new InvalidOperationException("Music evidence requires the isolated CI harness.");
+        var publish=Directory.GetParent(Directory.GetParent(wallpaper)!.FullName)!.FullName;
+        var assembly=Assembly.LoadFrom(Path.Combine(publish,"Opsis.dll"));
+        using var resource=assembly.GetManifestResourceStream("OpsisMusicOverlay.suite-visualizers.js")
+            ?? throw new InvalidOperationException("Published shared renderer missing");
+        using var bytes=new MemoryStream();resource.CopyTo(bytes);
+        var jsBytes=bytes.ToArray();
+        // Git blob identity, not a signature or cryptographic publisher claim.
+        var header=Encoding.ASCII.GetBytes("blob "+jsBytes.Length+"\0");
+        var blob=Convert.ToHexString(SHA1.HashData(header.Concat(jsBytes).ToArray())).ToLowerInvariant();
+        if(blob!=ProducerBlob)throw new InvalidOperationException("Published shared renderer differs from pinned Media Suite producer: "+blob);
+        var owner=assembly.GetType("OpsisMusicOverlay.WallpaperMusicSurface",true)!;
+        var field=owner.GetField("Installer",BindingFlags.Static|BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("Actual installer script owner missing");
+        var installer=(field.GetValue(null) as Lazy<string>)?.Value
+            ?? throw new InvalidOperationException("Actual installer script missing");
+        var navigation=new TaskCompletionSource<bool>();
+        EventHandler<CoreWebView2NavigationCompletedEventArgs> completed=(_,e)=>navigation.TrySetResult(e.IsSuccess);
+        core.NavigationCompleted+=completed;
+        try{
+            core.Navigate("https://weather.test/index.html");
+            if(!await navigation.Task.WaitAsync(TimeSpan.FromSeconds(30)))throw new InvalidOperationException("Published wallpaper navigation failed");
+        }finally{core.NavigationCompleted-=completed;}
+        // The real product Guard enforces file URI / exact local page. This CI
+        // uses the existing virtual-host mapping; it intentionally does not claim
+        // native Guard, session, physical audio or installed Explorer acceptance.
+        var initialized=await core.ExecuteScriptAsync("(()=>{"+installer+"})()").WaitAsync(TimeSpan.FromSeconds(20));
+        if(initialized!="true")throw new InvalidOperationException("Actual embedded overlay installer returned "+initialized);
+        var expected=JsonSerializer.Serialize(Modes);
+        var setup=await core.ExecuteScriptAsync("""
+            (() => {
+              if(JSON.stringify(OpsisSharedVisualizers.modes)!==EXPECTED || !window.opsisMusicPainter || document.querySelectorAll('#opsisMusicVisualizer').length!==1)return false;
+              cfg.mode='Waves';isPaused=false;
+              const wx=document.getElementById('wxInfo');if(wx)wx.style.display='none';
+              const encode=a=>btoa(String.fromCharCode(...a));
+              const frequency=encode(Uint8Array.from({length:512},(_,i)=>i<16?245:Math.round(65+140*Math.exp(-i/240)*(.5+.5*Math.sin(i/11)))));
+              const wave=encode(Uint8Array.from({length:256},(_,i)=>Math.round(128+75*Math.sin(i/13)+18*Math.sin(i/5))));
+              const right=encode(Uint8Array.from({length:256},(_,i)=>Math.round(128+65*Math.cos(i/11))));
+              const frame={x:.5,y:.65,width:100,height:100,colors:['#87eaff','#a896ff','#ff8bc9','#ffe7ac'],bands:Array.from({length:64},(_,i)=>.3+.5*Math.exp(-i/28)),preview:false,reducedMotion:true,frequency,waveform:wave,stereoLeft:wave,stereoRight:right,updateCover:false};
+              const suite=window.opsisSuiteVisualizer,draw=suite.draw;
+              let sample=null;
+              suite.draw=function(mode,ctx,x,y,w,h,f,t,p,stereo){
+                const result=draw(mode,ctx,x,y,w,h,f,t,p,stereo),m=ctx.getTransform(),c=ctx.canvas;
+                const left=Math.max(0,Math.floor(m.a*x+m.e)),top=Math.max(0,Math.floor(m.d*y+m.f)),right=Math.min(c.width,Math.ceil(m.a*(x+w)+m.e)),bottom=Math.min(c.height,Math.ceil(m.d*(y+h)+m.f));
+                if(right<=left||bottom<=top){sample={mode,result,visible:0,stereo:false};return result;}
+                const pixels=ctx.getImageData(left,top,right-left,bottom-top).data;let visible=0,hash=2166136261;
+                for(let i=0;i<pixels.length;i+=4){if(pixels[i+3])visible++;for(let j=0;j<4;j++)hash=Math.imul(hash^pixels[i+j],16777619)>>>0;}
+                sample={mode,result,visible,hash,stereo:Array.isArray(stereo)&&stereo.length===2,region:[left,top,right,bottom]};
+                return result;
+              };
+              window.opsisMusicEvidence={
+                run(mode,kind='paired'){
+                  suite.reset();let result;
+                  const input={...frame,preset:mode,preview:kind==='preview',stereoLeft:kind==='mono'?null:frame.stereoLeft,stereoRight:kind==='mono'?null:frame.stereoRight};
+                  for(let i=0;i<36;i++){sample=null;result=opsisMusicPainter.paint(input);if(i>=9&&sample?.visible>0)break;}
+                  const c=document.getElementById('opsisMusicVisualizer');
+                  return {mode,result,sample,width:c.width,height:c.height,visible:c.style.visibility==='visible',pointerTransparent:getComputedStyle(c).pointerEvents==='none'};
+                },
+                stop(){suite.draw=draw;opsisMusicPainter.remove();return !document.getElementById('opsisMusicVisualizer')&&!window.opsisMusicPainter;},
+                hidden(mode){cfg.mode=mode;const c=document.getElementById('opsisMusicVisualizer');const result=opsisMusicPainter.paint({...frame,preset:'bars'});cfg.mode='Waves';return result&&c.style.visibility==='hidden';},
+                paused(){isPaused=true;const c=document.getElementById('opsisMusicVisualizer');const result=opsisMusicPainter.paint({...frame,preset:'bars'});isPaused=false;return result&&c.style.visibility==='hidden';}
+              };
+              return true;
+            })()
+            """.Replace("EXPECTED",expected));
+        if(setup!="true")throw new InvalidOperationException("Shared mode inventory or actual canvas missing: "+setup);
+        var results=new List<object>();
+        foreach(var mode in Modes)
+        {
+            var json=await core.ExecuteScriptAsync("opsisMusicEvidence.run("+JsonSerializer.Serialize(mode)+")").WaitAsync(TimeSpan.FromSeconds(30));
+            using var parsed=JsonDocument.Parse(json);var root=parsed.RootElement;
+            var sample=root.GetProperty("sample");
+            if(!root.GetProperty("result").GetBoolean()||!root.GetProperty("visible").GetBoolean()||
+                !root.GetProperty("pointerTransparent").GetBoolean()||sample.GetProperty("mode").GetString()!=mode||
+                !sample.GetProperty("result").GetBoolean()||sample.GetProperty("visible").GetInt32()<=0||
+                (mode=="stereoConstellation"&&!sample.GetProperty("stereo").GetBoolean()))
+                throw new InvalidOperationException("Actual overlay region did not render "+mode+": "+json);
+            var encoded=JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync("document.getElementById('opsisMusicVisualizer').toDataURL('image/png').split(',')[1]"));
+            if(string.IsNullOrEmpty(encoded)||encoded.Length>12*1024*1024)throw new InvalidOperationException("Invalid overlay PNG "+mode);
+            var png=Convert.FromBase64String(encoded);var name="music-overlay-"+mode+".png";var target=Path.Combine(output,name);
+            File.WriteAllBytes(target,png);
+            using(var image=System.Drawing.Image.FromFile(target))
+                if(image.Width!=root.GetProperty("width").GetInt32()||image.Height!=root.GetProperty("height").GetInt32())
+                    throw new InvalidOperationException("Overlay PNG dimensions "+mode);
+            if(Array.IndexOf(Modes,mode)>=20){
+                await Task.Delay(100);
+                using var screen=File.Create(Path.Combine(output,"music-wallpaper-"+mode+".png"));
+                await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,screen);
+            }
+            results.Add(new {mode,file=name,sha256=Sha256(png),width=root.GetProperty("width").GetInt32(),height=root.GetProperty("height").GetInt32(),sample=sample.Clone()});
+            Console.WriteLine("PASS actual published WebView2 music overlay: "+mode);
+        }
+        var stereo=await core.ExecuteScriptAsync("""
+            (() => {
+              const paired=opsisMusicEvidence.run('stereoConstellation','paired'),mono=opsisMusicEvidence.run('stereoConstellation','mono'),preview=opsisMusicEvidence.run('stereoConstellation','preview');
+              const applicationHidden=opsisMusicEvidence.hidden('Application'),pausedHidden=opsisMusicEvidence.paused(),removed=opsisMusicEvidence.stop();
+              const pass=paired.sample.stereo&&!mono.sample.stereo&&preview.sample.stereo&&paired.sample.hash!==mono.sample.hash&&
+                paired.sample.visible>mono.sample.visible&&mono.sample.visible>0&&applicationHidden&&pausedHidden&&removed;
+              return {paired,mono,preview,applicationHidden,pausedHidden,removed,pass};
+            })()
+            """).WaitAsync(TimeSpan.FromSeconds(30));
+        using var stereoDoc=JsonDocument.Parse(stereo);
+        if(!stereoDoc.RootElement.GetProperty("pass").GetBoolean())throw new InvalidOperationException("Stereo fallback / overlay lifecycle: "+stereo);
+        if(results.Count!=26||results.Select(x=>JsonSerializer.Serialize(x)).Distinct().Count()!=26)throw new InvalidOperationException("Incomplete mode evidence");
+        File.WriteAllText(Path.Combine(output,"music-visual-evidence.json"),JsonSerializer.Serialize(new {
+            commit=Environment.GetEnvironmentVariable("GITHUB_SHA"),producerBlob=blob,producerSha256=Sha256(jsBytes),
+            scope="Published embedded renderer in real WebView2, synthetic independent sample vectors; not native guard, installed Explorer or physical audio certification",
+            modes=results,stereo=stereoDoc.RootElement.Clone()
+        },new JsonSerializerOptions{WriteIndented=true}));
+        Console.WriteLine("PASS actual embedded shared renderer 26/26, paired versus mono fallback, preview and teardown.");
+    }
+}

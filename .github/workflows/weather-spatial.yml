@@ -103,6 +103,7 @@ jobs:
             weather-captures/signature-pointer-evidence.json
             weather-captures/hybrid-tide-evidence.json
             weather-captures/remaster-comparison-evidence.json
+            weather-captures/music-visual-evidence.json
           if-no-files-found: warn
       - name: Save exact wallpaper inventory
         uses: actions/upload-artifact@v4

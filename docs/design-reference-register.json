@@ -4303,6 +4303,45 @@
       "validation": "Source inspection and exact producer blob comparison; seven focused model/ring checks authored, existing preview privacy tests extend to 27 selections; native Spectrum CI and both-host screenshots pending.",
       "limitations": "No new actual Spectrum screenshot, actual paired endpoint or installed VM certification claimed. Live stereo channel placement on nonstandard endpoints and human visual review remain unverified.",
       "assetRights": "Existing MIT shared first-party renderer and original numeric recipes; no external assets."
+    },
+    {
+      "id": "R5-MED-SPECTRUM-WEBVIEW26-EVIDENCE-20261222",
+      "kind": "nonvisual",
+      "reason": "Test-only actual screenshot evidence and embedded producer integrity verification; no shipping renderer, layout, capture, palette, resource, settings or art change.",
+      "target": "Existing shared Desktop Music Visualizer — published resource in actual Windows WebView2",
+      "paths": [
+        "tests/weather-spatial/MusicVisualEvidence.cs",
+        "tests/weather-spatial/Program.cs",
+        ".github/workflows/weather-spatial.yml",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/blob/e271afba707a7a89ee5bd506b4147279019108ba/renderer/shared-visualizers.js",
+          "type": "Exact current producer source, unchanged Git blob f513b9d",
+          "version": "e271afba707a7a89ee5bd506b4147279019108ba"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/09e06fac2a7796dbca1e8347536f2391e1bc348b/src/Music/WallpaperMusicSurface.cs",
+          "type": "Existing compiled installer script owner, local file guard retained",
+          "version": "09e06fac2a7796dbca1e8347536f2391e1bc348b"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51107626993",
+          "type": "Actual core Windows VM and existing preview/ring checks",
+          "version": "09e06fac2a7796dbca1e8347536f2391e1bc348b"
+        },
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/actions/runs/51114620719",
+          "type": "Actual packaged producer acceptance",
+          "version": "e271afba707a7a89ee5bd506b4147279019108ba"
+        }
+      ],
+      "decisions": "Reuse the existing two-OS WebView smoke and actual compiled Installer Lazy script; hash raw embedded resource against exact Media Suite Git blob. Verify actual drawing region before note artwork, all 26 modes, controlled paired/mono/preview separation, pause/application hide and disposal. Save 26 transparent overlay PNGs and six full wallpaper captures.",
+      "validation": "Prior Spectrum exact shared source core, installer, paired resource and Weather CI passed; Media Suite PASS56 packaged real gallery/exports passed. New WebView exact candidate evidence pending.",
+      "limitations": "Virtual-host CI adapter does not invoke native Guard, live WASAPI, physical mixed DPI/real hardware, full Explorer ownership or installed product. No human visual approval inferred.",
+      "assetRights": "Existing MIT first-party renderer and synthetic numeric sample vectors only; no external media."
     }
   ]
 }

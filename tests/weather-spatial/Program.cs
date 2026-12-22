@@ -518,6 +518,8 @@ internal static class Program
                             expectedFrames, snapshots, scope="Hosted software WebGL fixed-frame evidence, not physical GPU or aesthetic approval" }));
                 }
 
+                // Same published product assembly and existing WebView2 harness.
+                await MusicVisualEvidence.CaptureAsync(core, wallpaper, results.FullName);
                 status = 0;
             }
             catch (Exception error) { Console.Error.WriteLine(error); }
