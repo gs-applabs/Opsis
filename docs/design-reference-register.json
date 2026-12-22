@@ -2738,6 +2738,37 @@
       "validation": "P109 exact UI run 50883070513 succeeded with 131/131 PASS; design and continuity passed; inspected actual Dashboard and fixture images. Preserve all prior assertions; add six deterministic UI checks plus up to four native hit checks if observable and four control/screen captures per observed state. Exact new CI pending.",
       "limitations": "Native screenshot depends on hosted interactive desktop; no claim of physical full-DPI acceptance. If unavailable no native PASS credit. No new search engine or wallpaper changes.",
       "assetRights": "Original first-party controls and existing native APIs; no copied assets."
+    },
+    {
+      "id": "R5-P111-VOLUME-QUICK-SETTINGS-STATE",
+      "kind": "design",
+      "target": "Existing Volume and Spectrum Quick Settings flyout, explicit draft/readback/unavailable state and layout",
+      "paths": [
+        "src/Widgets/OpsisVolumeFlyout.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/5f27f456a83b0bd8c7e3489fd0befa441daa2a30/src/Widgets/OpsisVolumeFlyout.cs",
+          "type": "Existing actual flyout source, device snapshot and guarded readback",
+          "version": "5f27f456a83b0bd8c7e3489fd0befa441daa2a30"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/coreaudio/endpoint-volume-controls",
+          "type": "Microsoft endpoint volume and mixer semantics, retrieved 2026-12-22",
+          "version": "2026-12-22"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/buttons",
+          "type": "Microsoft explicit button state and labels, retrieved 2026-12-22",
+          "version": "2026-12-22"
+        }
+      ],
+      "decisions": "Keep historical volume painting and Spectrum shortcut controls; replace independent dock siblings with a single table, distinct device name, percentage and feedback, fixed action footer and scrollable Quick Settings. Preserve manual refresh and explicit apply, never label unchanged or unavailable state Applied. No live notification registration or new OS shortcut; show invocation error before closing. Reject invalid finite-range volume snapshots. The actual controls are exercised with isolated reads and an explicit fixture write denial.",
+      "validation": "P110 exact UI run 50884331629 completed 141 PASS log lines; all four workflows passed. New independent actual flyout test mode and four planned captures; exact CI pending.",
+      "limitations": "No physical device, mixed-DPI or live system mixer/notifications acceptance. Fixture cannot exercise native writes. No real capture reviewed yet. Explicit refresh remains required; no event subscription.",
+      "assetRights": "Original existing first-party controls and existing native APIs; no copied assets."
     }
   ]
 }

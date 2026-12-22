@@ -44,6 +44,50 @@ internal static class Program
         var watch = Stopwatch.StartNew();
         try
         {
+            if(args.Length==2&&args[1]=="--audio-review")
+            {
+                Verify(SystemControlService.ValidVolume(0)&&SystemControlService.ValidVolume(1)&&SystemControlService.ValidVolume(.42f),"audio snapshot accepts finite endpoint boundaries");
+                Verify(!SystemControlService.ValidVolume(float.NaN)&&!SystemControlService.ValidVolume(float.PositiveInfinity)&&!SystemControlService.ValidVolume(-.01f)&&!SystemControlService.ValidVolume(1.01f),"audio snapshot rejects invalid device values");
+                foreach(bool quick in new[]{false,true})
+                {
+                    bool fail=false;
+                    var state=new MotionDesk.Widgets.OpsisVolumeFlyout.AudioSnapshot("fixture","Isolated audio fixture",.42f,false);
+                    using var audio=new MotionDesk.Widgets.OpsisVolumeFlyout("Compact",quick,()=>fail?throw new InvalidOperationException("fixture unavailable"):state);
+                    audio.Show();Application.DoEvents();
+                    string key=quick?"quick-settings":"volume";
+                    Control Find(string name)=>AllControls(audio).Single(x=>x.Name==name);
+                    var slider=(TrackBar)Find("audio-volume");
+                    var mute=(CheckBox)Find("audio-mute");
+                    var apply=(Button)Find("audio-apply");
+                    var refresh=(Button)Find("audio-refresh");
+                    var percent=Find("audio-percent");
+                    var feedback=Find("audio-feedback");
+                    var device=Find("audio-device");
+                    Verify(slider.Value==42&&percent.Text=="42%"&&!apply.Enabled&&feedback.Text.Contains("Current"),key+" initial readback is not an applied change");
+                    slider.Value=65;mute.Checked=true;Application.DoEvents();
+                    Verify(apply.Enabled&&percent.Text=="65%"&&feedback.Text.Contains("Not applied"),key+" draft explicitly pending");
+                    apply.PerformClick();Application.DoEvents();
+                    Verify(apply.Enabled&&feedback.Text.Contains("Not applied"),key+" fixture Apply cannot change native audio");
+                    using(var frame=new Bitmap(audio.Width,audio.Height)){audio.DrawToBitmap(frame,new Rectangle(Point.Empty,audio.Size));frame.Save(Path.Combine(output,key+"-pending.png"));}
+                    state=state with{Id="fixture-replaced",Volume=.31f,Muted=false};
+                    refresh.PerformClick();Application.DoEvents();
+                    Verify(slider.Value==31&&!mute.Checked&&!apply.Enabled&&percent.Text=="31%",key+" explicit refresh discards stale draft");
+                    Verify(!device.Bounds.IntersectsWith(feedback.Bounds)&&!Find("audio-actions").Bounds.IntersectsWith(feedback.Bounds),key+" distinct status and footer layout");
+                    if(quick)
+                    {
+                        var shortcuts=Find("quick-settings-shortcuts");
+                        Verify(shortcuts.Height>100&&shortcuts.Bottom<=Find("audio-actions").Top, key+" scrolling shortcuts do not cover footer");
+                    }
+                    fail=true;refresh.PerformClick();Application.DoEvents();
+                    Verify(!slider.Enabled&&!mute.Enabled&&!apply.Enabled&&percent.Text=="—"&&device.Text.Contains("unavailable"),key+" unavailable device never reported as zero or applied");
+                    using(var frame=new Bitmap(audio.Width,audio.Height)){audio.DrawToBitmap(frame,new Rectangle(Point.Empty,audio.Size));frame.Save(Path.Combine(output,key+"-unavailable.png"));}
+                    fail=false;refresh.PerformClick();Application.DoEvents();
+                    Verify(slider.Enabled&&mute.Enabled&&!apply.Enabled&&percent.Text=="31%",key+" recovery restores actual fixture values");
+                    audio.Close();
+                }
+                File.WriteAllText(Path.Combine(output,"audio-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual flyout controls with isolated read fixtures; no native audio writes or native shortcut invocation",checks}));
+                return 0;
+            }
             if(args.Length==2&&args[1]=="--dashboard-context")
             {
                 var ctxDisplays=new[]{new MonitorTopologyService.Display("left","DISPLAY2",new Rectangle(-1920,0,1920,1080),new Rectangle(-1920,0,1920,1040),144,false),

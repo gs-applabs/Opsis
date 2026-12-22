@@ -39,6 +39,8 @@ namespace MotionDesk.Services
             catch (Exception) { return 0f; }
         }
 
+        internal static bool ValidVolume(float value) => float.IsFinite(value) && value >= 0f && value <= 1f;
+
         // Both values from one actual default render endpoint.
         internal static (float Volume, bool Muted, bool Available) GetVolumeSnapshot()
         {
@@ -47,7 +49,8 @@ namespace MotionDesk.Services
             {
                 if (dev == null) return (0f, false, false);
                 var endpoint = dev.AudioEndpointVolume;
-                return (endpoint.MasterVolumeLevelScalar, endpoint.Mute, true);
+                float value = endpoint.MasterVolumeLevelScalar;
+                return ValidVolume(value) ? (value, endpoint.Mute, true) : (0f, false, false);
             }
             catch (Exception) { return (0f, false, false); }
         }

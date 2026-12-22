@@ -15,6 +15,10 @@ internal sealed class OpsisVolumeFlyout : Form
     private readonly EraVolumeTrackBar _volume = new() { Minimum = 0, Maximum = 100, TickStyle = TickStyle.None, Dock = DockStyle.Top };
     private readonly EraCheckBox _mute = new() { Text = "Mute / Σίγαση", Dock = DockStyle.Top };
     private readonly Label _status = new() { Dock = DockStyle.Top, Height = 48, AutoEllipsis = true };
+    private readonly Label _feedback = new() { Name = "audio-feedback", Dock = DockStyle.Fill, AutoEllipsis = true };
+    private readonly Label _percent = new() { Name = "audio-percent", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight };
+    internal sealed record AudioSnapshot(string Id, string Name, float Volume, bool Muted);
+    private readonly Func<AudioSnapshot>? _readFixture;
     private bool _loading;
     private string? _deviceId;
     private float _originalVolume;
@@ -34,12 +38,17 @@ internal sealed class OpsisVolumeFlyout : Form
         form.Show();
     }
 
-    private OpsisVolumeFlyout(string style, bool quickSettings)
+    internal OpsisVolumeFlyout(string style, bool quickSettings, Func<AudioSnapshot>? readFixture = null)
     {
+        _readFixture = readFixture;
+        _volume.Name = "audio-volume";
+        _mute.Name = "audio-mute";
+        _status.Name = "audio-device";
+        _apply.Name = "audio-apply";
         Text = quickSettings ? "Opsis — Quick settings / Γρήγορες ρυθμίσεις" : "Opsis — Volume / Ένταση";
         StartPosition = FormStartPosition.Manual; ShowInTaskbar = false; TopMost = true;
         FormBorderStyle = FormBorderStyle.FixedToolWindow;
-        ClientSize = quickSettings ? new Size(460, 430) : style == "Large" ? new Size(420, 200) : new Size(300, 180);
+        ClientSize = quickSettings ? new Size(460, 520) : style == "Large" ? new Size(420, 228) : new Size(300, 228);
         BackColor = UiTheme.PageBackground; ForeColor = UiTheme.TextPrimary;
         // Quick Settings is the independent Spectrum surface. Only the volume
         // flyout follows a selected historical companion profile.
@@ -65,6 +74,33 @@ internal sealed class OpsisVolumeFlyout : Form
             EraExplorerControls.Apply(reload,era,false);
             _mute.SetProfile(era,false);
         }
+        reload.Name = "audio-refresh";
+        _feedback.ForeColor = _percent.ForeColor = ForeColor;
+        _status.AccessibleName = "Audio output / Έξοδος ήχου";
+        _feedback.AccessibleName = "Audio status / Κατάσταση ήχου";
+        _percent.AccessibleName = "Volume percentage / Ποσοστό έντασης";
+        var root = new TableLayoutPanel { Name = "audio-layout", Dock = DockStyle.Fill, ColumnCount = 1,
+            RowCount = quickSettings ? 6 : 5, Padding = new Padding(6), BackColor = Color.Transparent };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute,42));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute,38));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute,28));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute,48));
+        if (quickSettings) root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        else root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        if (quickSettings) root.RowStyles.Add(new RowStyle(SizeType.Absolute,42));
+        var volumeRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        volumeRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        volumeRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,52));
+        _volume.Dock = DockStyle.Fill;
+        _status.Dock = DockStyle.Fill;
+        _mute.Dock = DockStyle.Fill;
+        volumeRow.Controls.Add(_volume,0,0);
+        volumeRow.Controls.Add(_percent,1,0);
+        root.Controls.Add(_status,0,0);
+        root.Controls.Add(volumeRow,0,1);
+        root.Controls.Add(_mute,0,2);
+        root.Controls.Add(_feedback,0,3);
         reload.Click += (_, _) => Reload();
         if (quickSettings)
         {
@@ -100,7 +136,7 @@ internal sealed class OpsisVolumeFlyout : Form
                 {
                     if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return;
                     try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri) { UseShellExecute = true }); }
-                    catch (Exception ex) { _status.Text = ex.Message; }
+                    catch (Exception ex) { _feedback.Text = "Settings unavailable / Μη διαθέσιμες ρυθμίσεις: " + ex.Message; }
                 };
                 if(spectrum)SpectrumShellStyle.ApplyButton(button,palette,false);
                 links.Controls.Add(button);
@@ -120,57 +156,87 @@ internal sealed class OpsisVolumeFlyout : Form
             native.Click += (_, _) =>
             {
                 if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return;
-                try { WindowsUpdateGuard.RequireNativeWrite(); Close(); VirtualWorkspaces.OpenQuickSettings(); }
-                catch (Exception ex) { if (!IsDisposed) _status.Text=ex.Message; }
+                try { WindowsUpdateGuard.RequireNativeWrite(); VirtualWorkspaces.OpenQuickSettings(); Close(); }
+                catch (Exception ex) { if (!IsDisposed) _feedback.Text=ex.Message; }
             };
             if(spectrum)SpectrumShellStyle.ApplyButton(native,palette,false);
             links.Controls.Add(native);
             var notifications = new Button { Text = "Windows Notifications / Ειδοποιήσεις Windows", AutoSize = true };
             notifications.Click += (_, _) =>
             {
-                try { WindowsUpdateGuard.RequireNativeWrite(); Close(); VirtualWorkspaces.OpenNotifications(); }
-                catch (Exception ex) { if (!IsDisposed) _status.Text=ex.Message; }
+                if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return;
+                try { WindowsUpdateGuard.RequireNativeWrite(); VirtualWorkspaces.OpenNotifications(); Close(); }
+                catch (Exception ex) { if (!IsDisposed) _feedback.Text=ex.Message; }
             };
             if(spectrum)SpectrumShellStyle.ApplyButton(notifications,palette,false);
             links.Controls.Add(notifications);
-            Controls.Add(shortcuts);
+            shortcuts.Name = "quick-settings-shortcuts";
+            root.Controls.Add(shortcuts,0,4);
             Shown += (_, _) => RefreshPower();
             reload.Click += (_, _) => RefreshPower();
         }
         if(spectrum){SpectrumShellStyle.ApplyButton(_apply,palette,false);SpectrumShellStyle.ApplyButton(reload,palette,false);}
-        Controls.Add(_apply); Controls.Add(reload); Controls.Add(_mute); Controls.Add(_volume); Controls.Add(_status);
+        var actions = new TableLayoutPanel { Name = "audio-actions", Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty };
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+        _apply.Dock = reload.Dock = DockStyle.Fill;
+        actions.Controls.Add(reload,0,0);
+        actions.Controls.Add(_apply,1,0);
+        root.Controls.Add(actions,0,quickSettings ? 5 : 4);
+        Controls.Add(root);
         _volume.AccessibleName="Volume / Ένταση";
-        _volume.ValueChanged += (_, _) => UpdateApply();
-        _mute.CheckedChanged += (_, _) => UpdateApply();
+        _volume.ValueChanged += (_, _) => UpdateApply(false);
+        _mute.CheckedChanged += (_, _) => UpdateApply(false);
         _apply.Click += (_, _) => ApplyVolume();
         Shown += (_, _) => Reload();
         FormClosed += (_, _) => { if (ReferenceEquals(_current, this)) _current = null; };
     }
-    private void Reload()
+    private static AudioSnapshot ReadAudio()
+    {
+        using var enumerator = new MMDeviceEnumerator();
+        using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+        var endpoint = device.AudioEndpointVolume;
+        return new AudioSnapshot(device.ID, device.FriendlyName, endpoint.MasterVolumeLevelScalar, endpoint.Mute);
+    }
+
+    private void Reload(string? message = null)
     {
         _loading = true;
         try
         {
-            using var enumerator = new MMDeviceEnumerator();
-            using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            _originalVolume = device.AudioEndpointVolume.MasterVolumeLevelScalar;
+            var snapshot = _readFixture == null ? ReadAudio() : _readFixture();
+            if (string.IsNullOrWhiteSpace(snapshot.Id) || !SystemControlService.ValidVolume(snapshot.Volume))
+                throw new InvalidOperationException("Invalid audio endpoint snapshot.");
+            _originalVolume = snapshot.Volume;
             _originalPercent = Math.Clamp((int)Math.Round(_originalVolume * 100), 0, 100);
-            _originalMute = device.AudioEndpointVolume.Mute;
+            _originalMute = snapshot.Muted;
             _volume.Value = _originalPercent;
             _mute.Checked = _originalMute;
-            _deviceId = device.ID;
-            _status.Text = device.FriendlyName;
+            _deviceId = snapshot.Id;
+            _status.Text = snapshot.Name;
             _volume.Enabled = _mute.Enabled = true;
+            _feedback.Text = message ?? "Current values / Τρέχουσες τιμές";
         }
-        catch (Exception ex) { _status.Text = "Audio unavailable: " + ex.Message; _volume.Enabled = _mute.Enabled = false; }
-        finally { _loading = false; UpdateApply(); }
+        catch (Exception)
+        {
+            _deviceId = null;
+            _status.Text = "Audio unavailable / Μη διαθέσιμος ήχος";
+            _volume.Enabled = _mute.Enabled = false;
+            _feedback.Text = "Refresh to retry / Ανανέωση για νέα προσπάθεια";
+        }
+        finally { _loading = false; UpdateApply(true); }
     }
 
-    private void UpdateApply()
+    private void UpdateApply(bool preserveFeedback)
     {
         if (_loading) return;
-        _apply.Enabled = _volume.Enabled && (_volume.Value != _originalPercent || _mute.Checked != _originalMute);
-        _apply.Text = _apply.Enabled ? "Apply / Εφαρμογή" : "Applied / Εφαρμόστηκε";
+        bool available = _deviceId != null && _volume.Enabled;
+        bool dirty = available && (_volume.Value != _originalPercent || _mute.Checked != _originalMute);
+        _apply.Enabled = dirty;
+        _percent.Text = available ? $"{_volume.Value}%" : "—";
+        _apply.AccessibleName = _apply.Text;
+        if (!preserveFeedback && available)
+            _feedback.Text = dirty ? "Not applied / Μη εφαρμοσμένες αλλαγές" : "Current values / Τρέχουσες τιμές";
     }
 
     internal static bool HasAudioConflict(float originalVolume, bool originalMute, float currentVolume, bool currentMute, bool editVolume, bool editMute) =>
@@ -183,20 +249,20 @@ internal sealed class OpsisVolumeFlyout : Form
 
     private void ApplyVolume()
     {
-        if (!_volume.Enabled || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || SafeModeService.IsSafeMode) return;
+        // An isolated UI read fixture cannot write to the real host, even if Apply is clicked.
+        if (_readFixture != null || !_apply.Enabled || !_volume.Enabled || _deviceId == null || RuntimeSessionPolicy.IsTerminating || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold || SafeModeService.IsSafeMode) return;
         try
         {
             using var enumerator = new MMDeviceEnumerator();
             using var device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
             // Avoid writing an old device's settings to a new device after a switch.
-            if (!string.Equals(device.ID, _deviceId, StringComparison.Ordinal)) { Reload(); return; }
+            if (!string.Equals(device.ID, _deviceId, StringComparison.Ordinal)) { Reload("Output changed; review again / Άλλαξε η έξοδος ήχου"); return; }
             var endpoint = device.AudioEndpointVolume;
             bool editVolume = _volume.Value != _originalPercent;
             bool editMute = _mute.Checked != _originalMute;
             if (HasAudioConflict(_originalVolume, _originalMute, endpoint.MasterVolumeLevelScalar, endpoint.Mute, editVolume, editMute))
             {
-                Reload();
-                _status.Text = "Audio changed elsewhere; review refreshed values / Ο ήχος άλλαξε εξωτερικά.";
+                Reload("Audio changed elsewhere; review again / Ο ήχος άλλαξε εξωτερικά");
                 return;
             }
             // Revalidate the actual default endpoint before each explicit write.
@@ -231,8 +297,8 @@ internal sealed class OpsisVolumeFlyout : Form
             if ((editVolume && !AudioReadback(requested,endpoint.MasterVolumeLevelScalar)) ||
                 (editMute && endpoint.Mute!=requestedMute))
                 throw new InvalidOperationException("Audio final readback differs; refresh.");
-            Reload();
+            Reload("Change read back / Η αλλαγή επαληθεύτηκε");
         }
-        catch (Exception ex) { Reload(); _status.Text = "Audio result may be partial / Ελέγξτε ξανά: " + ex.Message; }
+        catch (Exception) { Reload("Result uncertain; review again / Αβέβαιο αποτέλεσμα, ελέγξτε ξανά"); }
     }
 }
