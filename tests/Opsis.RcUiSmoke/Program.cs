@@ -265,6 +265,43 @@ internal static class Program
                 File.WriteAllText(named,"{\"workspace\":2}");File.Delete(dockConfig);
                 File.WriteAllText(lastSession,"{\"session\":2}");
                 var manualReview=OpsisRecoveryHub.ReviewOwnedSettings(manual.Id);
+                Verify(manual.SourceAppVersion==AppVersion.Number.ToString()&&manualReview.AppVersionRelation=="Same"&&
+                    manualReview.CurrentAppVersion==AppVersion.Number.ToString(),
+                    "recovery records actual compiled application version and compares same source");
+                var manualManifest=Path.Combine(OpsisRecoveryHub.Root,"snapshots",manual.Id,"manifest.json");
+                var manualManifestBytes=File.ReadAllBytes(manualManifest);
+                var older=JsonSerializer.Deserialize<OpsisRecoveryHub.SnapshotManifest>(manualManifestBytes)!;
+                older.SourceAppVersion="3.6.0.3750";
+                older.WindowsBuild="Build=19045;UBR=1;Display=22H2;Lab=fixture";
+                File.WriteAllText(manualManifest,JsonSerializer.Serialize(older));
+                var migrationReview=OpsisRecoveryHub.ReviewOwnedSettings(manual.Id);
+                Verify(migrationReview.AppVersionRelation=="Different"&&migrationReview.WindowsBuildRelation=="Different"&&
+                    migrationReview.Token!=manualReview.Token,"recovery compares recorded older app and Windows build without certifying migration");
+                bool oldTokenRejected=false;
+                try{OpsisRecoveryHub.RestoreReviewedSettings(manual.Id,manualReview.Token);}catch(IOException){oldTokenRejected=true;}
+                Verify(oldTokenRejected&&File.ReadAllText(named)=="{\"workspace\":2}"&&!File.Exists(dockConfig),
+                    "recovery version metadata change invalidates previous restore consent");
+                using(var migrationDialog=new RecoverySnapshotReviewDialog(new[]{older}))
+                {
+                    migrationDialog.Show();Application.DoEvents();
+                    var list=AllControls(migrationDialog).OfType<ListView>().Single(x=>x.Name=="recovery-snapshots");
+                    list.Items[0].Selected=true;Application.DoEvents();
+                    AllControls(migrationDialog).OfType<Button>().Single(x=>x.Name=="recovery-verify").PerformClick();Application.DoEvents();
+                    var status=AllControls(migrationDialog).Single(x=>x.Name=="recovery-status");
+                    var identity=AllControls(migrationDialog).Single(x=>x.Name=="recovery-identity");
+                    Verify(status.Text.Contains(LocalizationManager.CurrentLanguage=="el"?"δεν έχει επαληθευτεί":"not verified")&&
+                        identity.AccessibleDescription.Contains("3.6.0.3750")&&identity.AccessibleDescription.Contains(AppVersion.Number.ToString()),
+                        "actual recovery migration review exposes unknown compatibility and both versions");
+                    using(var frame=new Bitmap(migrationDialog.Width,migrationDialog.Height)){migrationDialog.DrawToBitmap(frame,new Rectangle(Point.Empty,migrationDialog.Size));frame.Save(Path.Combine(output,"recovery-migration-review.png"));}
+                    migrationDialog.Close();
+                }
+                older.SourceAppVersion=null;
+                File.WriteAllText(manualManifest,JsonSerializer.Serialize(older));
+                Verify(OpsisRecoveryHub.ReviewOwnedSettings(manual.Id).AppVersionRelation=="Unknown",
+                    "legacy backup without app version stays readable with unknown version");
+                File.WriteAllBytes(manualManifest,manualManifestBytes);
+                Verify(OpsisRecoveryHub.ReviewOwnedSettings(manual.Id).Token==manualReview.Token,
+                    "restoring original metadata restores exact dry-run token");
                 Verify(manualReview.Rows.Any(x=>x.RelativePath=="profiles/Review fixture.json"&&x.State=="Replace")&&
                     manualReview.Rows.Any(x=>x.RelativePath=="deskstrip/config.json"&&x.State=="Create"),
                     "manual snapshot uses existing exact restore preview");
@@ -331,7 +368,7 @@ internal static class Program
                 File.WriteAllText(named,"{\"workspace\":9}");
                 var imported=OpsisRecoveryHub.ImportEncryptedSnapshot(archive,backupPassword);
                 Verify(imported.Id!=manual.Id&&imported.WindowsBuild==manual.WindowsBuild&&imported.CreatedUtc==manual.CreatedUtc&&
-                    imported.Files.SequenceEqual(manual.Files),"portable import retains exact manifest metadata and file digests with fresh local identity");
+                    imported.SourceAppVersion==manual.SourceAppVersion&&imported.Files.SequenceEqual(manual.Files),"portable import retains exact manifest metadata and file digests with fresh local identity");
                 var importedReview=OpsisRecoveryHub.ReviewOwnedSettings(imported.Id);
                 Verify(importedReview.Rows.Any(x=>x.RelativePath=="profiles/Review fixture.json"&&x.State=="Replace")&&
                     File.ReadAllText(named)=="{\"workspace\":9}","portable import is a local staged snapshot, not an automatic restore");

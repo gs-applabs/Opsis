@@ -22,6 +22,9 @@ public static partial class OpsisRecoveryHub
         public string Id { get; set; } = "";
         public string Reason { get; set; } = "";
         public string WindowsBuild { get; set; } = "";
+        // Optional for compatibility with historical local and v1 portable
+        // manifests. Never infer the source application version from Windows.
+        public string? SourceAppVersion { get; set; }
         public DateTime CreatedUtc { get; set; }
         public List<FileEntry> Files { get; set; } = new();
     }
@@ -192,7 +195,8 @@ public static partial class OpsisRecoveryHub
             Directory.CreateDirectory(directory);
             var manifest = new SnapshotManifest
             {
-                Id = id, Reason = reason, WindowsBuild = WindowsFingerprint(), CreatedUtc = DateTime.UtcNow
+                Id = id, Reason = reason, WindowsBuild = WindowsFingerprint(),
+                SourceAppVersion = AppVersion.Number.ToString(), CreatedUtc = DateTime.UtcNow
             };
             long total = 0;
             foreach (var relative in files.Distinct(StringComparer.OrdinalIgnoreCase))
@@ -262,6 +266,8 @@ public static partial class OpsisRecoveryHub
         var manifest = doc.RootElement.Deserialize<SnapshotManifest>() ?? throw new InvalidDataException("Missing manifest.");
         if (!ValidSnapshotId(manifest.Id)||(expectedId!=null&&manifest.Id!=expectedId)||
             manifest.Reason is not { Length: >0 and <=120 }||manifest.WindowsBuild is not {Length:<=512}||
+            (manifest.SourceAppVersion!=null&&(manifest.SourceAppVersion.Length>32||
+                !Version.TryParse(manifest.SourceAppVersion,out _)))||
             manifest.Files == null || manifest.Files.Count > 600)
             throw new InvalidDataException("Malformed manifest.");
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -274,9 +280,14 @@ public static partial class OpsisRecoveryHub
 
     internal sealed record RestoreReviewRow(string RelativePath,string State,string SavedDigest,string? CurrentDigest);
     internal sealed record RestoreReview(string Id,string Reason,DateTime CreatedUtc,string WindowsBuild,
-        RestoreReviewRow[] Rows,string Token)
+        RestoreReviewRow[] Rows,string Token,string? SourceAppVersion,string CurrentAppVersion,string? CurrentWindowsBuild)
     {
         internal int Changes=>Rows.Count(x=>x.State!="Identical");
+        internal string AppVersionRelation=>SourceAppVersion==null?"Unknown":
+            Version.TryParse(SourceAppVersion,out var saved)&&Version.TryParse(CurrentAppVersion,out var current)&&saved==current
+                ?"Same":"Different";
+        internal string WindowsBuildRelation=>string.IsNullOrEmpty(WindowsBuild)||string.IsNullOrEmpty(CurrentWindowsBuild)
+            ?"Unknown":string.Equals(WindowsBuild,CurrentWindowsBuild,StringComparison.Ordinal)?"Same":"Different";
     }
 
     private static List<(byte[] bytes,string dest,string relative)> ReadVerifiedRestore(SnapshotManifest manifest)
@@ -322,9 +333,16 @@ public static partial class OpsisRecoveryHub
         var ordered=rows.OrderBy(x=>x.RelativePath,StringComparer.Ordinal).ToArray();
         // Token covers exact snapshot identity, metadata, verified payload and
         // live before-images. No absolute paths or contents leave the service.
+        string currentVersion=AppVersion.Number.ToString();
+        string? currentWindows=null;
+        try{currentWindows=WindowsFingerprint();}
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {RotatingLogger.Write("Recovery Windows fingerprint unavailable: "+ex.GetType().Name);}
         var token=RestoreDigest(JsonSerializer.SerializeToUtf8Bytes(new{manifest.Id,manifest.Reason,
-            manifest.CreatedUtc,manifest.WindowsBuild,Rows=ordered}));
-        return new(manifest.Id,manifest.Reason,manifest.CreatedUtc,manifest.WindowsBuild,ordered,token);
+            manifest.CreatedUtc,manifest.WindowsBuild,manifest.SourceAppVersion,CurrentAppVersion=currentVersion,
+            CurrentWindowsBuild=currentWindows,Rows=ordered}));
+        return new(manifest.Id,manifest.Reason,manifest.CreatedUtc,manifest.WindowsBuild,ordered,token,
+            manifest.SourceAppVersion,currentVersion,currentWindows);
     }
 
     internal static RestoreReview ReviewOwnedSettings(string id)

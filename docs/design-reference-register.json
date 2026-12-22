@@ -3874,6 +3874,43 @@
       "validation": "P142 exact 65 native PASS. P143 exact 403 PASS lines, failed explicit retry with passEnabled=False. P144 differential CI queued. Two new actual checks authored; exact P145 pending.",
       "limitations": "Observed ordering issue, exact rerun still required; no physical/security audit.",
       "assetRights": "Existing first-party native controls."
+    },
+    {
+      "id": "R5-P146-RECOVERY-VERSION-PREVIEW",
+      "kind": "design",
+      "target": "Existing Recovery Hub migration dry-run version and build comparison",
+      "paths": [
+        "src/Services/OpsisRecoveryHub.cs",
+        "src/UI/RecoverySnapshotReviewDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/ec90e95fc6b5056fe987966a378898ed4adf09cc/src/Services/OpsisRecoveryHub.cs",
+          "type": "Existing snapshot manifest records only Windows build; current dry-run token covers recorded metadata",
+          "version": "ec90e95fc6b5056fe987966a378898ed4adf09cc"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/ec90e95fc6b5056fe987966a378898ed4adf09cc/src/Services/AppVersion.cs",
+          "type": "Single actual compiled version owner",
+          "version": "ec90e95fc6b5056fe987966a378898ed4adf09cc"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/ec90e95fc6b5056fe987966a378898ed4adf09cc/src/UI/RecoverySnapshotReviewDialog.cs",
+          "type": "Existing compact review identity and accessible status owner",
+          "version": "ec90e95fc6b5056fe987966a378898ed4adf09cc"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50993175337",
+          "type": "Actual P137 extended recovery dialog evidence",
+          "version": "P137"
+        }
+      ],
+      "decisions": "Record optional actual compiled source app version without breaking old manifests; compare recorded/current app and Windows fingerprints, bind both in exact dry-run token. Visible warning for different/unknown, full versions and no migration certification in accessible identity. Preserve compact same-version layout and exact restore owner. Six new tests and actual older-version fixture capture.",
+      "validation": "P142 exact native 65/65 and all five workflows passed. P143 exact retry failure 403 PASS lines, P145 correction queued. P144 differential compiling. Six new scoped checks authored, exact P146 pending.",
+      "limitations": "Metadata comparison is not schema migration or real cross-version installation certification; older version fixture is synthetic and clearly identified. No independent crypto/physical acceptance.",
+      "assetRights": "Existing first-party settings and controls."
     }
   ]
 }

@@ -114,6 +114,7 @@ internal sealed class RecoverySnapshotReviewDialog : AppDialog
             identity.AccessibleDescription=identity.Text;
             identityTip.SetToolTip(identity,identity.Text);
             status.Text=T("Verify the selected snapshot before restoring.","Έλεγξε το επιλεγμένο αντίγραφο πριν την επαναφορά.");
+            status.AccessibleDescription=status.Text;
         }
         list.SelectedIndexChanged+=(_,_)=>Reset();
         preview.Click+=(_,_) =>
@@ -136,8 +137,14 @@ internal sealed class RecoverySnapshotReviewDialog : AppDialog
                 int create=current.Rows.Count(x=>x.State=="Create");
                 int replace=current.Rows.Count(x=>x.State=="Replace");
                 int keep=current.Rows.Count(x=>x.State=="Identical");
+                string unknown=T("Unknown","Άγνωστη");
                 string fullIdentity=T("Selected ID: ","Επιλεγμένο ID: ")+current.Id+
-                    Environment.NewLine+T("Recorded Windows build (informational): ","Build Windows του backup (ενημερωτικό): ")+current.WindowsBuild;
+                    Environment.NewLine+T("Recorded Windows build (informational): ","Build Windows του backup (ενημερωτικό): ")+current.WindowsBuild+
+                    Environment.NewLine+T("Current Windows build: ","Τρέχον build Windows: ")+(current.CurrentWindowsBuild??unknown)+
+                    Environment.NewLine+T("Backup Opsis version: ","Έκδοση Opsis του backup: ")+(current.SourceAppVersion??unknown)+
+                    Environment.NewLine+T("Current Opsis version: ","Τρέχουσα έκδοση Opsis: ")+current.CurrentAppVersion+
+                    Environment.NewLine+T("Version comparison is informational; integrity does not certify schema migration or compatibility.",
+                        "Η σύγκριση εκδόσεων είναι ενημερωτική· η ακεραιότητα δεν πιστοποιεί τη μεταφορά σχήματος ή τη συμβατότητα.");
                 string buildSummary=string.Join(";",current.WindowsBuild.Split(';').Where(x=>
                     x.StartsWith("Build=",StringComparison.Ordinal)||x.StartsWith("UBR=",StringComparison.Ordinal)||
                     x.StartsWith("Display=",StringComparison.Ordinal)));
@@ -150,6 +157,12 @@ internal sealed class RecoverySnapshotReviewDialog : AppDialog
                     T(" · Replace: "," · Αντικατάσταση: ")+replace+
                     T(" · Keep: "," · Διατήρηση: ")+keep+
                     (current.Changes==0?T(" · Nothing to restore."," · Καμία αλλαγή."):T(" · Restart required."," · Απαιτείται επανεκκίνηση."));
+                if(current.AppVersionRelation!="Same"||current.WindowsBuildRelation!="Same")
+                {
+                    status.Text+=Environment.NewLine+T("Version/build differs or is unknown. Migration compatibility is not verified.",
+                        "Η έκδοση/build διαφέρει ή είναι άγνωστη. Η συμβατότητα μεταφοράς δεν έχει επαληθευτεί.");
+                }
+                status.AccessibleDescription=status.Text+Environment.NewLine+fullIdentity;
                 restore.Enabled=current.Changes>0;
             }
             catch(Exception)
@@ -157,6 +170,7 @@ internal sealed class RecoverySnapshotReviewDialog : AppDialog
                 current=null;restore.Enabled=false;files.Items.Clear();
                 status.Text=T("Verification failed. No settings changed. Choose another snapshot or retry.",
                     "Ο έλεγχος απέτυχε. Δεν άλλαξαν ρυθμίσεις. Επίλεξε άλλο αντίγραφο ή δοκίμασε ξανά.");
+                status.AccessibleDescription=status.Text;
             }
         };
         restore.Click+=(_,_) =>
