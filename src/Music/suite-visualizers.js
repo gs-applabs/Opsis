@@ -1154,15 +1154,39 @@ void main(){
   }
   return true;
  }
- function createCinematic(allowSoftware){
+ // Resolution budget; previews keep their original cap.
+ const renderTiers=Object.freeze([[1280,720],[1920,1080],[2560,1440],[3840,2160]].map(Object.freeze));
+ function renderDimensions(width,height,density,tier=0,limitWidth=3840,limitHeight=3840){
+  if(![width,height,density,limitWidth,limitHeight].every(Number.isFinite)||width<=0||height<=0||density<=0||limitWidth<1||limitHeight<1)return null;
+  const [long,short]=renderTiers[Number.isInteger(tier)&&tier>=0&&tier<renderTiers.length?tier:0];
+  const portrait=height>width,maxW=Math.min(portrait?short:long,limitWidth),maxH=Math.min(portrait?long:short,limitHeight);
+  const scale=Math.min(density,maxW/width,maxH/height);
+  return {width:Math.max(1,Math.floor(width*scale+1e-6)),height:Math.max(1,Math.floor(height*scale+1e-6))};
+ }
+ function createRenderBudget(maxTier=0,adaptive=true){
+  const ceiling=Number.isInteger(maxTier)?Math.min(3,Math.max(0,maxTier)):0;
+  let tier=adaptive?0:ceiling,fast=0,slow=0;
+  function reset(){tier=adaptive?0:ceiling;fast=slow=0;}
+  function observe(ms,canGrow){
+   if(!adaptive||!Number.isFinite(ms)||ms<0)return tier;
+   // Wall-clock draw duration, not a GPU timestamp.
+   if(ms>25){fast=0;if(++slow>=3&&tier>0){tier--;slow=fast=0;}}
+   else if(ms<10&&canGrow){slow=0;if(++fast>=90&&tier<ceiling){tier++;fast=slow=0;}}
+   else {fast=slow=0;}
+   return tier;
+  }
+  return Object.freeze({tier:()=>tier,ceiling,observe,reset});
+ }
+ function createCinematic(allowSoftware,maxTier,adaptive){
   let surface=null,gl=null,program=null,vao=null,uniforms=null,signalTexture=null,stereoTexture=null,failed=false,phase=0,status='legacy-canvas',failureReason=null;
+  const budget=createRenderBudget(maxTier,adaptive);let limitWidth=3840,limitHeight=3840,actualWidth=0,actualHeight=0;
   let historyHead=0,historyCount=0;const spectrumRow=new Uint8Array(128),stereoDensity=new Uint8Array(65536);
   function clearHistory(){historyHead=historyCount=0;spectrumRow.fill(0);stereoDensity.fill(0);}
   const rgb=hex=>{const n=parseInt(hex.slice(1),16);return [(n>>16)/255,((n>>8)&255)/255,(n&255)/255];};
   function release(){
    if(gl){try{if(signalTexture)gl.deleteTexture(signalTexture);if(stereoTexture)gl.deleteTexture(stereoTexture);if(vao)gl.deleteVertexArray(vao);if(program)gl.deleteProgram(program);gl.getExtension('WEBGL_lose_context')?.loseContext();}catch{}}
    if(surface){surface.width=surface.height=0;}
-   surface=gl=program=vao=uniforms=signalTexture=stereoTexture=null;phase=0;clearHistory();status='legacy-canvas';
+   surface=gl=program=vao=uniforms=signalTexture=stereoTexture=null;phase=0;clearHistory();budget.reset();actualWidth=actualHeight=0;status='legacy-canvas';
   }
   function init(){
    if(failed)return false;
@@ -1172,6 +1196,9 @@ void main(){
     surface=document.createElement('canvas');surface.width=surface.height=16;
     gl=surface.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true,failIfMajorPerformanceCaveat:!allowSoftware});
     if(!gl)throw Error('WebGL2 unavailable');
+    const viewport=gl.getParameter(gl.MAX_VIEWPORT_DIMS),renderbuffer=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+    limitWidth=Math.min(3840,viewport[0],renderbuffer);limitHeight=Math.min(3840,viewport[1],renderbuffer);
+    if(!(limitWidth>0&&limitHeight>0))throw Error('WebGL surface limits');
     const compile=(type,source)=>{const s=gl.createShader(type);if(!s)throw Error('shader');gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const e=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(e||'shader compilation');}return s;};
     let vs=null,fs=null;
     try{vs=compile(gl.VERTEX_SHADER,shaderVertex);fs=compile(gl.FRAGMENT_SHADER,shaderFragment);program=gl.createProgram();if(!program)throw Error('program');gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'shader link');}
@@ -1200,10 +1227,11 @@ void main(){
    if(!cinematicModes.includes(mode))return false;
    if(!init()){if(gl?.isContextLost()){failureReason='WebGL context lost';release();failed=true;}return false;}
    try{
-    // At most 0.92 MP irrespective of fullscreen / DPI; no unbounded GPU allocation.
-    const m=ctx.getTransform?.(),d=Math.max(1,Math.min(2.5,Math.abs(m?.a||1),Math.abs(m?.d||1)));
-    const scale=Math.min(d,1280/w,720/h),W=Math.max(1,Math.round(w*scale)),H=Math.max(1,Math.round(h*scale));
+    const started=performance.now(),m=ctx.getTransform?.(),d=Math.max(1,Math.min(4,Math.hypot(m?.a??1,m?.b??0),Math.hypot(m?.c??0,m?.d??1)));
+    const chosen=renderDimensions(w,h,d,budget.tier(),limitWidth,limitHeight),W=chosen.width,H=chosen.height;
     if(surface.width!==W||surface.height!==H){surface.width=W;surface.height=H;}
+    actualWidth=gl.drawingBufferWidth;actualHeight=gl.drawingBufferHeight;
+    if(actualWidth!==W||actualHeight!==H)throw Error('WebGL drawing buffer size mismatch');
     const band=(lo,hi)=>{let sum=0,n=0;for(let i=Math.floor(f.length*lo);i<Math.max(Math.floor(f.length*lo)+1,Math.floor(f.length*hi));i++){sum+=f[i]||0;n++;}return sum/(n*255);};
     let rms=0;for(let i=0;i<t.length;i++){const a=(t[i]-128)/128;rms+=a*a;}
     const energy=[band(0,.06),band(.06,.32),band(.32,1),Math.min(1,Math.sqrt(rms/Math.max(1,t.length))*2)];
@@ -1229,16 +1257,18 @@ void main(){
     gl.drawArrays(gl.TRIANGLES,0,3);
     if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL render');
     ctx.save();try{ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.translate(x,y);ctx.drawImage(surface,0,0,w,h);}finally{ctx.restore();}
-    status='webgl2';return true;
+    status='webgl2';
+    const next=renderDimensions(w,h,d,Math.min(budget.ceiling,budget.tier()+1),limitWidth,limitHeight);
+    budget.observe(performance.now()-started,next.width>W||next.height>H);return true;
    }catch(error){failureReason=String(error?.message||error).slice(0,2048);release();failed=true;return false;}
   }
-  return {draw,release,status:()=>status,failureReason:()=>failureReason,resetPhase:()=>{phase=0;clearHistory();status='legacy-canvas';}};
+  return {draw,release,status:()=>status,failureReason:()=>failureReason,resolution:()=>Object.freeze({width:actualWidth,height:actualHeight,tier:budget.tier(),ceiling:budget.ceiling}),resetPhase:()=>{phase=0;clearHistory();budget.reset();actualWidth=actualHeight=0;status='legacy-canvas';}};
  }
 
  const allModes=Object.freeze([...modes,...creativeIds]);
  const defaultPalette=Object.freeze(['#6366f1','#c084fc','#a78bfa','#e9d5ff']);
  function create(options={}){
-  const engine=createProducer(),creative=createCreative(),cinematic=createCinematic(options?.allowSoftware===true);let previousMode=null,backend='legacy-canvas';
+  const engine=createProducer(),creative=createCreative(),cinematic=createCinematic(options?.allowSoftware===true,options?.maxResolution==='uhd'?3:options?.maxResolution==='qhd'?2:0,options?.adaptive!==false);let previousMode=null,backend='legacy-canvas';
   const f=new Uint8Array(1024),t=new Uint8Array(1024);
   function samples(input,target,neutral){
    if(!(input instanceof Uint8Array)||!input.length){target.fill(neutral);return target;}
@@ -1281,8 +1311,9 @@ void main(){
    },
    status(){return Object.freeze({mode:previousMode,backend});},
    diagnostics(){return Object.freeze({backend,reason:cinematic.failureReason()});},
+   resolution(){return cinematic.resolution();},
    reset(){engine.reset();creative.reset();cinematic.release();previousMode=null;backend='legacy-canvas';}
   });
  }
- return Object.freeze({modes:allModes,baselineModes:modes,creativeAssets,cinematicModes,cinematicPalettes,defaultPalette,rasterStereo,create});
+ return Object.freeze({modes:allModes,baselineModes:modes,creativeAssets,cinematicModes,cinematicPalettes,defaultPalette,rasterStereo,renderDimensions,createRenderBudget,create});
 });

@@ -14,7 +14,7 @@ internal sealed class WallpaperMusicSurface : IDisposable
         using var suite = typeof(WallpaperMusicSurface).Assembly.GetManifestResourceStream("OpsisMusicOverlay.suite-visualizers.js")!;
         using var suiteReader = new StreamReader(suite);
         // Exact shared Media Suite module, embedded locally; adapt the existing region interface.
-        return suiteReader.ReadToEnd() + "\nwindow.opsisSuiteVisualizer ??= (() => { const renderer = window.OpsisSharedVisualizers.create(); return { draw: renderer.drawRegion, reset: renderer.reset, status: renderer.status, diagnostics: renderer.diagnostics }; })();\n" + reader.ReadToEnd();
+        return suiteReader.ReadToEnd() + "\nwindow.opsisSuiteVisualizer ??= (() => { const renderer = window.OpsisSharedVisualizers.create({maxResolution:'uhd'}); return { draw: renderer.drawRegion, reset: renderer.reset, status: renderer.status, diagnostics: renderer.diagnostics, resolution: renderer.resolution }; })();\n" + reader.ReadToEnd();
     });
     private static readonly string WallpaperFile = JsonSerializer.Serialize(
         new Uri(Path.Combine(AppContext.BaseDirectory, "widgets", "wallpaper", "index.html")).AbsoluteUri);

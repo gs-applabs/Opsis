@@ -4873,6 +4873,35 @@
       "validation": "Two new source-contract tests; preserve previous shortcut, hardware, localization and readback assertions. Native interaction, theme/DPI and measured performance pending.",
       "limitations": "WMI operations already started may finish after hide; no cancellation of a native call in flight, no external monitor DDC support claimed, no pixel or native hardware evidence yet.",
       "assetRights": "Existing first-party code and palette; no imported assets."
+    },
+    {
+      "id": "R5-MED-SPECTRUM-P69-ADAPTIVE-NATIVE-RESOLUTION-20261222",
+      "kind": "nonvisual",
+      "reason": "Resolution budget and lifecycle only; preserve all scene shaders, palette, composition, preset identity and UI.",
+      "target": "Existing shared renderer and actual desktop music overlay",
+      "paths": [
+        "src/Music/suite-visualizers.js",
+        "src/Music/WallpaperMusicSurface.cs",
+        "tests/weather-spatial/MusicVisualEvidence.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/commit/c844ed3156cddd1325d1a8de9ce8480bf777d712",
+          "type": "Exact shared producer with bounded QHD/UHD budget and deterministic tests",
+          "version": "c844ed3156cddd1325d1a8de9ce8480bf777d712"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/c73acec58c8520f9e46fe38885448019234cd750/src/Music/WallpaperMusicSurface.cs",
+          "type": "Current wrapper and existing desktop host",
+          "version": "c73acec58c8520f9e46fe38885448019234cd750"
+        }
+      ],
+      "decisions": "Sync exact bytes; enable adaptive UHD ceiling on existing live overlay, retain default HD for other callers. Expose read-only actual backing resolution in existing native evidence, hardware limits and existing rendering fallback preserved. No additional setting required.",
+      "validation": "Producer prior actual packaged 30/30 WebGL2; pure sizing/budget tests and 360 mock draw cases passed. Current full native evidence pending.",
+      "limitations": "No new actual physical GPU, throughput, 4K full-screen wallpaper or aesthetic certification. Desktop overlay may remain below UHD due to its actual size and performance budget.",
+      "assetRights": "Existing first-party MIT source; no new assets."
     }
   ]
 }
