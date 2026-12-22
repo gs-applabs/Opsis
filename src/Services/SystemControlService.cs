@@ -108,36 +108,85 @@ namespace MotionDesk.Services
         // ίδιο μοτίβο "αν δεν υποστηρίζεται, κρύψου" με τα Dependencies της εφαρμογής.
         public static bool IsBrightnessSupported() => GetBrightnessSnapshot().HasValue;
 
-        // A missing WMI provider is not a real 50% brightness reading.
-        internal static int? GetBrightnessSnapshot()
+        // A single slider may address only one unambiguous active WMI monitor.
+        // InstanceName is the WMI key, not a display ordinal or friendly name.
+        internal sealed record BrightnessReading(string Instance, int Percent);
+
+        internal static BrightnessReading? SelectBrightnessTarget(IEnumerable<BrightnessReading> readings)
+        {
+            var candidates = readings.Take(2).ToArray();
+            if (candidates.Length != 1) return null;
+            var target = candidates[0];
+            return !string.IsNullOrWhiteSpace(target.Instance) && target.Percent >= 0 && target.Percent <= 100
+                ? target : null;
+        }
+
+        internal static bool SameBrightnessReading(BrightnessReading? expected, BrightnessReading? actual) =>
+            expected != null && actual != null && string.Equals(expected.Instance, actual.Instance, StringComparison.OrdinalIgnoreCase)
+            && expected.Percent == actual.Percent;
+
+        internal static BrightnessReading? GetBrightnessTarget()
         {
             if (RuntimeSessionPolicy.IsTerminating) return null;
             try
             {
+                var readings = new List<BrightnessReading>();
                 using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightness");
                 using var results = searcher.Get();
                 foreach (ManagementObject mo in results)
-                    using (mo) return Math.Clamp(Convert.ToInt32(mo["CurrentBrightness"]), 0, 100);
+                    using (mo)
+                    {
+                        if (mo["Active"] is not bool active) return null;
+                        if (!active) continue;
+                        if (mo["InstanceName"] is not string instance || mo["CurrentBrightness"] == null) return null;
+                        readings.Add(new BrightnessReading(instance, Convert.ToInt32(mo["CurrentBrightness"])));
+                        if (readings.Count > 1) return null;
+                    }
+                return SelectBrightnessTarget(readings);
             }
-            catch (Exception) { }
-            return null;
+            catch (Exception) { return null; }
         }
 
-        // Preserve the historical fallback for existing callers; the widget uses the nullable snapshot.
+        internal static int? GetBrightnessSnapshot() => GetBrightnessTarget()?.Percent;
+
+        // Preserve the historical fallback for existing callers; the widget uses the nullable target.
         public static int GetBrightness() => GetBrightnessSnapshot() ?? 50;
 
         public static void SetBrightness(int percent0To100)
         {
-            if (RuntimeSessionPolicy.IsTerminating) return;
+            var target = GetBrightnessTarget();
+            if (target != null) _ = TrySetBrightness(target, Math.Clamp(percent0To100, 0, 100));
+        }
+
+        internal static bool TrySetBrightness(BrightnessReading expected, int percent)
+        {
+            if (RuntimeSessionPolicy.IsTerminating || percent < 0 || percent > 100) return false;
             try
             {
-                int v = Math.Clamp(percent0To100, 0, 100);
+                if (!SameBrightnessReading(expected, GetBrightnessTarget())) return false;
+                string? methodPath = null;
                 using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT * FROM WmiMonitorBrightnessMethods");
                 using var results = searcher.Get();
                 foreach (ManagementObject mo in results)
-                    using (mo) mo.InvokeMethod("WmiSetBrightness", new object[] { 0 /* timeout */, (byte)v });
+                    using (mo)
+                    {
+                        if (mo["Active"] is not bool active) return false;
+                        if (!active || !string.Equals(mo["InstanceName"] as string, expected.Instance, StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        if (methodPath != null) return false; // duplicate method owner: do not guess
+                        methodPath = mo.Path.Path;
+                    }
+                if (string.IsNullOrWhiteSpace(methodPath)) return false;
+                using var target = new ManagementObject(methodPath);
+                target.Get();
+                if (target["Active"] is not true || !string.Equals(target["InstanceName"] as string, expected.Instance, StringComparison.OrdinalIgnoreCase)
+                    || RuntimeSessionPolicy.IsTerminating || !SameBrightnessReading(expected, GetBrightnessTarget())) return false;
+                var code = target.InvokeMethod("WmiSetBrightness", new object[] { 0, (byte)percent });
+                if (code == null || Convert.ToUInt32(code) != 0) return false;
+                var actual = GetBrightnessTarget();
+                return SameBrightnessReading(new BrightnessReading(expected.Instance, percent), actual);
             }
-            catch (Exception) { }
+            catch (Exception) { return false; }
         }
 
         // Native power policy APIs: no subprocess per widget refresh, no
@@ -193,6 +242,25 @@ namespace MotionDesk.Services
             if (RuntimeSessionPolicy.IsTerminating) return;
             try { _ = PowerSetActiveScheme(IntPtr.Zero, ref guid); }
             catch (Exception) { }
+        }
+
+        // The widget must not overwrite an external plan change after its dropdown was rendered.
+        internal static bool CanSelectPowerPlan(Guid? expectedActive, Guid? actualActive, Guid requested, IEnumerable<PowerPlanInfo> plans) =>
+            expectedActive.HasValue && expectedActive.Value != Guid.Empty && actualActive == expectedActive &&
+            requested != Guid.Empty && plans.Count(p => p.Guid == requested) == 1;
+
+        internal static bool TrySetActivePowerPlan(Guid expectedActive, Guid requested)
+        {
+            if (RuntimeSessionPolicy.IsTerminating) return false;
+            try
+            {
+                var plans = GetPowerPlans();
+                if (!CanSelectPowerPlan(expectedActive, ReadActivePowerPlan(), requested, plans)) return false;
+                if (requested == expectedActive) return true;
+                if (RuntimeSessionPolicy.IsTerminating || ReadActivePowerPlan() != expectedActive) return false;
+                return PowerSetActiveScheme(IntPtr.Zero, ref requested) == 0 && ReadActivePowerPlan() == requested;
+            }
+            catch (Exception) { return false; }
         }
 
         [DllImport("powrprof.dll")]

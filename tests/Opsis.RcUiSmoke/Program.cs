@@ -48,6 +48,20 @@ internal static class Program
             {
                 Verify(SystemControlService.ValidVolume(0)&&SystemControlService.ValidVolume(1)&&SystemControlService.ValidVolume(.42f),"audio snapshot accepts finite endpoint boundaries");
                 Verify(!SystemControlService.ValidVolume(float.NaN)&&!SystemControlService.ValidVolume(float.PositiveInfinity)&&!SystemControlService.ValidVolume(-.01f)&&!SystemControlService.ValidVolume(1.01f),"audio snapshot rejects invalid device values");
+                var bright = new SystemControlService.BrightnessReading("fixture-display",40);
+                Verify(SystemControlService.SelectBrightnessTarget(new[]{bright})==bright,"single active brightness identity admitted");
+                Verify(SystemControlService.SelectBrightnessTarget(Array.Empty<SystemControlService.BrightnessReading>())==null,"no brightness identity stays unknown");
+                Verify(SystemControlService.SelectBrightnessTarget(new[]{bright,bright with{Instance="second"}})==null,"multiple active brightness owners rejected");
+                Verify(SystemControlService.SelectBrightnessTarget(new[]{bright,bright})==null,"duplicate active brightness owner rejected");
+                Verify(SystemControlService.SelectBrightnessTarget(new[]{bright with{Percent=101}})==null&&SystemControlService.SelectBrightnessTarget(new[]{bright with{Instance=""}})==null,"invalid brightness identity or reading rejected");
+                Verify(SystemControlService.SameBrightnessReading(bright,bright with{Instance="FIXTURE-DISPLAY"}),"brightness identity comparison tolerates case");
+                Verify(!SystemControlService.SameBrightnessReading(bright,bright with{Instance="new-display"})&&!SystemControlService.SameBrightnessReading(bright,bright with{Percent=41})&&!SystemControlService.SameBrightnessReading(bright,null),"brightness stale identity or external change rejected");
+                var planA=new Guid("11111111-1111-1111-1111-111111111111");
+                var planB=new Guid("22222222-2222-2222-2222-222222222222");
+                var plans=new[]{new PowerPlanInfo{Guid=planA,Name="Fixture A",IsActive=true},new PowerPlanInfo{Guid=planB,Name="Fixture B"}};
+                Verify(SystemControlService.CanSelectPowerPlan(planA,planA,planB,plans),"power plan admits exact displayed and current identities");
+                Verify(!SystemControlService.CanSelectPowerPlan(planA,planB,planB,plans)&&!SystemControlService.CanSelectPowerPlan(null,planA,planB,plans),"power plan rejects external change or unknown baseline");
+                Verify(!SystemControlService.CanSelectPowerPlan(planA,planA,Guid.Empty,plans)&&!SystemControlService.CanSelectPowerPlan(planA,planA,planB,new[]{plans[0]})&&!SystemControlService.CanSelectPowerPlan(planA,planA,planB,new[]{plans[0],plans[1],plans[1]}),"power plan rejects missing or duplicate target");
                 foreach(bool quick in new[]{false,true})
                 {
                     bool fail=false;

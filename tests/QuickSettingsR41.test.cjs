@@ -15,7 +15,13 @@ test('Quick Settings exposes all fixed OS destinations without global keyboard h
 });
 test('Quick Settings respects unavailable hardware and reads real state', () => {
   assert.match(widget,/GetVolumeSnapshot\(\)/);
-  assert.match(widget,/GetBrightnessSnapshot\(\)/);
+  assert.match(widget,/GetBrightnessTarget\(\)/);
+  assert.match(widget,/TrySetBrightness\(displayedBrightness, brightnessSlider.Value\)/);
+  assert.match(widget,/TrySetActivePowerPlan\(activePlans\[0\]\.Guid/);
+  const system = fs.readFileSync(path.join(root,"src/Services/SystemControlService.cs"),"utf8");
+  assert.match(system,/GetBrightnessSnapshot\(\) => GetBrightnessTarget\(\)\?\.Percent/);
+  assert.match(system,/SameBrightnessReading\(expected, GetBrightnessTarget\(\)\)/);
+  assert.match(system,/PowerSetActiveScheme\(IntPtr.Zero, ref requested\) == 0 && ReadActivePowerPlan\(\) == requested/);
   assert.match(widget,/brightnessSlider.Enabled = actual.HasValue/);
   assert.match(widget,/GetIsNetworkAvailable\(\)/);
   assert.match(widget,/HistoricalTrayStatus\.BatteryPercent\(power\.BatteryChargeStatus,power\.BatteryLifePercent\)/);

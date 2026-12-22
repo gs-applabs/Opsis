@@ -2769,6 +2769,42 @@
       "validation": "P110 exact UI run 50884331629 completed 141 PASS log lines; all four workflows passed. New independent actual flyout test mode and four planned captures; exact CI pending.",
       "limitations": "No physical device, mixed-DPI or live system mixer/notifications acceptance. Fixture cannot exercise native writes. No real capture reviewed yet. Explicit refresh remains required; no event subscription.",
       "assetRights": "Original existing first-party controls and existing native APIs; no copied assets."
+    },
+    {
+      "id": "R5-P112-QUICK-SETTINGS-EXACT-TARGET",
+      "kind": "design",
+      "target": "Existing Quick Settings widget hardware action status and unambiguous monitor and power identity",
+      "paths": [
+        "src/Widgets/WidgetEngine.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/4fa5310cf8285d1b38fcd61e33664968cb0dbc67/src/Services/SystemControlService.cs",
+          "type": "Existing first-party WMI and power service",
+          "version": "4fa5310cf8285d1b38fcd61e33664968cb0dbc67"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/4fa5310cf8285d1b38fcd61e33664968cb0dbc67/src/Widgets/WidgetEngine.cs",
+          "type": "Existing Quick Settings widget single slider and plan dropdown",
+          "version": "4fa5310cf8285d1b38fcd61e33664968cb0dbc67"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/wmicoreprov/wmimonitorbrightness",
+          "type": "Microsoft WMI Active, keyed InstanceName and hardware readback, retrieved 2026-12-22",
+          "version": "2026-12-22"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/win32/wmicoreprov/wmimonitorbrightnessmethods",
+          "type": "Microsoft matching monitor method instance contract, retrieved 2026-12-22",
+          "version": "2026-12-22"
+        }
+      ],
+      "decisions": "Keep existing widget geometry, explicit display shortcut, nullable brightness and power selector. Single brightness slider must not control every active monitor: require exactly one valid active keyed reading, exact same displayed identity and percent immediately before writing, unique matching method, provider status and exact readback. Disable ambiguous slider rather than guess. Require known displayed and current active plan, exact requested GUID, provider result and readback. Show localized verified or not-confirmed action status, do not claim atomic OS change or infer unavailable as zero. No new hardware integration.",
+      "validation": "P110 exact 141 PASS and four workflows successful. P111 pushed, exact tests in progress at preflight. Ten new pure isolated target-selection checks added to existing audio-review mode; static Quick Settings checks updated to require new identity path. Physical acceptance pending.",
+      "limitations": "WMI hardware support and quantization vary; non-exact readback is not confirmed, not a guarantee of no change. Multiple active WMI displays deliberately disable the single slider; no new DDC or selector. Power/native concurrent race cannot be made atomic. No actual new screenshots or physical proof.",
+      "assetRights": "Existing first-party widget and Windows APIs; no copied assets."
     }
   ]
 }

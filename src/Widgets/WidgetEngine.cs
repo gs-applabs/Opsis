@@ -1317,9 +1317,11 @@ namespace MotionDesk.Widgets
             var brightnessSlider = new FlatSlider { Minimum = 0, Maximum = 100, AccessibleName = T("QuickSettings.Brightness"), TabStop = true };
             var brightnessLabel = Readout();
             bool updatingBrightness = false;
+            SystemControlService.BrightnessReading? displayedBrightness = null;
             void RefreshBrightnessUi()
             {
-                var actual = SystemControlService.GetBrightnessSnapshot();
+                displayedBrightness = SystemControlService.GetBrightnessTarget();
+                var actual = displayedBrightness?.Percent;
                 brightnessSlider.Enabled = actual.HasValue;
                 updatingBrightness = true;
                 try { if (actual.HasValue) brightnessSlider.Value = actual.Value; }
@@ -1330,8 +1332,10 @@ namespace MotionDesk.Widgets
             brightnessSlider.ValueChanged += (_, _) =>
             {
                 if (updatingBrightness || !brightnessSlider.Enabled) return;
-                SystemControlService.SetBrightness(brightnessSlider.Value);
+                bool verified = displayedBrightness != null && SystemControlService.TrySetBrightness(displayedBrightness, brightnessSlider.Value);
                 RefreshBrightnessUi();
+                status.Text = verified ? MainWindow.StudioText("Brightness verified", "Η φωτεινότητα επαληθεύτηκε") :
+                    MainWindow.StudioText("Brightness not confirmed; review", "Μη επιβεβαιωμένη φωτεινότητα· έλεγχος");
             };
             // Even desktops without WMI brightness keep a usable Display action.
             AddRow(SliderRow(brightnessBtn, brightnessSlider, brightnessLabel), 38);
@@ -1358,16 +1362,20 @@ namespace MotionDesk.Widgets
                 {
                     plansBox.Items.Clear();
                     foreach (var plan in plans) plansBox.Items.Add(plan.Name);
-                    plansBox.Enabled = plans.Length > 0;
+                    int activeIndex = Array.FindIndex(plans, p => p.IsActive);
+                    plansBox.Enabled = activeIndex >= 0 && plans.Count(p => p.IsActive) == 1;
                     if (plans.Length == 0) { plansBox.Items.Add(unavailable); plansBox.SelectedIndex = 0; }
-                    else plansBox.SelectedIndex = Array.FindIndex(plans, p => p.IsActive);
+                    else plansBox.SelectedIndex = plansBox.Enabled ? activeIndex : -1;
                 }
                 finally { plansBox.EndUpdate(); }
             }
             plansBox.SelectionChangeCommitted += (_, _) =>
             {
                 if (plansBox.SelectedIndex < 0 || plansBox.SelectedIndex >= displayedPlans.Length) return;
-                SystemControlService.SetActivePowerPlan(displayedPlans[plansBox.SelectedIndex].Guid);
+                var activePlans = displayedPlans.Where(p => p.IsActive).ToArray();
+                bool verified = activePlans.Length == 1 && SystemControlService.TrySetActivePowerPlan(activePlans[0].Guid, displayedPlans[plansBox.SelectedIndex].Guid);
+                status.Text = verified ? MainWindow.StudioText("Power plan verified", "Το σχέδιο ενέργειας επαληθεύτηκε") :
+                    MainWindow.StudioText("Power plan not confirmed; review", "Μη επιβεβαιωμένο σχέδιο ενέργειας· έλεγχος");
                 // Force a read-back even if Windows rejected the selection.
                 displayedPlans = [];
                 RefreshPowerPlans();
