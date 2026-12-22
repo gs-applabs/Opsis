@@ -4688,6 +4688,67 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         }
 
         // 2.6.0: DeskStrip has its own page (it used to be the middle of the long Personalization page).
+        // A schematic of the existing four-pixel reveal and keep-alive
+        // geometry, not an actual dock capture or a second layout owner.
+        internal sealed class DeskStripEdgePreview : Panel
+        {
+            private DockPosition _position;
+            private bool _autoHide;
+            internal DeskStripEdgePreview()
+            {
+                Name="deskstrip-edge-preview";
+                Size=new Size(360,168);
+                Margin=new Padding(0,0,0,10);
+                DoubleBuffered=true;
+                SetStyle(ControlStyles.ResizeRedraw,true);
+                AccessibleName=StudioText("DeskStrip edge illustration","Διάγραμμα ακμής DeskStrip");
+            }
+            internal void ShowState(DockPosition position,bool autoHide)
+            {
+                _position=position;_autoHide=autoHide;
+                AccessibleDescription=StudioText("Illustration: ","Διάγραμμα: ")+position+" · "+
+                    (autoHide?StudioText("4 px reveal; keep-alive corridor; 650 ms hide delay","Εμφάνιση 4 px· διάδρομος· απόκρυψη σε 650 ms"):
+                        StudioText("Auto-hide off","Αυτόματη απόκρυψη ανενεργή"));
+                Invalidate();
+            }
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                base.OnPaint(e);
+                var g=e.Graphics;
+                bool hc=SystemInformation.HighContrast;
+                g.Clear(hc?SystemColors.Window:UiTheme.Surface);
+                if(Width<100||Height<100)return;
+                using var ink=new SolidBrush(hc?SystemColors.WindowText:UiTheme.TextPrimary);
+                using var border=new Pen(hc?SystemColors.WindowText:UiTheme.Border,1);
+                using var strip=new SolidBrush(hc?SystemColors.Highlight:UiTheme.AccentCyan);
+                using var corridor=new SolidBrush(hc?SystemColors.ControlDark:Color.FromArgb(65,UiTheme.AccentCyan));
+                var area=new Rectangle(16,30,Width-32,Height-75);
+                int span=Math.Min(110,Math.Max(24,(_position is DockPosition.Top or DockPosition.Bottom?area.Width:area.Height)-24));
+                const int thick=13,margin=8;
+                var dock=_position switch
+                {
+                    DockPosition.Top=>new Rectangle(area.X+(area.Width-span)/2,area.Top+margin,span,thick),
+                    DockPosition.Left=>new Rectangle(area.Left+margin,area.Y+(area.Height-span)/2,thick,span),
+                    DockPosition.Right=>new Rectangle(area.Right-margin-thick,area.Y+(area.Height-span)/2,thick,span),
+                    _=>new Rectangle(area.X+(area.Width-span)/2,area.Bottom-margin-thick,span,thick)
+                };
+                g.DrawString(AccessibleName,UiTheme.FontBody,ink,16,6);
+                g.DrawRectangle(border,area);
+                if(_autoHide)
+                {
+                    var reveal=DeskStripEdge.RevealArea(area,dock,_position);
+                    var keep=DeskStripEdge.KeepAliveArea(area,dock,_position);
+                    g.FillRectangle(corridor,keep);
+                    g.FillRectangle(strip,reveal);
+                }
+                g.FillRectangle(ink,dock);
+                string caption=_autoHide?StudioText("4 px reveal · 650 ms outside corridor","Εμφάνιση 4 px · 650 ms εκτός διαδρόμου"):
+                    StudioText("Always visible (except session/fullscreen policy)","Ορατό (εκτός πολιτικής συνεδρίας/πλήρους οθόνης)");
+                using var format=new StringFormat{Trimming=StringTrimming.EllipsisCharacter};
+                g.DrawString(caption,UiTheme.FontBody,ink,new RectangleF(16,area.Bottom+7,Width-32,38),format);
+            }
+        }
+
         private void ShowDeskStrip()
         {
             _currentPageKey = "DeskStrip";
@@ -4725,7 +4786,13 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 deskStripCard.Controls.Add(cb);
                 return cb;
             }
-            DockCheck(Ld("Αυτόματη απόκρυψη (εμφάνιση από την άκρη της οθόνης)", "Auto-hide (reveal from the screen edge)"), dockCfg.AutoHide, (c, v) => c.AutoHide = v);
+            var autoHideCheck=DockCheck(Ld("Αυτόματη απόκρυψη (εμφάνιση από την άκρη της περιοχής εργασίας)", "Auto-hide (reveal from the work-area edge)"), dockCfg.AutoHide, (c, v) => c.AutoHide = v);
+            var edgePreview=new DeskStripEdgePreview();
+            void RefreshEdgePreview()=>edgePreview.ShowState(posValues[Math.Max(0,posCombo.SelectedIndex)],autoHideCheck.Checked);
+            posCombo.SelectedIndexChanged+=(_,_)=>RefreshEdgePreview();
+            autoHideCheck.CheckedChanged+=(_,_)=>RefreshEdgePreview();
+            RefreshEdgePreview();
+            deskStripCard.Controls.Add(edgePreview);
             DockCheck(Ld("Μεγέθυνση εικονιδίων στο hover", "Magnify icons on hover"), dockCfg.Magnify, (c, v) => c.Magnify = v);
             DockCheck(Ld("Εμφάνιση τρεχουσών εφαρμογών", "Show running apps"), dockCfg.ShowRunning, (c, v) => c.ShowRunning = v);
             DockCheck(Ld("DeskStrip σε κάθε οθόνη", "DeskStrip on every monitor"), dockCfg.AllMonitors,

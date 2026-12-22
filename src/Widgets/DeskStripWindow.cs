@@ -83,7 +83,7 @@ namespace MotionDesk.Widgets
         private int _dropIndex = -1;
         private Point _dragStart; private int _dragIndex = -1;
         private bool _shown, _hiddenByAutoHide, _hiddenByFullscreen;
-        private DateTime _leftAt = DateTime.MinValue;
+        private long _lastInside = Environment.TickCount64;
         private Point _slideFrom, _slideTo; private double _slideT = 1;
         private bool _dragActive, _contextOpen;
         private ContextMenuStrip? _activeContextMenu;
@@ -93,8 +93,9 @@ namespace MotionDesk.Widgets
 
         private const string ReorderFormat = "application/x-opsis-deskstrip-item";
         private bool Low => PerformanceProfile.ForFeature(PerfFeature.DeskStrip).Tier == HardwareTier.Low;
-        private Screen DockScreen => Screen.AllScreens.FirstOrDefault(screen => screen.DeviceName == (_screenOverride ?? _s.Monitor))
+        private Screen DockScreen => Screen.AllScreens.FirstOrDefault(screen => string.Equals(screen.DeviceName,(_screenOverride ?? _s.Monitor),StringComparison.OrdinalIgnoreCase))
             ?? Screen.PrimaryScreen ?? Screen.AllScreens[0];
+        private bool MirrorPresent => DeskStripEdge.MirrorPresent(_screenOverride,Screen.AllScreens.Select(s=>s.DeviceName));
         private bool EligibleGlassSurface => !Low && DesktopMaterials.Get(DesktopSurface.DeskStrip).Mode != "Solid";
         private bool WantsGpu => EligibleGlassSurface &&
 #if SIGNATURE_COMPOSITION_PREVIEW
@@ -232,6 +233,7 @@ namespace MotionDesk.Widgets
             if (_s.AutoHide && !_hideTimer.Enabled)
             {
                 _hiddenByAutoHide = true;
+                _lastInside = Environment.TickCount64;
                 _hideTimer.Start();
             }
             else if (!_s.AutoHide)
@@ -255,7 +257,7 @@ namespace MotionDesk.Widgets
 
         private void UpdateDockVisibility()
         {
-            if (_hiddenByAutoHide || _hiddenByFullscreen)
+            if (!MirrorPresent || _hiddenByAutoHide || _hiddenByFullscreen)
             {
                 HidePopup();
                 _mouse = null;
@@ -266,6 +268,8 @@ namespace MotionDesk.Widgets
             else if (!Visible)
             {
                 ApplyLayout(animate: false);
+                if(!MirrorPresent)return;
+                _lastInside=Environment.TickCount64;
                 Show();
                 StartAnim();
             }
@@ -281,6 +285,7 @@ namespace MotionDesk.Widgets
                     if (IsDisposed || Disposing || _dockResourcesReleased) return;
                     MotionDesk.Services.HangTrace.Mark("DeskStrip.ApplyLayout: start");
                     ApplyLayout(animate: false);
+                    UpdateDockVisibility();
                     MotionDesk.Services.HangTrace.Mark("DeskStrip.ApplyLayout: done");
                 }));
             }
@@ -311,6 +316,7 @@ namespace MotionDesk.Widgets
         private void PollTick()
         {
             if (_dockResourcesReleased || RuntimeSessionPolicy.IsTerminating) return;
+            if(!MirrorPresent){UpdateDockVisibility();return;}
             // Mirrors share the primary's membership and receive its SettingsChanged event.
             // Only the primary checks the family catalogue.
             if (_screenOverride == null && _familyCheck++ % 40 == 0) AutoPinFamily();
@@ -547,6 +553,7 @@ namespace MotionDesk.Widgets
         {
             get
             {
+                if(!MirrorPresent)return Rectangle.Empty;
                 var target = TargetBounds(DockScreen.WorkingArea);
                 return Visible ? Rectangle.Union(Bounds, target) : target;
             }
@@ -554,6 +561,7 @@ namespace MotionDesk.Widgets
 
         private void ApplyLayout(bool animate)
         {
+            if(!MirrorPresent){UpdateDockVisibility();return;}
             var r = TargetBounds(DockScreen.WorkingArea);
             // Yield existing bars before any visible movement, not one tick
             // after overlap. The existing bar timer will resolve placement.
@@ -608,23 +616,32 @@ namespace MotionDesk.Widgets
         // ---- auto-hide --------------------------------------------------------------------------------------------
         private void AutoHideTick()
         {
-            if (_dockResourcesReleased || RuntimeSessionPolicy.IsTerminating || !_s.AutoHide || _hiddenByFullscreen) return;
-            var p = Cursor.Position;
-            var area = DockScreen.WorkingArea;
-            var shown = TargetBounds(area);
-            bool atEdge = DeskStripEdge.RevealArea(area, shown, _s.Position).Contains(p);
-            if (_hiddenByAutoHide)
+            if (_dockResourcesReleased || RuntimeSessionPolicy.IsTerminating || !_s.AutoHide) return;
+            if(!MirrorPresent){UpdateDockVisibility();return;}
+            if(_hiddenByFullscreen)return;
+            var p=Cursor.Position;
+            var screen=DockScreen;
+            var area=screen.WorkingArea;
+            var shown=TargetBounds(area);
+            bool atEdge=DeskStripEdge.RevealArea(area,shown,_s.Position).Contains(p);
+            long now=Environment.TickCount64;
+            if(_hiddenByAutoHide)
             {
-                if (!atEdge) return;
-                _hiddenByAutoHide = false;
-                _leftAt = DateTime.UtcNow;
+                if(!atEdge)return;
+                // Do not wait for the slower existing poll to notice fullscreen.
+                if(_s.HideOnFullscreen&&AppActivity.IsFullscreenOn(screen))
+                { _hiddenByFullscreen=true;UpdateDockVisibility();return; }
+                _hiddenByAutoHide=false;
+                _lastInside=now;
                 UpdateDockVisibility();
+                return;
             }
-            else if (atEdge || Bounds.Contains(p) || _popup is { Visible: true } || _contextOpen || _dragActive)
-                _leftAt = DateTime.UtcNow;
-            else if (DateTime.UtcNow - _leftAt > TimeSpan.FromMilliseconds(650))
+            bool inside=Bounds.Contains(p)||DeskStripEdge.KeepAliveArea(area,shown,_s.Position).Contains(p);
+            bool popup=_popup is { Visible:true };
+            if(inside||popup||_contextOpen||_dragActive)_lastInside=now;
+            else if(DeskStripEdge.ShouldHide(inside,popup,_contextOpen,_dragActive,now,_lastInside))
             {
-                _hiddenByAutoHide = true;
+                _hiddenByAutoHide=true;
                 UpdateDockVisibility();
             }
         }
@@ -1609,9 +1626,10 @@ namespace MotionDesk.Widgets
         private IReadOnlyList<Rectangle> CollectTaskbarReservations()
         {
             var reservations = new List<Rectangle>();
-            if (_window is { IsDisposed: false } primary) reservations.Add(primary.TaskbarReservation);
+            if (_window is { IsDisposed: false } primary && primary.TaskbarReservation is { Width:>0,Height:>0 } first)
+                reservations.Add(first);
             foreach (var mirror in _mirrors.Values)
-                if (!mirror.IsDisposed) reservations.Add(mirror.TaskbarReservation);
+                if (!mirror.IsDisposed && mirror.TaskbarReservation is { Width:>0,Height:>0 } reservation) reservations.Add(reservation);
             return reservations;
         }
 

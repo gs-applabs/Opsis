@@ -450,6 +450,23 @@ internal static class Program
                 }
                 if(runGroups)
                 {
+                var work=new Rectangle(-1920,0,1920,1040);
+                var bottom=new Rectangle(-1200,982,480,50);
+                var reveal=MotionDesk.Widgets.DeskStripEdge.RevealArea(work,bottom,MotionDesk.Widgets.DockPosition.Bottom);
+                var corridor=MotionDesk.Widgets.DeskStripEdge.KeepAliveArea(work,bottom,MotionDesk.Widgets.DockPosition.Bottom);
+                Verify(reveal==new Rectangle(-1200,1036,480,4),"deskstrip negative monitor work-area reveal geometry");
+                Verify(corridor.Contains(new Point(-1000,1034))&&!reveal.Contains(new Point(-1000,1034)),"deskstrip visible corridor bridges margin without widening hidden trigger");
+                Verify(!corridor.Contains(new Point(-700,1034))&&work.Contains(corridor),"deskstrip corridor restricted to actual monitor and dock span");
+                var top=new Rectangle(-1200,8,480,50);
+                var left=new Rectangle(-1912,200,50,400);
+                var right=new Rectangle(-58,200,50,400);
+                Verify(MotionDesk.Widgets.DeskStripEdge.RevealArea(work,top,MotionDesk.Widgets.DockPosition.Top)==new Rectangle(-1200,0,480,4),"deskstrip top reveal geometry");
+                Verify(MotionDesk.Widgets.DeskStripEdge.RevealArea(work,left,MotionDesk.Widgets.DockPosition.Left)==new Rectangle(-1920,200,4,400),"deskstrip left reveal geometry");
+                Verify(MotionDesk.Widgets.DeskStripEdge.RevealArea(work,right,MotionDesk.Widgets.DockPosition.Right)==new Rectangle(-4,200,4,400),"deskstrip right reveal geometry");
+                Verify(MotionDesk.Widgets.DeskStripEdge.RevealArea(Rectangle.Empty,bottom,MotionDesk.Widgets.DockPosition.Bottom).IsEmpty,"deskstrip missing work area cannot reveal");
+                Verify(!MotionDesk.Widgets.DeskStripEdge.ShouldHide(false,false,false,false,1649,1000)&&MotionDesk.Widgets.DeskStripEdge.ShouldHide(false,false,false,false,1650,1000),"deskstrip monotonic hide delay boundary");
+                Verify(!MotionDesk.Widgets.DeskStripEdge.ShouldHide(true,false,false,false,2000,1000)&&!MotionDesk.Widgets.DeskStripEdge.ShouldHide(false,true,false,false,2000,1000)&&!MotionDesk.Widgets.DeskStripEdge.ShouldHide(false,false,true,false,2000,1000)&&!MotionDesk.Widgets.DeskStripEdge.ShouldHide(false,false,false,true,2000,1000),"deskstrip corridor popup context and drag keep dock visible");
+                Verify(!MotionDesk.Widgets.DeskStripEdge.MirrorPresent("DISPLAY2",new[]{"DISPLAY1"})&&MotionDesk.Widgets.DeskStripEdge.MirrorPresent("DISPLAY2",new[]{"display2"})&&MotionDesk.Widgets.DeskStripEdge.MirrorPresent(null,new[]{"DISPLAY1"}),"deskstrip missing mirror never adopts primary fallback");
                 var groupCatalog=new Dictionary<string,List<string>>{{"Office",new(){@"C:\fixture\one.exe",@"C:\fixture\two.exe"}}};
                 var groupToken=MotionDesk.Widgets.DeskStripWindow.LaunchGroupReviewToken(groupCatalog);
                 groupCatalog["Office"].Reverse();
@@ -479,6 +496,18 @@ internal static class Program
                     }
                     if(runGroups)
                     {
+                    using(var previewForm=new Form{ClientSize=new Size(380,190),StartPosition=FormStartPosition.CenterScreen})
+                    using(var preview=new MainWindow.DeskStripEdgePreview{Dock=DockStyle.Fill})
+                    {
+                        previewForm.Controls.Add(preview);
+                        preview.ShowState(MotionDesk.Widgets.DockPosition.Left,true);
+                        previewForm.Show();Application.DoEvents();
+                        Verify(preview.AccessibleDescription.Contains("4 px")&&preview.AccessibleDescription.Contains("650"),"actual "+reviewLanguage+" deskstrip diagram exposes reveal and delay");
+                        using(var frame=new Bitmap(previewForm.Width,previewForm.Height)){previewForm.DrawToBitmap(frame,new Rectangle(Point.Empty,previewForm.Size));frame.Save(Path.Combine(output,$"deskstrip-edge-{reviewLanguage}.png"));}
+                        preview.ShowState(MotionDesk.Widgets.DockPosition.Right,false);
+                        Verify(!preview.AccessibleDescription.Contains("650")&&preview.AccessibleDescription.Contains("Right"),"actual "+reviewLanguage+" deskstrip diagram follows edge and disabled state");
+                        previewForm.Close();
+                    }
                     Console.WriteLine("TRACE launch group construct "+reviewLanguage);
                     using var groupDialog=new DeskStripLaunchGroupDialog("Office",new[]{@"C:\fixture\one.exe",@"C:\fixture\old.exe"},
                         new[]{@"C:\fixture\one.exe",@"C:\fixture\two.exe"},new[]{"Office"});

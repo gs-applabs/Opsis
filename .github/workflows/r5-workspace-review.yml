@@ -17,6 +17,7 @@ on:
       - 'src/UI/MainWindow.Experience.cs'
       - 'src/UI/WindowRuleReviewDialog.cs'
       - 'src/Widgets/DeskStripWindow.cs'
+      - 'src/Widgets/DeskStripEdge.cs'
       - 'src/UI/DeskStripLaunchGroupDialog.cs'
       - 'src/UI/MainWindow.UniversalSearch.cs'
       - 'src/UI/MainWindow.DashboardContext.cs'

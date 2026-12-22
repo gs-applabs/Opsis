@@ -2978,6 +2978,39 @@
       "validation": "P116 exact UI 50958388407 231 PASS, separate Node 3/3, all four workflows successful. Inspected P116 actual Performance page and Greek policy fixture. Eleven new scoped assertions and two actual flyout captures authored; exact execution pending.",
       "limitations": "Native shell reception, keyboard timing races, lock/remote physical tests and installed acceptance not proven; no OS notification enumeration, no wallpaper changes.",
       "assetRights": "Existing controls and first-party assets; documented public Windows APIs only."
+    },
+    {
+      "id": "R5-P118-DESKSTRIP-EDGE-CORRIDOR",
+      "kind": "design",
+      "target": "Existing DeskStrip auto-hide edge and settings illustration, mirror unplug safety",
+      "paths": [
+        "src/Widgets/DeskStripEdge.cs",
+        "src/Widgets/DeskStripWindow.cs",
+        "src/UI/MainWindow.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/d1c914a8cc2c880cc0aeb0d060c614e1f2b4e589/src/Widgets/DeskStripEdge.cs",
+          "type": "Existing four-pixel reveal strip geometry",
+          "version": "d1c914a8cc2c880cc0aeb0d060c614e1f2b4e589"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/d1c914a8cc2c880cc0aeb0d060c614e1f2b4e589/src/Widgets/DeskStripWindow.cs",
+          "type": "Existing dock layout, timer, mirror owner and 650ms delay",
+          "version": "d1c914a8cc2c880cc0aeb0d060c614e1f2b4e589"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/api/system.environment.tickcount64?view=net-11.0",
+          "type": "Microsoft monotonic elapsed milliseconds, consulted 2026-12-22",
+          "version": "2026-12-22"
+        }
+      ],
+      "decisions": "Keep existing trigger width and existing 650ms behavior, distinguish visible-only corridor spanning layout margin from hidden reveal strip; monotonic timing, guard missing mirror without relocating its visible owner or reservation, recheck fullscreen before reveal. Actual settings illustration uses existing geometry with a schematic display, explicit labels and high contrast colors; no claim exact physical monitor or artwork. Preserve existing dock owner and native timer.",
+      "validation": "P116 exact UI 231 PASS, all four workflows successful. P117 committed and CI pending at preflight. Fourteen new focused geometry/state/actual illustration assertions and two screenshot fixtures authored; exact execution pending.",
+      "limitations": "Schematic settings illustration, not a physical dock screenshot. No real mixed-DPI unplug/gesture or fullscreen certification. Existing icon overflow remains separate. No wallpaper changes.",
+      "assetRights": "Original first-party geometry and colors, no copied assets."
     }
   ]
 }
