@@ -240,7 +240,51 @@ internal static class Program
                     using(var frame=new Bitmap(dialog.Width,dialog.Height)){dialog.DrawToBitmap(frame,new Rectangle(Point.Empty,dialog.Size));frame.Save(Path.Combine(output,"recovery-review-invalid.png"));}
                     dialog.Close();
                 }
-                File.WriteAllText(Path.Combine(output,"recovery-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual dialog and isolated owned-settings preview/restore; no Windows system writes",checks}));
+                // Scope manual backup separately from frequent automatic
+                // safety snapshots. Use actual persisted files and restore
+                // through the existing verified owner, not a second engine.
+                var profileDir=Path.Combine(appdata,"profiles");Directory.CreateDirectory(profileDir);
+                var dockDir=Path.Combine(appdata,"deskstrip");Directory.CreateDirectory(dockDir);
+                var named=Path.Combine(profileDir,"Review fixture.json");
+                var lastSession=Path.Combine(profileDir,"Last Session.json");
+                var internalProfile=Path.Combine(profileDir,"__opsis-hidden.json");
+                var dockConfig=Path.Combine(dockDir,"config.json");
+                File.WriteAllText(named,"{\"workspace\":1}");File.WriteAllText(named+".bak","{\"workspace\":0}");
+                File.WriteAllText(lastSession,"{\"session\":1}");File.WriteAllText(internalProfile,"{\"internal\":1}");
+                File.WriteAllText(dockConfig,"{\"IconSize\":44}");File.WriteAllText(dockConfig+".bak","{\"IconSize\":32}");
+                File.WriteAllText(Path.Combine(dockDir,"unrelated.json"),"{}");
+                var automatic=OpsisRecoveryHub.Snapshot("Automatic scope fixture");
+                Verify(automatic.Files.All(x=>!x.RelativePath.StartsWith("profiles/")&&!x.RelativePath.StartsWith("deskstrip/")),
+                    "automatic safety snapshot retains previous scope");
+                var manual=OpsisRecoveryHub.SnapshotManualSettings();
+                var manualPaths=manual.Files.Select(x=>x.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                Verify(new[]{"profiles/Review fixture.json","profiles/Review fixture.json.bak","deskstrip/config.json","deskstrip/config.json.bak"}.All(manualPaths.Contains),
+                    "manual snapshot includes named workspace and DeskStrip recovery copies");
+                Verify(!manualPaths.Contains("profiles/Last Session.json")&&!manualPaths.Contains("profiles/__opsis-hidden.json")&&!manualPaths.Contains("deskstrip/unrelated.json"),
+                    "manual snapshot excludes transient workspace and unrelated dock files");
+                File.WriteAllText(named,"{\"workspace\":2}");File.Delete(dockConfig);
+                File.WriteAllText(lastSession,"{\"session\":2}");
+                var manualReview=OpsisRecoveryHub.ReviewOwnedSettings(manual.Id);
+                Verify(manualReview.Rows.Any(x=>x.RelativePath=="profiles/Review fixture.json"&&x.State=="Replace")&&
+                    manualReview.Rows.Any(x=>x.RelativePath=="deskstrip/config.json"&&x.State=="Create"),
+                    "manual snapshot uses existing exact restore preview");
+                using(var dialog=new RecoverySnapshotReviewDialog(new[]{manual}))
+                {
+                    dialog.Show();Application.DoEvents();
+                    var list=AllControls(dialog).OfType<ListView>().Single(x=>x.Name=="recovery-snapshots");
+                    list.Items[0].Selected=true;Application.DoEvents();
+                    AllControls(dialog).OfType<Button>().Single(x=>x.Name=="recovery-verify").PerformClick();Application.DoEvents();
+                    var rows=AllControls(dialog).OfType<ListView>().Single(x=>x.Name=="recovery-files");
+                    Verify(rows.Items.Cast<ListViewItem>().Any(x=>x.Text=="deskstrip/config.json")&&
+                        rows.Items.Cast<ListViewItem>().Any(x=>x.Text=="profiles/Review fixture.json"),
+                        "actual manual backup review lists expanded scope");
+                    using(var frame=new Bitmap(dialog.Width,dialog.Height)){dialog.DrawToBitmap(frame,new Rectangle(Point.Empty,dialog.Size));frame.Save(Path.Combine(output,"recovery-manual-scope.png"));}
+                    dialog.Close();
+                }
+                OpsisRecoveryHub.RestoreReviewedSettings(manual.Id,manualReview.Token);
+                Verify(File.ReadAllText(named)=="{\"workspace\":1}"&&File.ReadAllText(dockConfig)=="{\"IconSize\":44}"&&
+                    File.ReadAllText(lastSession)=="{\"session\":2}","manual restore recovers named workspace and dock without overwriting transient session");
+                File.WriteAllText(Path.Combine(output,"recovery-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual dialog and isolated owned-settings preview/restore; manual named workspace and dock scope; no Windows system writes",checks}));
                 return 0;
             }
             if(args.Length==2&&args[1]=="--performance-review")

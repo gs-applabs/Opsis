@@ -121,6 +121,12 @@ namespace MotionDesk.Widgets
         private Action? _glassPolicyHandler;
         private Action? _lookHandler;
         private bool _dockResourcesReleased, _visualResourcesReleased;
+        private bool _skipPersistenceAfterRestore;
+        internal void SuppressPersistenceAfterRestore()
+        {
+            _skipPersistenceAfterRestore=true;
+            if(!_dockResourcesReleased)_saveTimer.Stop();
+        }
         private int _policyRefreshQueued;
         private int _glassPane = -1;
         private LayeredSurface? _layered;
@@ -1510,14 +1516,14 @@ namespace MotionDesk.Widgets
         // SettingsChanged and recursively re-entering monitor reconciliation.
         internal void QueuePersistence()
         {
-            if (_screenOverride != null || _dockResourcesReleased || RuntimeSessionPolicy.IsTerminating) return;
+            if (_screenOverride != null || _dockResourcesReleased || _skipPersistenceAfterRestore || RuntimeSessionPolicy.IsTerminating) return;
             _saveTimer.Stop();
             _saveTimer.Start();
         }
 
         private void SaveState()
         {
-            if (_screenOverride != null) return;
+            if (_screenOverride != null || _skipPersistenceAfterRestore) return;
             MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath);
             MotionDesk.Containers.NativeMigration.RejectReparsePath(ConfigPath+".bak");
             Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
@@ -1784,6 +1790,17 @@ namespace MotionDesk.Widgets
             WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold);
         internal static void ReconcileSessionIfCreated() => _instance?.ReconcileSession();
         internal static void CloseForExitIfCreated() => _instance?.CloseForExit();
+        // Only after a successful reviewed restore; do not activate any
+        // new owner before the user restarts. The normal close path must
+        // not persist the previous in-memory configuration.
+        internal static void CloseAfterReviewedRestoreIfCreated()
+        {
+            if(_instance is not {} host)return;
+            host._resumeRequested=false;
+            host._window?.SuppressPersistenceAfterRestore();
+            try{host.CloseForExit();}
+            catch(Exception ex){RotatingLogger.WriteException("DeskStrip cleanup after committed settings restore",ex);}
+        }
         private bool _resumeRequested;
         private bool _sessionPermitted = SessionPermitted;
 

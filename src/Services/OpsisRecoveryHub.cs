@@ -59,7 +59,7 @@ public static partial class OpsisRecoveryHub
             p.Split('/').Any(part => part.Length == 0 || part != part.Trim() || part.EndsWith('.'))) return false;
         if (p is "settings.json" or "wallpaper.json" or "module-core.json" or "automations.json" or "automation.json" or "window-rules.json" or "start-studio.json" or "taskbar-designer.json" or "taskbar-monitor-profiles.json" or "native-start-original.json" or "native-shell-theme-backups.json" or "native-shell-typed-backups.json" or "explorer-session.json" or "explorer-named-sessions.json" or "native-taskbar-autohide.json" or "screensaver-studio.json" or "gallery-managed-themes.json" or "zone-presets.json") return true;
         if (p is "native-profiles/explorer-view-before-opsis.json" or
-            "native-profiles/taskbar-before-opsis.json") return true;
+            "native-profiles/taskbar-before-opsis.json" or "deskstrip/config.json" or "deskstrip/config.json.bak") return true;
         if (p.StartsWith("profiles/", StringComparison.Ordinal) && p.Count(ch => ch == '/') == 1)
         {
             var file = p[9..];
@@ -124,6 +124,51 @@ public static partial class OpsisRecoveryHub
     }
 
     public static SnapshotManifest Snapshot(string reason) => SnapshotCore(reason, OwnedFiles().Where(IsAllowed));
+
+    // Explicit, local manual backup extends the existing small snapshot
+    // owner to saved named workspaces and dock settings. Automatic safety
+    // snapshots keep their original, bounded scope. Last Session and
+    // internal workspace records have their own runtime lifecycle.
+    private static IEnumerable<string> ManualExtraFiles()
+    {
+        yield return "deskstrip/config.json";
+        yield return "deskstrip/config.json.bak";
+        var folder=Path.Combine(AppPaths.AppDataFolder,"profiles");
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(folder);
+        if(!Directory.Exists(folder))yield break;
+        int count=0;
+        foreach(var file in Directory.EnumerateFiles(folder,"*",SearchOption.TopDirectoryOnly))
+        {
+            var name=Path.GetFileName(file);
+            var relative="profiles/"+name;
+            if(!IsAllowed(relative))continue;
+            string profile=name.EndsWith(".bak",StringComparison.OrdinalIgnoreCase)?name[..^9]:name[..^5];
+            if(profile.Equals("Last Session",StringComparison.OrdinalIgnoreCase)||
+                profile.StartsWith("__opsis",StringComparison.OrdinalIgnoreCase))continue;
+            if(++count>600)throw new InvalidDataException("Too many named workspace files for a settings snapshot.");
+            yield return relative;
+        }
+    }
+
+    internal static SnapshotManifest SnapshotManualSettings()
+    {
+        lock(Sync)
+        {
+            var files=OwnedFiles().Concat(ManualExtraFiles()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            // Count existing admitted files before publishing anything. Never
+            // silently omit a named profile due to the manifest limit.
+            var existing=new List<string>();
+            foreach(var relative in files)
+            {
+                if(!IsAllowed(relative))continue;
+                var source=SourceFor(relative);
+                MotionDesk.Containers.NativeMigration.RejectReparsePath(source);
+                if(File.Exists(source))existing.Add(relative);
+                if(existing.Count>600)throw new InvalidDataException("Settings snapshot file quota exceeded.");
+            }
+            return SnapshotCore("Manual user backup",existing);
+        }
+    }
     internal static SnapshotManifest SnapshotShellOwnerHandoff() =>
         SnapshotCore("Before switching OPSIS shell owners and visual profiles",new[]{"settings.json","start-studio.json","taskbar-designer.json","taskbar-monitor-profiles.json"});
 
@@ -290,6 +335,11 @@ public static partial class OpsisRecoveryHub
             // rollback owner. Identical and unrelated settings stay untouched.
             ApplyVerifiedSettingsBatch("Automatic backup before settings restore",
                 verified.Where(x=>changed.Contains(x.relative)).ToList(),expected);
+            // The UI review/restore runs synchronously on the WinForms
+            // owner thread. Once committed, retire stale in-memory dock
+            // settings without saving them back over restored files.
+            if(changed.Contains("deskstrip/config.json")||changed.Contains("deskstrip/config.json.bak"))
+                MotionDesk.Widgets.DeskStripHostEngine.CloseAfterReviewedRestoreIfCreated();
         }
     }
 

@@ -3584,6 +3584,44 @@
       "validation": "P134 exact shell restart workflow successful 41/41 native assertions, four crops; P135 exact UI compiling at preflight. Sixteen new native checks authored; exact execution pending.",
       "limitations": "Neutral owner render is not a desktop screenshot, fallback dock material is not physical GPU glass certification. No physical mixed-DPI or multi-monitor unplug. Raw prior artifact not presented as polished evidence.",
       "assetRights": "Existing first-party live controls; no unrelated display capture."
+    },
+    {
+      "id": "R5-P137-MANUAL-BACKUP-SCOPE",
+      "kind": "design",
+      "target": "Existing Recovery Hub manual backup scope and actual reviewed restore",
+      "paths": [
+        "src/Services/OpsisRecoveryHub.cs",
+        "src/Widgets/DeskStripWindow.cs",
+        "src/UI/MainWindow.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/62ebe9a41551c1650ffec9895642c4b77b2b4680/src/Services/OpsisRecoveryHub.cs",
+          "type": "Existing exact allowlist, snapshot/review/restore owner; named profiles only in profile-specific snapshot; dock config excluded",
+          "version": "62ebe9a41551c1650ffec9895642c4b77b2b4680"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/62ebe9a41551c1650ffec9895642c4b77b2b4680/src/Widgets/DeskStripWindow.cs",
+          "type": "Existing DeskStrip durable config and close-save lifecycle",
+          "version": "62ebe9a41551c1650ffec9895642c4b77b2b4680"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/62ebe9a41551c1650ffec9895642c4b77b2b4680/src/Services/WorkspaceProfileService.cs",
+          "type": "Existing named profiles and transient Last Session owner",
+          "version": "62ebe9a41551c1650ffec9895642c4b77b2b4680"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50984388297",
+          "type": "Existing compact Recovery Hub actual UI evidence P127",
+          "version": "P127"
+        }
+      ],
+      "decisions": "Extend only explicitly requested manual local backup to named workspace files and exact DeskStrip config and backup; keep automatic snapshots unchanged, exclude transient/reserved session and other dock files, preserve quotas and verified review. After successful reviewed dock restore stop stale owner without close-save; no automatic activation. Localized scope and counts, actual review capture and six focused tests.",
+      "validation": "P136 exact native 57/57, all five workflows passed. P135 exact UI 375/375. Six new scoped assertions authored; exact CI pending.",
+      "limitations": "Not a portable/encrypted or full system backup; existing 4 MiB/file and 24 MiB aggregate, 600-file manifest limits remain. Active dock restore close-save suppression needs real owner verification; manual copy contains saved, not pending in-memory values.",
+      "assetRights": "Existing first-party controls and settings files."
     }
   ]
 }

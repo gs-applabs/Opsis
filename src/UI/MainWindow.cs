@@ -4497,8 +4497,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 var recoveryCard = AddCardSection(panel, LocalizationManager.CurrentLanguage == "el"
                     ? "Recovery Hub — Ασφάλεια και Windows Updates" : "Recovery Hub — Safety and Windows Updates");
                 AddText(recoveryCard, LocalizationManager.CurrentLanguage == "el"
-                    ? "Ενιαίος φάκελος για αντίγραφα ρυθμίσεων Opsis. Τα αρχεία των Windows ελέγχονται με hashes και εκδόσεις, αλλά δεν αντικαθίστανται ούτε επαναφέρονται με απλή αντιγραφή."
-                    : "Unified Opsis settings snapshots. Windows shell files are checked by version and hash but are never overwritten or restored by simple file copy.");
+                    ? "Τοπικά αντίγραφα αποθηκευμένων ρυθμίσεων Opsis. Το χειροκίνητο backup περιλαμβάνει το DeskStrip και τα ονομασμένα Workspace Profiles (όχι το Last Session). Δεν είναι κρυπτογραφημένο αντίγραφο ολόκληρου του συστήματος· τα αρχεία Windows δεν αντικαθίστανται."
+                    : "Local snapshots of saved Opsis settings. Manual backup includes DeskStrip and named Workspace Profiles (not Last Session). This is not an encrypted full-system backup; Windows files are never replaced.");
                 recoveryCard.Controls.Add(NewHoverButton(StudioText("Shell compatibility inventory", "Απογραφή συμβατότητας κελύφους"),
                     ShowWindhawkCompatibilityInventory));
                 AddButtonGrid(recoveryCard,
@@ -4506,10 +4506,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     {
                         try
                         {
-                            var snapshot = OpsisRecoveryHub.Snapshot("Manual user backup");
-                            MessageBox.Show(this, "Snapshot: " + snapshot.Id +
-                                Environment.NewLine + "Files: " + snapshot.Files.Count +
-                                Environment.NewLine + "Path: " + OpsisRecoveryHub.Root,
+                            var snapshot = OpsisRecoveryHub.SnapshotManualSettings();
+                            MessageBox.Show(this, StudioText("Snapshot: ","Αντίγραφο: ") + snapshot.Id +
+                                Environment.NewLine + StudioText("Files: ","Αρχεία: ") + snapshot.Files.Count +
+                                Environment.NewLine + StudioText("Workspace files: ","Αρχεία Workspace: ") + snapshot.Files.Count(x=>x.RelativePath.StartsWith("profiles/",StringComparison.Ordinal)) +
+                                Environment.NewLine + StudioText("DeskStrip files: ","Αρχεία DeskStrip: ") + snapshot.Files.Count(x=>x.RelativePath.StartsWith("deskstrip/",StringComparison.Ordinal)) +
+                                Environment.NewLine + StudioText("Local folder: ","Τοπικός φάκελος: ") + OpsisRecoveryHub.Root,
                                 "Opsis Recovery Hub", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Recovery Hub", MessageBoxButtons.OK, MessageBoxIcon.Error); }
