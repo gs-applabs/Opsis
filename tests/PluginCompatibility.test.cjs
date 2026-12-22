@@ -107,13 +107,14 @@ test('compatibility workflow pins reproducible provider commits and exact host s
   const mediaPins = [...workflow.matchAll(/repository: gs-applabs\/OpsisMediaSuite\s+ref: ([^\r\n]+)/g)].map(m => m[1].trim());
   assert.equal(mediaPins.length, 2, 'both the live test and standalone suite test must pin the same provider');
   assert.equal(mediaPins[0], mediaPins[1]);
-  const expectedSelector = "(github.ref_name == 'develop/3.6.0.3750' || github.ref_name == 'develop/3.6.0.3800' || github.base_ref == 'develop/3.6.0.3800' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-'))";
+  const expectedSelector = "(github.ref_name == 'develop/3.6.0.3750' || github.ref_name == 'develop/3.6.0.3800' || github.base_ref == 'develop/3.6.0.3800' || github.ref_name == 'roadmap/r41-5-spectrum-brand' || github.base_ref == 'roadmap/r41-5-spectrum-brand' || startsWith(github.head_ref, 'codex/3750-') || startsWith(github.ref_name, 'codex/3750-'))";
   const prefix = '$' + '{{ ' + expectedSelector + " && '";
   const suffix = "' || '52c49db046a74c55edb046fc8df4b12d12cadce3' }}";
   assert.ok(mediaPins[0].startsWith(prefix) && mediaPins[0].endsWith(suffix), 'legacy pin and branch selector must stay exact');
   const currentPin = mediaPins[0].slice(prefix.length, -suffix.length);
   assert.match(currentPin, /^[a-f0-9]{40}$/, '3750 provider must pin a full SHA, never a branch');
   assert.notEqual(currentPin, '52c49db046a74c55edb046fc8df4b12d12cadce3');
+  assert.equal(currentPin, 'fe9a6d3668564194d8c900005fe1c9e735a2e8fd', 'active development and R5 lane retain the exact approved media provider');
   assert.match(workflow, /ref: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/);
   assert.match(workflow, /compat-results\/source-identities\.json/);
 });

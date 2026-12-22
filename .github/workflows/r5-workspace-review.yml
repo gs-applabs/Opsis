@@ -9,6 +9,8 @@ on:
       - 'src/Services/DependencyManagerService.cs'
       - 'src/UI/MainWindow.Updates.cs'
       - 'tests/AboutUpdateActions.test.cjs'
+      - 'tests/PluginCompatibility.test.cjs'
+      - '.github/workflows/plugin-compatibility.yml'
       - 'src/UI/RecoverySnapshotReviewDialog.cs'
       - 'src/UI/WorkspaceProfileReviewDialog.cs'
       - 'src/UI/ProfileMonitorMappingDialog.cs'
@@ -62,7 +64,7 @@ jobs:
         with:
           dotnet-version: '11.0.x'
       - name: Verify existing Quick Settings source and localization regression
-        run: node --test tests/QuickSettingsR41.test.cjs tests/AboutUpdateActions.test.cjs
+        run: node --test tests/QuickSettingsR41.test.cjs tests/AboutUpdateActions.test.cjs tests/PluginCompatibility.test.cjs
       - name: Compile existing UI smoke harness once
         run: dotnet build tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release
       - name: Run existing UI smoke harness, workspace review only

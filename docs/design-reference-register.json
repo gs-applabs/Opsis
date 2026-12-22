@@ -3393,6 +3393,33 @@
       "validation": "P127 exact 338 PASS, five Node, all four workflows passed; P128 exact failed after 345 PASS lines at English dependency cancellation/readback; other modes passed. P129 existing full gates started. Two new assertions pending exact CI.",
       "limitations": "Root cause inferred from callback ordering; exact new test required. Actual WinGet install and physical DPI remain unverified; isolated fixture uses no real installation.",
       "assetRights": "Existing first-party shared UI."
+    },
+    {
+      "id": "R5-P131-PRESERVE-EXACT-PROVIDER-SELECTOR",
+      "kind": "nonvisual",
+      "reason": "Test contract reconciliation for exact branch admission; no shipping UI, binary, provider or visual changes.",
+      "target": "Existing full compatibility regression and early focused source gate",
+      "paths": [
+        "tests/PluginCompatibility.test.cjs",
+        ".github/workflows/r5-workspace-review.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50985590031/job/157403721970",
+          "type": "Exact P129 full source suite: 145/146 passed; sole failure legacy exact selector did not include admitted R5 branch",
+          "version": "cf41cebfc0554fa5c79930ed4bab53b254916c3e"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/028d376a76856b0324d9e6e8a2da8e913aab64f4/tests/PluginCompatibility.test.cjs",
+          "type": "Existing strict selector/pin test",
+          "version": "028d376a76856b0324d9e6e8a2da8e913aab64f4"
+        }
+      ],
+      "decisions": "Expand expected exact selector by only the two admitted R5 predicates while retaining every legacy predicate and exact legacy pin; add assertion of exact unchanged development provider SHA. Add full existing compatibility source tests to focused pre-build checks so any selector regression is detected early. No tests removed or skipped.",
+      "validation": "P129 full source suite 145/146; failure retained. P130 dependency correction exact CI in progress; P127 remains fully confirmed 338/338. Revised exact test execution pending.",
+      "limitations": "Full real plugin load, coexistence and opt-in native preview remain separately unverified; no physical DPI, release or binary certification.",
+      "assetRights": "No asset changes."
     }
   ]
 }
