@@ -4186,6 +4186,38 @@
       "validation": "Three focused Node tests and three C# assertions authored; exact new runtime CI pending. No new visual artwork.",
       "limitations": "Actual installed clean/upgrade lifecycle, live power transitions, full wallpaper pack review, multi-monitor physical GPU/DPI and other module defaults remain open.",
       "assetRights": "Existing first-party UI and renderer, assets unchanged."
+    },
+    {
+      "id": "R5-P155-READY-WIDGETS-ZONES-AND-CI",
+      "kind": "design",
+      "target": "Existing DeskZones and widget first-use placement",
+      "paths": [
+        "src/Widgets/ZoneLayoutStore.cs",
+        "src/Widgets/WidgetEngine.cs",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/d205cccbef39202ae8f39fe1b053afef26288499/src/Widgets/ZoneLayoutStore.cs",
+          "type": "Existing normalized templates and explicit settings owner",
+          "version": "d205cccbef39202ae8f39fe1b053afef26288499"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/d205cccbef39202ae8f39fe1b053afef26288499/src/Widgets/WidgetEngine.cs",
+          "type": "Existing widget owner and fixed initial requested coordinates",
+          "version": "d205cccbef39202ae8f39fe1b053afef26288499"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51012888589/job/157493358991",
+          "type": "Actual P154 compile failure from missing namespace",
+          "version": "d205cccbef39202ae8f39fe1b053afef26288499"
+        }
+      ],
+      "decisions": "Use existing two-row/column templates on portrait/narrow displays, preserve three columns on larger landscape displays and existing explicit/orphan layouts. For unsaved new widget requests only, keep preferred position if free, otherwise choose bounded least-overlap placement in current work area; do not move existing widgets. Preserve requested size unless work area constrains it. Fix C# namespace aliases without weakening tests. Threshold 1800 physical working-area pixels is an initial heuristic, mixed DPI review remains.",
+      "validation": "P154 Weather and Signature workflows passed; startup and installer failed compiling ExperienceSmoke because of missing aliases. Eight new C# checks authored (four layout, four widget). No exact P155 runtime results yet.",
+      "limitations": "Crowded screens may require overlap; no physical/mixed DPI, installed acceptance or new visual assets. No automatic shell or feature activation.",
+      "assetRights": "Existing first-party geometry and UI."
     }
   ]
 }

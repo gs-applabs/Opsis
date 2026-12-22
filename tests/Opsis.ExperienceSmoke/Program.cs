@@ -1,5 +1,7 @@
 using System.Text.Json;
 using MotionDesk.Services;
+using WallpaperSettings = MotionDesk.Widgets.WallpaperSettings;
+using WallpaperHostEngine = MotionDesk.Widgets.WallpaperHostEngine;
 
 if(args.Length==2&&args[0]=="--historical-art")
 {
@@ -1783,6 +1785,34 @@ try
     Check(workspaceCopies!=null && workspaceCopies.Select(x=>x.Id).SequenceEqual(new[]{"two","one"}) && !ReferenceEquals(workspaceCopies[0],copySources[1]),"DeskContainers batch workspace copy is ordered and independent");
     workspaceCopies![0].Title="Changed copy";
     Check(copySources[1].Title=="Second" && MotionDesk.Containers.ContainerHost.SelectWorkspaceCopies(copySources,new[]{"one","missing"})==null && MotionDesk.Containers.ContainerHost.SelectWorkspaceCopies(copySources,new[]{"one","one"})==null,"DeskContainers batch rejects missing and duplicate identities without mutating sources");
+    var readySmall=MotionDesk.Widgets.ZoneLayoutStore.RecommendedLayout(1366,728);
+    var readyPortrait=MotionDesk.Widgets.ZoneLayoutStore.RecommendedLayout(1080,1880);
+    var readyWide=MotionDesk.Widgets.ZoneLayoutStore.RecommendedLayout(2560,1400);
+    Check(readySmall.Template=="Columns"&&readySmall.Zones.Count==2&&
+        readyPortrait.Template=="Rows"&&readyPortrait.Zones.Count==2&&
+        readyWide.Template=="Columns"&&readyWide.Zones.Count==3,
+        "P155 ready DeskZones adapt to screen orientation and width");
+    foreach(var item in new[]{(Layout:readySmall,Area:new System.Drawing.Rectangle(-1366,0,1366,728)),
+        (Layout:readyPortrait,Area:new System.Drawing.Rectangle(0,0,1080,1880)),
+        (Layout:readyWide,Area:new System.Drawing.Rectangle(0,0,2560,1400))})
+    {
+        var regions=item.Layout.Zones.Select(z=>z.ToAbsolute(item.Area)).ToArray();
+        Check(regions.All(r=>item.Area.Contains(r))&&
+            regions.Sum(r=>(long)r.Width*r.Height)==(long)item.Area.Width*item.Area.Height&&
+            regions.SelectMany((r,i)=>regions.Skip(i+1).Select(other=>!r.IntersectsWith(other))).All(v=>v),
+            "P155 ready DeskZones cover monitor working area without overlap or gaps");
+    }
+    var readyArea=new System.Drawing.Rectangle(-1024,0,1024,700);
+    var wantedWidget=new System.Drawing.Rectangle(-980,40,300,220);
+    var readyWidget=MotionDesk.Widgets.WidgetHostEngine.RecommendNewWidgetBounds(readyArea,wantedWidget,Array.Empty<System.Drawing.Rectangle>());
+    Check(readyWidget==wantedWidget,"P155 first-use widget preserves a free preferred position");
+    var placedWidget=MotionDesk.Widgets.WidgetHostEngine.RecommendNewWidgetBounds(readyArea,wantedWidget,new[]{readyWidget});
+    Check(readyArea.Contains(placedWidget)&&!readyWidget.IntersectsWith(placedWidget)&&placedWidget.Size==readyWidget.Size,
+        "P155 first-use widget finds free slot on negative-coordinate monitor without resizing existing widget");
+    var clippedWidget=MotionDesk.Widgets.WidgetHostEngine.RecommendNewWidgetBounds(readyArea,new System.Drawing.Rectangle(500,500,300,220),Array.Empty<System.Drawing.Rectangle>());
+    Check(readyArea.Contains(clippedWidget),"P155 first-use widget clamps off-screen preferred coordinates");
+    var fullWidget=MotionDesk.Widgets.WidgetHostEngine.RecommendNewWidgetBounds(readyArea,wantedWidget,new[]{readyArea});
+    Check(readyArea.Contains(fullWidget)&&fullWidget==wantedWidget,"P155 crowded desktop retains bounded stable least-overlap fallback");
     var zoneExisting=new Dictionary<string,MotionDesk.Widgets.ZoneLayoutData>{{"other",MotionDesk.Widgets.ZoneLayoutStore.BuildTemplate("Rows",2,2)}};
     var zoneBatch=MotionDesk.Widgets.ZoneLayoutStore.PlanMonitorLayouts(zoneExisting,MotionDesk.Widgets.ZoneLayoutStore.BuildTemplate("Columns",3,2),new[]{("A",1920,1080),("B",2560,1440)});
     Check(zoneBatch.Count==3 && zoneBatch["A"].Resolution=="1920x1080" && zoneBatch["B"].Resolution=="2560x1440" && zoneExisting.Count==1 && !ReferenceEquals(zoneBatch["A"].Zones,zoneBatch["B"].Zones),"DeskZones multi-monitor layout plan preserves unrelated layout and independent geometry");

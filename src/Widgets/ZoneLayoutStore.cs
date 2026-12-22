@@ -284,6 +284,16 @@ namespace MotionDesk.Widgets
             return IsValidPortableLayout(updated);
         }
 
+        // A missing explicit layout is a runtime recommendation, never a
+        // persisted migration. Keep the existing templates and exact edges.
+        internal static ZoneLayoutData RecommendedLayout(int width, int height)
+        {
+            if (width <= 0 || height <= 0) return BuildTemplate("Columns", 3, 2);
+            if (height > width) return BuildTemplate("Rows", 3, 2);
+            if (width < 1800) return BuildTemplate("Columns", 2, 2);
+            return BuildTemplate("Columns", 3, 2);
+        }
+
         public static ZoneLayoutData GetLayout(string screenDeviceName)
         {
             lock(LayoutGate)
@@ -310,6 +320,7 @@ namespace MotionDesk.Widgets
                         PublishLayouts(next);
                         return CopyLayout(orphan.Value);
                     }
+                    return RecommendedLayout(screen.WorkingArea.Width, screen.WorkingArea.Height);
                 }
             }
             catch (Exception) { /* fall through to the default layout */ }

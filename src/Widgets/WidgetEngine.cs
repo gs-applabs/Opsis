@@ -3225,12 +3225,76 @@ namespace MotionDesk.Widgets
             _suspendedLayout?.RemoveAll(s => string.Equals(s.WidgetId,id,StringComparison.OrdinalIgnoreCase));
         }
 
+        // First-use placement only. Existing saved positions, manual moves and
+        // reviewed workspace snapshots remain authoritative.
+        internal static Rectangle RecommendNewWidgetBounds(Rectangle area, Rectangle preferred,
+            IEnumerable<Rectangle> existing)
+        {
+            if (area.Width <= 0 || area.Height <= 0) return preferred;
+            int width = Math.Clamp(preferred.Width, 160, Math.Max(160, area.Width));
+            int height = Math.Clamp(preferred.Height, 100, Math.Max(100, area.Height));
+            int right = Math.Max(area.Left, area.Right - width), bottom = Math.Max(area.Top, area.Bottom - height);
+            int px = Math.Clamp(preferred.X, area.Left, right), py = Math.Clamp(preferred.Y, area.Top, bottom);
+            var obstacles = existing.Where(r => r.Width > 0 && r.Height > 0 && r.IntersectsWith(area)).Take(128).ToArray();
+            var xs = new HashSet<int> { px, area.Left, right };
+            var ys = new HashSet<int> { py, area.Top, bottom };
+            foreach (var r in obstacles)
+            {
+                xs.Add(Math.Clamp(r.Left - width - 8, area.Left, right));
+                xs.Add(Math.Clamp(r.Right + 8, area.Left, right));
+                ys.Add(Math.Clamp(r.Top - height - 8, area.Top, bottom));
+                ys.Add(Math.Clamp(r.Bottom + 8, area.Top, bottom));
+                // Exact boundaries allow a fit when a decorative gap does not.
+                xs.Add(Math.Clamp(r.Left - width, area.Left, right));
+                xs.Add(Math.Clamp(r.Right, area.Left, right));
+                ys.Add(Math.Clamp(r.Top - height, area.Top, bottom));
+                ys.Add(Math.Clamp(r.Bottom, area.Top, bottom));
+            }
+            long Overlap(Rectangle candidate)
+            {
+                long sum = 0;
+                foreach (var r in obstacles)
+                {
+                    var overlap = Rectangle.Intersect(candidate, r);
+                    sum += (long)Math.Max(0, overlap.Width) * Math.Max(0, overlap.Height);
+                }
+                return sum;
+            }
+            var first = new Rectangle(px, py, width, height);
+            if (Overlap(first) == 0) return first;
+            // Keep the search bounded even on a crowded desktop; select the
+            // closest free position, or least overlap if no slot is available.
+            Rectangle best = first;
+            long bestOverlap = Overlap(first), bestDistance = 0;
+            foreach (int cy in ys.OrderBy(v => Math.Abs((long)v-py)).ThenBy(v => v).Take(64))
+            foreach (int cx in xs.OrderBy(v => Math.Abs((long)v-px)).ThenBy(v => v).Take(64))
+            {
+                var candidate = new Rectangle(cx, cy, width, height);
+                long overlap = Overlap(candidate), distance = Math.Abs((long)cx-px) + Math.Abs((long)cy-py);
+                if (overlap < bestOverlap || overlap == bestOverlap && distance < bestDistance)
+                { best = candidate; bestOverlap = overlap; bestDistance = distance; }
+            }
+            return best;
+        }
+
         // UI requests remain meaningful while the session is suspended, but
         // cannot create a hidden live widget as a substitute for a snapshot.
         public void RequestWidget(string widgetId, int x, int y, int width, int height)
         {
             if (RuntimeSessionPolicy.IsTerminating) return;
             ValidateWidgetId(widgetId);
+            if (!HasRequestedWidget(widgetId))
+            {
+                string savedPath = Path.Combine(AppPaths.AppDataFolder, "widgets", widgetId + "_config.json");
+                // Do not reinterpret a saved or backed-up custom position.
+                if (!File.Exists(savedPath) && !File.Exists(savedPath + ".bak"))
+                {
+                    var screen = Screen.FromPoint(new Point(x,y));
+                    var occupied = GetSnapshots().Select(s => new Rectangle(s.X,s.Y,s.Width,s.Height));
+                    var placement = RecommendNewWidgetBounds(screen.WorkingArea, new Rectangle(x,y,width,height), occupied);
+                    x=placement.X; y=placement.Y; width=placement.Width; height=placement.Height;
+                }
+            }
             if (!SessionSuspended) { SpawnWidget(widgetId, x, y, width, height); return; }
             _suspendedLayout ??= CopyLayout(CaptureLiveSnapshots());
             if (HasRequestedWidget(widgetId)) return;
