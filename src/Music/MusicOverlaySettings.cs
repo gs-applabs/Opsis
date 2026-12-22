@@ -106,6 +106,8 @@ internal sealed record MusicOverlaySettings(
     private static string[] FactoryPalette(VisualPreset preset) => preset switch
     {
         VisualPreset.PlasmaBlobs => ["#102448", "#146aaf", "#3edcde", "#ffca75"],
+        VisualPreset.Bars => ["#122137", "#296f9b", "#56dfe3", "#f3dfaa"],
+        VisualPreset.Oscilloscope => ["#10283e", "#197ca9", "#72e5df", "#e9fff7"],
         VisualPreset.Tunnel => ["#071c32", "#176d88", "#fa7858", "#ffe2b7"],
         VisualPreset.Kaleidoscope => ["#2a194f", "#bb459c", "#25e8b3", "#ffdf81"],
         VisualPreset.Waterfall => ["#13243c", "#247caa", "#2bc7d7", "#fff0a1"],

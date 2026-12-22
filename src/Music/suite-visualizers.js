@@ -493,7 +493,7 @@ return {
  // R5 quality pass: original fragment programs for three EXISTING modes.
  // One lazily allocated, bounded surface per existing renderer; no scheduler,
  // audio reader, texture download, duplicate mode or new dependency.
- const cinematicModes=Object.freeze(['plasma','tunnel','kaleidoscope','cymaticPlate','spectralPrism','ferrofluid','sonicMechanism']);
+ const cinematicModes=Object.freeze(['plasma','tunnel','kaleidoscope','cymaticPlate','spectralPrism','ferrofluid','sonicMechanism','bars','wave','waterfall','frequencyTerrain']);
  const cinematicPalettes=Object.freeze({
   plasma:Object.freeze(['#102448','#146aaf','#3edcde','#ffca75']),
   tunnel:Object.freeze(['#071c32','#176d88','#fa7858','#ffe2b7']),
@@ -501,7 +501,11 @@ return {
   cymaticPlate:Object.freeze(["#171e28","#946d3c","#edbc6c","#fff2c8"]),
   spectralPrism:Object.freeze(["#111d36","#358bb8","#c77ae8","#fff1c8"]),
   ferrofluid:Object.freeze(["#111921","#354c59","#90c4d2","#f8e9ba"]),
-  sonicMechanism:Object.freeze(["#161b23","#7e6345","#c9a46c","#b4d8e6"])
+  sonicMechanism:Object.freeze(["#161b23","#7e6345","#c9a46c","#b4d8e6"]),
+  bars:Object.freeze(["#122137","#296f9b","#56dfe3","#f3dfaa"]),
+  wave:Object.freeze(["#10283e","#197ca9","#72e5df","#e9fff7"]),
+  waterfall:Object.freeze(["#13243c","#247caa","#2bc7d7","#fff0a1"]),
+  frequencyTerrain:Object.freeze(["#12314b","#247ba0","#4ee0db","#e8faff"])
  });
  const shaderVertex='#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.0-1.0,0.0,1.0);}';
  const shaderFragment=`#version 300 es
@@ -511,6 +515,9 @@ uniform float time;
 uniform vec4 audio;
 uniform vec3 palette[4];
 uniform int mode;
+uniform highp sampler2D signalMap;
+uniform int historyHead;
+uniform int historyCount;
 out vec4 outColor;
 const float PI=3.14159265359;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
@@ -530,6 +537,10 @@ float fluidSurface(vec3 v,float t,float bass,float mid){
  float center=spike(vec3(v.x,v.y+.035,v.z),.43+.32*mid+.09*sin(t*.9),.21);
  return softUnion(softUnion(disk,ring,.07),center,.10);
 }
+// Real frequency and time-domain samples, not inferred from aggregate energy.
+float inputSample(float x,int row){float at=clamp(x,0.,1.)*1023.;int a=int(floor(at));return mix(texelFetch(signalMap,ivec2(a,row),0).r,texelFetch(signalMap,ivec2(min(a+1,1023),row),0).r,fract(at));}
+float historySample(float x,int age){if(age<0||age>=historyCount)return 0.;int row=2+(historyHead-1-age+32)%32;float at=clamp(x,0.,1.)*127.;int a=int(floor(at));return mix(texelFetch(signalMap,ivec2(a,row),0).r,texelFetch(signalMap,ivec2(min(a+1,127),row),0).r,fract(at));}
+float spectrumBand(float index){float s=0.;for(int i=0;i<16;i++)s+=texelFetch(signalMap,ivec2(int(index)*16+i,0),0).r;return s/16.;}
 void main(){
  vec2 uv=gl_FragCoord.xy/size,p=(2.*gl_FragCoord.xy-size)/min(size.x,size.y);
  float bass=audio.x,mid=audio.y,high=audio.z,wave=audio.w;
@@ -639,7 +650,7 @@ void main(){
     opacity=.96;
    }else{float ground=-(origin.y+.19)/dir.y;vec3 g=origin+dir*ground;float shadow=exp(-dot(g.xz,g.xz)*3.3);col=palette[0]*.22;opacity=shadow*.36;}
 
- }else{
+ }else if(mode==6){
    // Three gears in a serial train: tooth pitch ratios, alternate spin,
    // no impossible closed odd-gear loop, all tips inside the viewport.
    vec2 view=p*max(1.,1.18/(size.x/min(size.x,size.y)));view.y-=.03;
@@ -665,18 +676,82 @@ void main(){
    }
    col=metal;opacity=clamp(cover*.96,0.,.96);
 
+ }else if(mode==7){
+   // Precision 64-band spectrum: exact bin groups, beveled luminous
+   // columns, subtle machined face and signal-dependent reflections.
+   float x=clamp((uv.x-.035)/.93,0.,.99999)*64.;float band=floor(x),u=fract(x);
+   float value=spectrumBand(band);float height=.035+.82*value;
+   float y=uv.y-.08;float side=min(u-.13,.87-u);
+   float d=max(-side,max(-y,y-height));
+   float body=1.-smoothstep(-.012,.025,d);
+   float bevel=clamp(side*10.,0.,1.)*clamp((height-y)*25.,0.,1.);
+   float face=.60+.40*pow(.5+.5*cos(u*6.283),2.);
+   float seg=.82+.18*smoothstep(.15,.55,fract(y*35.));
+   float top=exp(-abs(y-height)*135.)*smoothstep(.10,.19,u)*(1.-smoothstep(.81,.90,u));
+   float halo=exp(-max(d,0.)*38.)*exp(-abs(y-height*.60)*1.3);
+   float glint=.75+.25*cos(t*2.7-band*.12-y*4.);
+   vec3 tint=ramp(clamp(.15+.65*value+.14*band/63.,0.,1.));
+   col=tint*body*(.45+.70*bevel)*face*seg+palette[3]*top*(.55+value)*glint+tint*halo*.17;
+   float grid=exp(-abs(fract(y*10.)-.5)*95.)*.10*step(0.,y)*step(y,.86);
+   col+=palette[1]*grid;opacity=clamp(body*(.6+.35*value)+halo*.13+top*.3+grid,0.,.96)*smoothstep(0.,.025,uv.x)*(1.-smoothstep(.975,1.,uv.x));
+ }else if(mode==8){
+   // Oscilloscope: actual time-domain trace, not an FFT-driven sine.
+   // Narrow phosphor core plus optical bloom; faint graticule remains at silence.
+   float x=clamp((uv.x-.035)/.93,0.,1.),v=inputSample(x,1);
+   float dy=abs(uv.y-(.5+(v-.50196)*.79));
+   float core=exp(-dy*min(size.y*.85,650.)),glow=exp(-dy*55.);
+   float sweep=.68+.32*exp(-abs(fract(x-t*.13+.5)-.5)*9.);
+   float mask=smoothstep(.02,.045,uv.x)*(1.-smoothstep(.955,.98,uv.x));
+   float gridX=exp(-abs(fract(x*12.)-.5)*90.),gridY=exp(-abs(fract(uv.y*8.)-.5)*90.);
+   float grid=(gridX+gridY)*.065*mask,axis=exp(-abs(uv.y-.5)*300.)*.13;
+   col=palette[1]*grid+palette[2]*axis+palette[2]*glow*.42*sweep+palette[3]*core*(.65+.65*sweep);
+   opacity=clamp((core*.8+glow*.46+grid+axis)*mask,0.,.96);
+ }else if(mode==9){
+   // Time-frequency spectrogram: rows are previously observed FFT bins.
+   // No duplicated future frames; unfilled history remains empty.
+   float x=clamp((uv.x-.045)/.91,0.,1.),y=clamp((.92-uv.y)/.84,0.,.99999)*32.;
+   int age=int(floor(y));float v=historySample(x,age);
+   float grid=(exp(-abs(fract(y)-.5)*90.)+exp(-abs(fract(x*16.)-.5)*90.))*.045;
+   float ready=age<historyCount?1.:0.;float panel=smoothstep(.02,.045,uv.x)*(1.-smoothstep(.955,.98,uv.x))*smoothstep(.055,.08,uv.y)*(1.-smoothstep(.92,.945,uv.y));
+   vec3 heat=ramp(pow(v,.64));float textureGrain=.92+.08*hash(floor(uv*size*.6));
+   float leading=exp(-abs(y-.5)*1.7)*v*(.65+.35*sin(t*4.));
+   col=palette[0]*.15+heat*ready*(.10+v*1.35)*textureGrain+palette[3]*leading*.33+palette[1]*grid;
+   opacity=panel*clamp(.17+ready*(.15+.65*v)+leading*.16+grid,0.,.96);
+ }else{
+   // Perspective frequency terrain: actual historical spectrum layers
+   // projected into depth, occluding lit ridges and wire contours.
+   vec3 terrain=vec3(0);float alpha=0.;
+   for(int layer=11;layer>=0;layer--){
+     float z=float(layer)/11.,span=mix(.88,.29,z),baseY=.13+.49*z;
+     float x=(uv.x-.5)/span+.5;
+     if(x<0.||x>1.)continue;
+     int age=layer*2;float ready=age<historyCount?1.:0.;
+     float sample=historySample(x,age);float left=historySample(max(0.,x-.014),age),right=historySample(min(1.,x+.014),age);
+     float h=baseY+sample*mix(.36,.14,z);float floorY=baseY-.022;
+     float body=step(floorY,uv.y)*(1.-smoothstep(h-.004,h+.004,uv.y))*ready;
+     float edge=exp(-abs(uv.y-h)*180.)*ready;
+     float light=clamp(.65+(left-right)*1.5,.18,1.);
+     float vertical=exp(-abs(fract(x*24.)-.5)*65.);
+     vec3 material=mix(palette[0],palette[1],1.-z)*(.42+.65*light)+palette[2]*vertical*.10;
+     material+=ramp(.42+.5*sample)*pow(clamp((uv.y-floorY)/max(.02,h-floorY),0.,1.),2.)*.40;
+     terrain=mix(terrain,material,body*.94);terrain+=palette[3]*edge*(.38+.52*sample)*(.83+.17*cos(t*3.-z*5.));
+     alpha=max(alpha,body*.82+edge*.24);
+   }
+   col=terrain;opacity=clamp(alpha,0.,.96);
  }
  // Soft highlight compression, no clipping to a flat white drawing.
  col=col/(vec3(.70)+col);col=pow(max(col,vec3(0)),vec3(.84));
  outColor=vec4(col,opacity);
 }`;
  function createCinematic(allowSoftware){
-  let surface=null,gl=null,program=null,vao=null,uniforms=null,failed=false,phase=0,status='legacy-canvas';
+  let surface=null,gl=null,program=null,vao=null,uniforms=null,signalTexture=null,failed=false,phase=0,status='legacy-canvas';
+  let historyHead=0,historyCount=0;const spectrumRow=new Uint8Array(128);
+  function clearHistory(){historyHead=historyCount=0;spectrumRow.fill(0);}
   const rgb=hex=>{const n=parseInt(hex.slice(1),16);return [(n>>16)/255,((n>>8)&255)/255,(n&255)/255];};
   function release(){
-   if(gl){try{if(vao)gl.deleteVertexArray(vao);if(program)gl.deleteProgram(program);gl.getExtension('WEBGL_lose_context')?.loseContext();}catch{}}
+   if(gl){try{if(signalTexture)gl.deleteTexture(signalTexture);if(vao)gl.deleteVertexArray(vao);if(program)gl.deleteProgram(program);gl.getExtension('WEBGL_lose_context')?.loseContext();}catch{}}
    if(surface){surface.width=surface.height=0;}
-   surface=gl=program=vao=uniforms=null;phase=0;status='legacy-canvas';
+   surface=gl=program=vao=uniforms=signalTexture=null;phase=0;clearHistory();status='legacy-canvas';
   }
   function init(){
    if(failed)return false;
@@ -691,8 +766,15 @@ void main(){
     try{vs=compile(gl.VERTEX_SHADER,shaderVertex);fs=compile(gl.FRAGMENT_SHADER,shaderFragment);program=gl.createProgram();if(!program)throw Error('program');gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'shader link');}
     finally{if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);}
     vao=gl.createVertexArray();if(!vao)throw Error('vertex array');
-    uniforms=Object.fromEntries(['size','time','audio','palette[0]','mode'].map(k=>[k,gl.getUniformLocation(program,k)]));
+    uniforms=Object.fromEntries(['size','time','audio','palette[0]','mode','signalMap','historyHead','historyCount'].map(k=>[k,gl.getUniformLocation(program,k)]));
     if(Object.values(uniforms).some(v=>v===null))throw Error('uniform');
+    // Fixed 34 KiB R8 texture. Two sample rows and 32 bounded history rows.
+    signalTexture=gl.createTexture();if(!signalTexture)throw Error('signal texture');
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,signalTexture);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texStorage2D(gl.TEXTURE_2D,1,gl.R8,1024,34);
+    if(gl.getError()!==gl.NO_ERROR)throw Error('signal texture allocation');
     return true;
    }catch{release();failed=true;return false;}
   }
@@ -710,13 +792,24 @@ void main(){
     phase=(phase+.026)%4096;
     gl.viewport(0,0,W,H);gl.useProgram(program);gl.bindVertexArray(vao);gl.uniform2f(uniforms.size,W,H);gl.uniform1f(uniforms.time,phase);
     gl.uniform4fv(uniforms.audio,energy);gl.uniform3fv(uniforms['palette[0]'],Array.from({length:4},(_,i)=>rgb(p[i%p.length])).flat());gl.uniform1i(uniforms.mode,cinematicModes.indexOf(mode));
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,signalTexture);gl.uniform1i(uniforms.signalMap,0);
+    if(mode==='bars'||mode==='wave'||mode==='waterfall'||mode==='frequencyTerrain'){
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,1024,1,gl.RED,gl.UNSIGNED_BYTE,f);
+      gl.texSubImage2D(gl.TEXTURE_2D,0,0,1,1024,1,gl.RED,gl.UNSIGNED_BYTE,t);
+      if(mode==='waterfall'||mode==='frequencyTerrain'){
+        for(let i=0;i<128;i++){let sum=0;for(let j=0;j<8;j++)sum+=f[i*8+j];spectrumRow[i]=Math.round(sum/8);}
+        gl.texSubImage2D(gl.TEXTURE_2D,0,0,2+historyHead,128,1,gl.RED,gl.UNSIGNED_BYTE,spectrumRow);
+        historyHead=(historyHead+1)%32;historyCount=Math.min(32,historyCount+1);
+      }
+    }
+    gl.uniform1i(uniforms.historyHead,historyHead);gl.uniform1i(uniforms.historyCount,historyCount);
     gl.drawArrays(gl.TRIANGLES,0,3);
     if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL render');
     ctx.save();try{ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.translate(x,y);ctx.drawImage(surface,0,0,w,h);}finally{ctx.restore();}
     status='webgl2';return true;
    }catch{release();failed=true;return false;}
   }
-  return {draw,release,status:()=>status,resetPhase:()=>{phase=0;status='legacy-canvas';}};
+  return {draw,release,status:()=>status,resetPhase:()=>{phase=0;clearHistory();status='legacy-canvas';}};
  }
 
  const allModes=Object.freeze([...modes,...creativeIds]);

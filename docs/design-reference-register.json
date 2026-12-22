@@ -4513,6 +4513,39 @@
       "validation": "Producer exact 360-case helper and 1/2/4-color test passed locally; standalone GLES 1280x720 exact fragment length 10206, FNV-1a 13fc9d67, 4/4 signal, motion and alpha passed. Native exact candidate pending.",
       "limitations": "No new physical or actual installed certification; raymarch GPU resource and comparative human review pending.",
       "assetRights": "Original first-party mathematical shader and fallback commands under existing MIT; no third-party art."
+    },
+    {
+      "id": "R5-MED-SPECTRUM-P63-SIGNAL-FAITHFUL-20261222",
+      "kind": "design",
+      "target": "Existing shared Bars, Wave, Waterfall, Frequency Terrain — signal-faithful visual remaster",
+      "paths": [
+        "src/Music/suite-visualizers.js",
+        "src/Music/MusicOverlaySettings.cs",
+        "tests/weather-spatial/MusicVisualEvidence.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/commit/cb6689049c4536b020db45fc782b7f20877f530d",
+          "type": "Exact shared producer with fixed bounded signal texture",
+          "version": "cb6689049c4536b020db45fc782b7f20877f530d"
+        },
+        {
+          "url": "https://www.geisswerks.com/about_milkdrop.html",
+          "type": "Existing first-party shader quality precedent",
+          "version": "MilkDrop 2"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/c078ccfee8fbe411219b283fa1e40c15c973e994/src/Music/MusicOverlaySettings.cs",
+          "type": "Current existing factory and custom palette precedence",
+          "version": "c078ccfee8fbe411219b283fa1e40c15c973e994"
+        }
+      ],
+      "decisions": "Sync exact bytes; retain 30 stable mode IDs, append factory palettes only for Bars and Oscilloscope while stored custom colors win. Existing spectrum capture feeds local fixed 34 KiB R8 texture and 32-row bounded history. Four distinct mechanisms, retain CPU fallback and privacy. Require actual WebView2 backend for all eleven shader modes.",
+      "validation": "Prior exact PASS62 Media native 756/756 and all four workflows passed; Spectrum WebView2 and installer passed. Producer focused 360-case mock passed; actual new native screenshots and locality tests pending.",
+      "limitations": "No new actual installed or physical GPU/endpoint certification. No aesthetic superiority inferred.",
+      "assetRights": "Original first-party mathematical shader and prior MIT source."
     }
   ]
 }

@@ -9,7 +9,7 @@ internal static class MusicVisualEvidence
     // Test only. The production overlay uses the guarded WallpaperMusicSurface
     // path; this harness executes its actual embedded installer in a disposable
     // WebView2 with the published wallpaper document, never a second renderer.
-    private const string ProducerBlob = "df8a9ea859c481f825063d9ade2ba46676265e34";
+    private const string ProducerBlob = "8de05edda95af56e7298704c5c3da1cf7411b04c";
     private static readonly string[] Modes = [
         "bars","wave","circular","mirrorBars","dualWave","particles","starfield","tunnel","spiral","battery",
         "plasma","fireworks","ribbon","kaleidoscope","rain","pulseRings","gridWave","vortex","sunburst","bubbles",
@@ -105,7 +105,7 @@ internal static class MusicVisualEvidence
             if(!root.GetProperty("result").GetBoolean()||!root.GetProperty("visible").GetBoolean()||
                 !root.GetProperty("pointerTransparent").GetBoolean()||sample.GetProperty("mode").GetString()!=mode||
                 !sample.GetProperty("result").GetBoolean()||sample.GetProperty("visible").GetInt32()<=0||
-                (new[]{"plasma","tunnel","kaleidoscope","cymaticPlate","spectralPrism","ferrofluid","sonicMechanism"}.Contains(mode)&&sample.GetProperty("backend").GetString()!="webgl2")||
+                (new[]{"plasma","tunnel","kaleidoscope","cymaticPlate","spectralPrism","ferrofluid","sonicMechanism","bars","wave","waterfall","frequencyTerrain"}.Contains(mode)&&sample.GetProperty("backend").GetString()!="webgl2")||
                 (mode=="stereoConstellation"&&!sample.GetProperty("stereo").GetBoolean()))
                 throw new InvalidOperationException("Actual overlay region did not render "+mode+": "+json);
             var encoded=JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync("document.getElementById('opsisMusicVisualizer').toDataURL('image/png').split(',')[1]"));
