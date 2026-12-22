@@ -2881,6 +2881,31 @@ try
         OpsisMusicOverlay.DesktopMusicController.SelectTickInterval(false, false, false) == 250 &&
         OpsisMusicOverlay.DesktopMusicController.SelectTickInterval(true, true, true) == 500,
         "R63 music cadence throttles idle, backpressure and suspension while preserving active rendering");
+    var sharedMusicModes = OpsisMusicOverlay.VisualPresets.All.Select(x => x.Mode).ToArray();
+    Check(sharedMusicModes.Length == 27 && sharedMusicModes.Distinct(StringComparer.Ordinal).Count() == 27 &&
+        new[] { "waterfall", "frequencyTerrain", "stereoConstellation", "auroraRibbons", "harmonicLattice", "cinematicOrbit" }.All(sharedMusicModes.Contains),
+        "Shared visualizer gallery retains 20 animated baseline modes, adds six and preserves Album Art");
+    var stereoRing = new StereoSampleRing();
+    var stereoL = new byte[256]; var stereoR = new byte[256];
+    stereoRing.SetChannels(1);
+    for (int i = 0; i < 1024; i++) stereoRing.Append(.5f, -.5f);
+    Check(!stereoRing.CopyLatest(stereoL, stereoR) && stereoL.All(x => x == 128) && stereoR.All(x => x == 128),
+        "Mono capture must never fabricate a stereo pair");
+    stereoRing.SetChannels(2);
+    for (int i = 0; i < 1023; i++) stereoRing.Append(.5f, -.5f);
+    Check(!stereoRing.CopyLatest(stereoL, stereoR), "Stereo ring waits for a complete fresh frame");
+    stereoRing.Append(.5f, -.5f);
+    Check(stereoRing.CopyLatest(stereoL, stereoR) && stereoL.All(x => x == 192) && stereoR.All(x => x == 64),
+        "Stereo ring preserves independent paired channels");
+    stereoRing.SetChannels(6);
+    Check(!stereoRing.CopyLatest(stereoL, stereoR) && stereoL.All(x => x == 128) && stereoR.All(x => x == 128),
+        "Changing to an unsupported multichannel format retires stereo evidence");
+    stereoRing.SetChannels(2);
+    for (int i = 0; i < 2048; i++) stereoRing.Append(i < 1024 ? -1f : 1f, i < 1024 ? 1f : -1f);
+    Check(stereoRing.CopyLatest(stereoL, stereoR) && stereoL.All(x => x == 255) && stereoR.All(x => x == 0),
+        "Bounded stereo ring retains latest frame after wrapping");
+    stereoRing.Reset();
+    Check(!stereoRing.CopyLatest(stereoL, stereoR), "Device teardown clears stereo availability");
     var audioGallerySaved = new OpsisMusicOverlay.MusicOverlaySettings(Preset: OpsisMusicOverlay.VisualPreset.Radial,
         Enabled: false, HideTrackMetadata: false, InputDeviceId: "explicit-device");
     foreach(var item in OpsisMusicOverlay.VisualPresets.All)

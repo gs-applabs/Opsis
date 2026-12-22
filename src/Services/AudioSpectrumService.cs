@@ -185,6 +185,14 @@ namespace MotionDesk.Services
                 waveform[i] = (byte)Math.Clamp(Math.Round(128 * (1 + _samples[i * FftLength / waveform.Length])), 0, 255);
         }
 
+        // Stereo is an optional paired frame from the same existing capture owner.
+        internal bool TryCopyStereoFrame(byte[] left, byte[] right)
+        {
+            if (_disposed || !_acquired || RuntimeSessionPolicy.IsTerminating)
+            { StereoSampleRing.Clear(left, right); return false; }
+            return _privateInput?.CopyStereo(left, right) ?? SharedLoopbackCapture.CopyStereo(left, right);
+        }
+
         // Υπολογίζει την καμπύλη κέρδους ανά ζώνη για ένα preset — οι χαμηλές ζώνες (index 0) =
         // μπάσα, οι υψηλές (index BandCount-1) = πρίμα, λογαριθμικά κατανεμημένες (ίδια σύμβαση
         // με το BuildLogBandEdges παραπάνω).

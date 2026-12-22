@@ -4257,6 +4257,52 @@
       "validation": "P155 core, startup, Explorer, continuity and design passed; workspace review failed on portable resize 800. Seven focused source assertions authored; new exact CI pending.",
       "limitations": "Ready profiles generated when requested, not automatically activated; no actual native screenshots, physical DPI or full container preset library; no guarantee of free space on crowded desktop. Workspace portable dialog resize unresolved.",
       "assetRights": "Existing first-party UI and Windows installed local application paths; no external assets."
+    },
+    {
+      "id": "R5-MED-SPECTRUM-SHARED-26-20261222",
+      "kind": "design",
+      "target": "Existing Desktop Music overlay and gallery; exact shared Media Suite 26 animated modes",
+      "paths": [
+        "src/Services/SharedLoopbackCapture.cs",
+        "src/Services/VisualizerInputCapture.cs",
+        "src/Services/AudioSpectrumService.cs",
+        "src/Music/DesktopMusicController.cs",
+        "src/Music/WallpaperMusicSurface.cs",
+        "src/Music/wallpaper-music.js",
+        "src/Music/MusicOverlaySettings.cs",
+        "src/Music/MusicOverlayPage.cs",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "src/Music/suite-visualizers.js",
+        "src/Services/StereoSampleRing.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/blob/b7d8d11dee09f520c0025e25600a3523282fc9de/renderer/shared-visualizers.js",
+          "type": "Exact first-party shared procedural renderer and preset palette catalogue",
+          "version": "b7d8d11dee09f520c0025e25600a3523282fc9de"
+        },
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/actions/runs/51099259729",
+          "type": "Actual Media Suite native candidate evidence; two stale assertion failures retained",
+          "version": "28cef222ff35eb6b3282c667e22b5994746efa94"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/edf4623cbcd9ff138297137031e15e1464e8d88b/src/Music/WallpaperMusicSurface.cs",
+          "type": "Existing native overlay rendering and single-flight owner",
+          "version": "edf4623cbcd9ff138297137031e15e1464e8d88b"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/edf4623cbcd9ff138297137031e15e1464e8d88b/src/Music/MusicOverlaySettings.cs",
+          "type": "Existing stable preset IDs, colors and privacy owner",
+          "version": "edf4623cbcd9ff138297137031e15e1464e8d88b"
+        }
+      ],
+      "decisions": "Embed the exact Media Suite shared blob in the existing Spectrum resource and adapt region drawing; retain baseline enum values and custom colors, add six source palettes and existing gallery entries. Real stereo only on exactly two-channel current capture; bounded in-memory paired ring, no extra capture or raw cross-process transfer. Preview uses explicitly synthetic paired input; mono/multichannel/stale input draws axes only and UI explains limitation. No new layout or external asset.",
+      "validation": "Source inspection and exact producer blob comparison; seven focused model/ring checks authored, existing preview privacy tests extend to 27 selections; native Spectrum CI and both-host screenshots pending.",
+      "limitations": "No new actual Spectrum screenshot, actual paired endpoint or installed VM certification claimed. Live stereo channel placement on nonstandard endpoints and human visual review remain unverified.",
+      "assetRights": "Existing MIT shared first-party renderer and original numeric recipes; no external assets."
     }
   ]
 }

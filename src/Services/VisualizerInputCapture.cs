@@ -15,6 +15,7 @@ internal sealed class VisualizerInputCapture : IDisposable
     private readonly object gate = new();
     private readonly string deviceId;
     private readonly float[] ring = new float[SharedLoopbackCapture.RingLength];
+    private readonly StereoSampleRing stereo = new();
     private WasapiCapture? capture;
     private System.Threading.Timer? retry;
     private bool active = true, disposed;
@@ -46,6 +47,16 @@ internal sealed class VisualizerInputCapture : IDisposable
             Array.Copy(ring, pos, destination, 0, tail);
             Array.Copy(ring, 0, destination, tail, pos);
             return true;
+        }
+    }
+
+    internal bool CopyStereo(byte[] left, byte[] right)
+    {
+        lock (gate)
+        {
+            if (disposed || !active || RuntimeSessionPolicy.IsTerminating || capture == null || lastDataTick == 0 || Environment.TickCount64 - lastDataTick > 250)
+            { StereoSampleRing.Clear(left, right); return false; }
+            return stereo.CopyLatest(left, right);
         }
     }
 
@@ -114,7 +125,7 @@ internal sealed class VisualizerInputCapture : IDisposable
     {
         retry?.Dispose(); retry = null;
         lastDataTick = lastSignalTick = 0;
-        Array.Clear(ring); pos = 0;
+        Array.Clear(ring); pos = 0; stereo.Reset();
         var old = capture; capture = null;
         if (old != null)
         {
@@ -158,10 +169,11 @@ internal sealed class VisualizerInputCapture : IDisposable
         {
             if (!ReferenceEquals(source, capture) || !active || disposed || RuntimeSessionPolicy.IsTerminating) return;
             lastDataTick = Environment.TickCount64;
+            stereo.SetChannels(channels);
             double energy = 0;
             for (int i = 0; i < frames; i++)
             {
-                float mono = 0;
+                float mono = 0, left = 0, right = 0;
                 for (int ch = 0; ch < channels; ch++)
                 {
                     var bytes = e.Buffer.AsSpan(i * stride + ch * sampleBytes);
@@ -174,8 +186,11 @@ internal sealed class VisualizerInputCapture : IDisposable
                     };
                     if (!float.IsFinite(value)) continue;
                     mono += value;
+                    if (ch == 0) left = value;
+                    else if (ch == 1) right = value;
                     energy += value * value;
                 }
+                if (channels == 2) stereo.Append(left, right);
                 ring[pos] = mono / channels;
                 pos = (pos + 1) % ring.Length;
             }

@@ -16,6 +16,7 @@ internal static class SharedLoopbackCapture
     public const int RingLength = 1024;
     private static readonly object Sync = new();
     private static readonly float[] Ring = new float[RingLength];
+    private static readonly StereoSampleRing Stereo = new();
     private static int _ringPos;
     private static long _lastDataTick;
     private static long _lastSignalTick;
@@ -106,6 +107,16 @@ internal static class SharedLoopbackCapture
         }
     }
 
+    internal static bool CopyStereo(byte[] left, byte[] right)
+    {
+        lock (Sync)
+        {
+            if (RuntimeSessionPolicy.IsTerminating || _refCount == 0 || _capture == null || _lastDataTick == 0 || Environment.TickCount64 - _lastDataTick > 250)
+            { StereoSampleRing.Clear(left, right); return false; }
+            return Stereo.CopyLatest(left, right);
+        }
+    }
+
     private static void StartLocked()
     {
         if (RuntimeSessionPolicy.IsTerminating) return;
@@ -145,6 +156,7 @@ internal static class SharedLoopbackCapture
     {
         _restartTimer?.Dispose(); _restartTimer = null;
         _lastSignalTick = _lastDataTick = 0;
+        Stereo.Reset();
         var c = _capture; _capture = null;
         if (c == null) return null;
         Interlocked.Increment(ref _retiring);
@@ -246,10 +258,11 @@ internal static class SharedLoopbackCapture
         {
             if (!ReferenceEquals(capture, _capture)) return;
             _lastDataTick = Environment.TickCount64;
+            Stereo.SetChannels(channels);
             double energy = 0;
             for (int i = 0; i < frames; i++)
             {
-                float mono = 0;
+                float mono = 0, left = 0, right = 0;
                 for (int c = 0; c < channels; c++)
                 {
                     var data = e.Buffer.AsSpan(i * frameSize + c * bytesPerSample);
@@ -262,8 +275,11 @@ internal static class SharedLoopbackCapture
                     };
                     if (!float.IsFinite(sample)) continue;
                     mono += sample;
+                    if (c == 0) left = sample;
+                    else if (c == 1) right = sample;
                     energy += sample * sample;
                 }
+                if (channels == 2) Stereo.Append(left, right);
                 Ring[_ringPos] = mono / channels;
                 _ringPos = (_ringPos + 1) % RingLength;
             }

@@ -86,6 +86,7 @@ internal sealed class MusicOverlayPage : TableLayoutPanel
         var galleryButton = Button(L("Συλλογή εφέ — προεπισκόπηση πριν την εφαρμογή", "Effect gallery — preview before applying"));
         galleryButton.Click += (_, _) => ShowPresetGallery();
         Add(galleryButton);
+        Add(new Label { Text = L("Το Stereo Phase Constellation απαιτεί πραγματική δικάναλη πηγή. Χωρίς αυτή εμφανίζει μόνο άξονες.", "Stereo Phase Constellation requires a real two-channel source. Without one it shows axes only."), AutoSize = true, MaximumSize = new Size(420, 0) });
         Add(new Label { Text = L("Χρώματα οπτικοποίησης", "Visualization colors"), AutoSize = true });
         var palette = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
         for (var i = 0; i < swatches.Length; i++)

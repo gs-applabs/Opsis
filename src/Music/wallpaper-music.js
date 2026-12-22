@@ -308,7 +308,19 @@ function paint(frame) {
             (_, i) => Math.round(255 * fraction(bands[Math.min(bands.length - 1, Math.floor(i / 8))])));
         const waveform = !frame.preview && decode(frame.waveform) || Uint8Array.from({ length: 256 },
             (_, i) => frame.preview ? Math.round(128 + 60 * Math.sin(i * .16 + performance.now() / 110)) : 128);
-        suite.draw(frame.preset, ctx, x, y, w, h, frequency, waveform, colors);
+        let stereo = null;
+        if (frame.preset === 'stereoConstellation') {
+            if (frame.preview) {
+                // Explicit gallery preview: independent synthetic channels, never live microphone data.
+                const phase = performance.now() / 220;
+                stereo = [0, 0.8].map(offset => Uint8Array.from({ length: 256 },
+                    (_, i) => Math.round(128 + 72 * Math.sin(i * .15 + phase + offset))));
+            } else {
+                const left = decode(frame.stereoLeft), right = decode(frame.stereoRight);
+                if (left?.length === 256 && right?.length === 256) stereo = [left, right];
+            }
+        }
+        suite.draw(frame.preset, ctx, x, y, w, h, frequency, waveform, colors, stereo);
     }
     if (!round) {
         const headerHeight = hasHeader ? Math.min(104, height * .59) : 0;
