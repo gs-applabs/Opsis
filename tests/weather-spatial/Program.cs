@@ -519,7 +519,8 @@ internal static class Program
                 }
 
                 // Same published product assembly and existing WebView2 harness.
-                await MusicVisualEvidence.CaptureAsync(core, wallpaper, results.FullName);
+                if (Environment.GetEnvironmentVariable("OPSIS_MUSIC_EVIDENCE") == "1")
+                    await MusicVisualEvidence.CaptureAsync(core, wallpaper, results.FullName);
                 status = 0;
             }
             catch (Exception error) { Console.Error.WriteLine(error); }

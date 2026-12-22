@@ -1,0 +1,2 @@
+# Exact producer resource must retain the Media Suite LF bytes on Windows checkout.
+/src/Music/suite-visualizers.js text eol=lf

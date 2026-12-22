@@ -91,6 +91,8 @@ jobs:
           "OPSIS_REMASTER_BASE_SHA=$base" >> $env:GITHUB_ENV
           "OPSIS_REMASTER_4K=${{ matrix.os == 'windows-2025' && '1' || '0' }}" >> $env:GITHUB_ENV
       - name: Capture published Weather scenes in WebView2
+        env:
+          OPSIS_MUSIC_EVIDENCE: '1'
         run: dotnet run --project tests/weather-spatial/WebViewSmoke.csproj -c Release --no-build -- publish/widgets/wallpaper weather-captures
       - uses: actions/upload-artifact@v4
         if: always()
