@@ -4774,6 +4774,39 @@
       "validation": "Two executable JS readiness assertions and one native source-contract assertion authored; prior lifecycle assertion strengthened. CI pending.",
       "limitations": "Readiness means scene-reported readiness, not pixel or decoder proof; native compositor and physical GPU pending. No new video or renderer.",
       "assetRights": "Original existing code only."
+    },
+    {
+      "id": "R5-MED-SPECTRUM-P68-THIRTY-ADVANCED-20261222",
+      "kind": "design",
+      "target": "All 30 existing shared animated visualizers — final ten remasters",
+      "paths": [
+        "src/Music/suite-visualizers.js",
+        "src/Music/MusicOverlaySettings.cs",
+        "tests/weather-spatial/MusicVisualEvidence.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/commit/fe68c17acb67319ef74700ca7966fb08569aa73a",
+          "type": "Exact shared producer with actual isolated GLES branch render and matching fingerprint",
+          "version": "fe68c17acb67319ef74700ca7966fb08569aa73a"
+        },
+        {
+          "url": "https://www.geisswerks.com/about_milkdrop.html",
+          "type": "Existing first-party shader quality precedent",
+          "version": "MilkDrop 2"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/52167f4c9bfee53f46f062718b612fc39a8ac2d4/src/Music/MusicOverlaySettings.cs",
+          "type": "Current existing factory and custom palette precedence",
+          "version": "52167f4c9bfee53f46f062718b612fc39a8ac2d4"
+        }
+      ],
+      "decisions": "Sync exact bytes; retain 30 stable mode IDs, six factory palettes align while stored custom colors win. Ten final existing mechanisms, including real paired L/R vectorscope raster, bounded history and intact mono axes-only fallback. All 30 must actually render WebGL2 in CI; retain production fallback. Preserve independent changes on current head.",
+      "validation": "Producer focused 360-case mock and actual isolated GLES3.2 1280x720 branches 10/10 passed; branch FNV-1a 69b76885. Actual paired raster and clear test passed. PASS67 Media native and packaged success; exact new full combined WebView2 and installed acceptance pending.",
+      "limitations": "Not a physical GPU/endpoint test, not aesthetic superiority, no new mode IDs. All 30 source remastered, actual new native acceptance pending.",
+      "assetRights": "Original first-party mathematical shader and prior MIT source."
     }
   ]
 }

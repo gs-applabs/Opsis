@@ -493,7 +493,7 @@ return {
  // R5 quality pass: original fragment programs for three EXISTING modes.
  // One lazily allocated, bounded surface per existing renderer; no scheduler,
  // audio reader, texture download, duplicate mode or new dependency.
- const cinematicModes=Object.freeze(['plasma','tunnel','kaleidoscope','cymaticPlate','spectralPrism','ferrofluid','sonicMechanism','bars','wave','waterfall','frequencyTerrain','circular','mirrorBars','dualWave','battery','particles','starfield','fireworks','rain','bubbles']);
+ const cinematicModes=Object.freeze(['plasma','tunnel','kaleidoscope','cymaticPlate','spectralPrism','ferrofluid','sonicMechanism','bars','wave','waterfall','frequencyTerrain','circular','mirrorBars','dualWave','battery','particles','starfield','fireworks','rain','bubbles','spiral','ribbon','pulseRings','gridWave','vortex','sunburst','stereoConstellation','auroraRibbons','harmonicLattice','cinematicOrbit']);
  const cinematicPalettes=Object.freeze({
   plasma:Object.freeze(['#102448','#146aaf','#3edcde','#ffca75']),
   tunnel:Object.freeze(['#071c32','#176d88','#fa7858','#ffe2b7']),
@@ -514,7 +514,17 @@ return {
   starfield:Object.freeze(["#0b1937","#4777c7","#a1b9ff","#fff1d2"]),
   fireworks:Object.freeze(["#281a44","#be4777","#ffab52","#fff1c9"]),
   rain:Object.freeze(["#112c42","#4187a8","#8cc8d8","#e7fbff"]),
-  bubbles:Object.freeze(["#1b3148","#508fa9","#b991e6","#f5eefe"])
+  bubbles:Object.freeze(["#1b3148","#508fa9","#b991e6","#f5eefe"]),
+  spiral:Object.freeze(["#151f3b","#6655aa","#68deed","#fff0bb"]),
+  ribbon:Object.freeze(["#182638","#5163aa","#74c9e8","#ffe3cc"]),
+  pulseRings:Object.freeze(["#14223a","#506fd0","#68ead8","#fff5ba"]),
+  gridWave:Object.freeze(["#101e33","#3e6ba2","#69d9d4","#c9edff"]),
+  vortex:Object.freeze(["#15132b","#75459a","#ed875b","#fff1d2"]),
+  sunburst:Object.freeze(["#32192a","#bd4e35","#ffa844","#fff4cb"]),
+  stereoConstellation:Object.freeze(["#202d52","#7e9bf9","#78f7c7","#e8fff8"]),
+  auroraRibbons:Object.freeze(["#103b45","#21b7a3","#a0f4bd","#a98cfa"]),
+  harmonicLattice:Object.freeze(["#22345c","#6788f2","#bd94ff","#f6e8ff"]),
+  cinematicOrbit:Object.freeze(["#172744","#487bcf","#ffb65c","#fff2d6"])
  });
  const shaderVertex='#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.0-1.0,0.0,1.0);}';
  const shaderFragment=`#version 300 es
@@ -527,6 +537,8 @@ uniform int mode;
 uniform highp sampler2D signalMap;
 uniform int historyHead;
 uniform int historyCount;
+uniform highp sampler2D stereoMap;
+uniform int stereoReady;
 out vec4 outColor;
 const float PI=3.14159265359;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
@@ -913,7 +925,7 @@ void main(){
      lightSum+=mix(palette[1],palette[3],.25+.22*z)*intensity;cover=max(cover,intensity*.86);
    }
    col=lightSum*1.35;opacity=clamp(pow(cover,.78),0.,.94);
- }else{
+ }else if(mode==19){
    // Rising soap bubbles: independent depth planes, thin-film interference,
    // Fresnel rims, reflected area lights and a translucent interior.
    vec3 lightSum=vec3(0);float cover=0.;
@@ -943,20 +955,214 @@ void main(){
      }
    }
    col=lightSum*1.40;opacity=clamp(pow(cover,.78),0.,.96);
+ }else if(mode==20){
+   // Spiral: one continuous Archimedean luminous helix, frequency mapped
+   // along its radius, with reflective cross-section and fine beads.
+   float r=length(p),a=atan(p.y,p.x),rad=clamp(r/.94,0.,1.);
+   float v=inputSample(rad,0),pitch=5.1+1.4*mid;
+   float k=(a-t*.63-r*pitch*2.*PI)/(2.*PI);
+   float d=abs(fract(k+.5)-.5)*2.*PI*max(r,.03);
+   float width=.014+.032*v;
+   float body=exp(-pow(d/width,2.)),halo=exp(-d/(width*4.));
+   float bead=pow(.5+.5*cos(r*170.-t*3.),12.)*body;
+   float edge=exp(-abs(d-width*.62)/.005)*body;
+   float mask=smoothstep(.03,.13,r)*(1.-smoothstep(.88,.98,r));
+   vec3 tint=ramp(.22+.63*v+.12*rad);
+   col=tint*(body*(1.15+1.3*v)+halo*.52)+palette[3]*(bead*1.35+edge*.48);
+   opacity=mask*clamp(body*.95+halo*.41+bead*.30,0.,.96);
+ }else if(mode==21){
+   // Ribbon: one twisting fabric band. The actual waveform bends the
+   // centerline; metallic silk highlights follow the local twist.
+   float x=uv.x,signal=inputSample(x,1)-.50196;
+   float cy=.51+.18*sin(x*2.*PI+t*.7)+.095*signal;
+   float twist=cos(x*9.-t*.8),width=(.055+.065*mid)*(.26+.74*abs(twist));
+   float y=(uv.y-cy)/max(width,.012),body=1.-smoothstep(.95,1.04,abs(y));
+   float normal=sqrt(max(0.,1.-y*y)),facing=.45+.55*abs(twist);
+   float highlight=exp(-pow((y-.45*sin(x*8.-t*.8))*6.,2.))*body;
+   float weave=.85+.15*cos(y*60.+x*430.);
+   float hem=exp(-abs(abs(y)-.92)*26.)*body;
+   vec3 silk=mix(palette[1],palette[2],.5+.5*twist);
+   col=silk*body*(.35+.65*normal)*facing*weave+palette[3]*(highlight*.9+hem*.48);
+   col+=palette[1]*exp(-abs(y)*1.5)*.11;
+   opacity=clamp(body*.88+hem*.18+exp(-abs(y)*2.8)*.16,0.,.96)*smoothstep(0.,.035,x)*(1.-smoothstep(.965,1.,x));
+ }else if(mode==22){
+   // Pulse rings: expanding wavefronts weighted by observed bass history.
+   // No artificial beat detector; empty history does not create old pulses.
+   float r=length(p),a=atan(p.y,p.x),sum=0.,hot=0.;
+   for(int j=0;j<8;j++){
+     int age=j*4;float energy=(historySample(.012,age)+historySample(.035,age)+historySample(.058,age))/3.;
+     float gate=step(.16,energy)*step(float(age+1),float(historyCount));
+     float radius=(float(j)+fract(t*.9))*.118+.025;
+     float d=abs(r-radius),width=.004+.012*energy;
+     float wavefront=exp(-d/width),tail=exp(-d/(width*5.));
+     float shade=.70+.30*cos(a*3.+float(j)*.8-t);
+     sum+=(wavefront*.9+tail*.20)*gate*energy*shade*(1.-radius*.56);
+     hot+=wavefront*gate*energy*energy;
+   }
+   float core=exp(-r*r*180.)*(.08+.5*bass);
+   col=palette[1]*sum*1.2+palette[2]*sum*1.7+palette[3]*(hot*1.4+core);
+   opacity=(1.-smoothstep(.90,1.08,r))*clamp(sum*1.35+core*.8,0.,.96);
+ }else if(mode==23){
+   // Grid wave: a connected perspective surface, projected coordinate grid
+   // rather than disconnected spectrum bars or historical terrain layers.
+   float depth=clamp((uv.y-.15)/.75,0.,1.);
+   float scale=mix(1.0,3.8,depth),x=(uv.x-.5)*scale+.5;
+   float z=depth*8.;float spectral=inputSample(clamp(x,0.,1.),0);
+   float displacement=.46*spectral*sin(x*9.+z*.75-t*1.3)+.19*mid*cos(x*17.-z*.4+t);
+   vec2 q=vec2(x*19.,z+displacement);
+   float gx=abs(fract(q.x+.5)-.5),gy=abs(fract(q.y+.5)-.5);
+   float wire=exp(-min(gx,gy)*37.),glow=exp(-min(gx,gy)*10.);
+   float joint=exp(-length(vec2(gx,gy))*19.);
+   float lit=.36+.64*pow(.5+.5*cos(x*9.+z*.75-t*1.3),2.);
+   float mask=smoothstep(0.,.04,x)*(1.-smoothstep(.96,1.,x))*smoothstep(.11,.18,uv.y)*(1.-smoothstep(.83,.94,uv.y));
+   vec3 tint=ramp(.18+.58*spectral+.15*depth);
+   col=tint*(wire*(.70+1.2*lit)+glow*.27)+palette[3]*joint*.85;
+   opacity=mask*clamp(wire*.8+glow*.18+joint*.18,0.,.95);
+ }else if(mode==24){
+   // Vortex: a sheared inward accretion flow, optically dense disk,
+   // asymmetric hot inner edge and advected turbulent detail.
+   vec2 q=rot(.29)*p;q.y*=1.6;
+   float r=max(length(q),.025),a=atan(q.y,q.x);
+   float shear=a+3.8*log(r)+t*(.55+.45*high)/sqrt(r+.12);
+   float lane=.5+.5*sin(shear*3.+noise(vec2(r*18.,shear*2.))*2.3);
+   float turbulence=noise(vec2(r*42.-t*.8,shear*7.));
+   float gas=pow(lane,3.)*(.28+.72*turbulence);
+   float inner=smoothstep(.15,.23,r),outer=1.-smoothstep(.68,1.22,r);
+   float heat=exp(-pow((r-.30)/(.13+.05*bass),2.));
+   float doppler=.38+.62*pow(.5+.5*cos(a+.8),2.);
+   float dust=(gas+.14*pow(lane,1.4))*inner*outer*(.65+mid);
+   float edge=exp(-abs(r-.218)*65.)*inner;
+   col=ramp(.22+.56*heat+.13*turbulence)*dust*(.95+2.2*heat)*doppler+palette[3]*edge*(.5+bass)*doppler;
+   opacity=clamp(dust*1.30+heat*inner*outer*.33+edge*.65,0.,.96);
+ }else if(mode==25){
+   // Sunburst: glowing stellar photosphere and 48 independent FFT-driven
+   // coronal sectors. Unlike the circular meter, light radiates from a disk.
+   float r=length(p),a=atan(p.y,p.x),sector=fract(a/(2.*PI)+.5)*48.;
+   float v=inputSample((floor(sector)+.5)/48.,0),u=fract(sector);
+   float radius=.28+.035*bass,disc=1.-smoothstep(radius-.004,radius+.004,r);
+   float granule=noise(rot(t*.22)*p*95.+vec2(t*4.2,-t*3.1));
+   float limb=sqrt(max(0.,1.-r*r/(radius*radius)));
+   float plume=pow(sin(u*PI),5.)*(.25+.75*v)*(.74+.26*cos(a*7.+t*4.+r*15.));
+   float reach=.19+.56*v,tail=exp(-max(0.,r-radius)/max(.03,reach*.34));
+   float corona=plume*tail*smoothstep(radius-.014,radius+.009,r)*(1.-smoothstep(radius+reach*.78,radius+reach,r));
+   float haze=exp(-max(0.,r-radius)*10.)*smoothstep(radius-.02,radius+.02,r)*.22;
+   float rim=exp(-abs(r-radius)*90.);
+   col=disc*ramp(.54+.36*granule)*(.65+.85*limb)+ramp(.44+.43*v)*(corona*1.35+haze)+palette[3]*rim*.9;
+   opacity=clamp(disc*.96+corona*.85+haze+rim*.38,0.,.96);
+ }else if(mode==26){
+   // Stereo vectorscope: only actual paired L/R data can populate density.
+   // The neutral axes remain visible when stereo is unavailable.
+   float r=length(p),mask=1.-smoothstep(.86,.94,r);
+   float axes=exp(-abs(p.x)*240.)+exp(-abs(p.y)*240.);
+   float diag=exp(-abs(p.x+p.y)*170.)*.65;
+   float circle=exp(-abs(r-.42)*200.)+exp(-abs(r-.82)*200.);
+   float trace=0.,bloom=0.;
+   if(stereoReady==1){
+     vec2 st=p*.5+.5;
+     trace=texture(stereoMap,st).r;
+     vec2 off=vec2(2.5/256.);
+     bloom=(texture(stereoMap,st+vec2(off.x,0.)).r+texture(stereoMap,st-vec2(off.x,0.)).r+texture(stereoMap,st+vec2(0.,off.y)).r+texture(stereoMap,st-vec2(0.,off.y)).r)*.25;
+   }
+   col=palette[1]*(axes*.26+diag*.15+circle*.14)+palette[2]*(trace*.9+bloom*.55)+palette[3]*pow(trace,.65)*.9;
+   opacity=mask*clamp(axes*.36+diag*.20+circle*.18+trace*.92+bloom*.65,0.,.96);
+ }else if(mode==27){
+   // Aurora: tall translucent atmospheric curtains, fine field-aligned rays,
+   // layered emissive haze. No opaque silk ribbon or flat bands.
+   vec3 emission=vec3(0);float cover=0.;
+   for(int j=0;j<5;j++){
+     float z=float(j),x=uv.x;
+     float v=inputSample(clamp(x*.75+z*.06,0.,1.),0);
+     float fold=sin(x*(7.5+z*.6)+z*1.7+t*.37)+.33*sin(x*19.+z*.8-t*.31);
+     float baseY=.27+z*.075+fold*(.065+.055*v);
+     float dy=uv.y-baseY,height=.18+.20*v;
+     float vertical=smoothstep(-.04,.018,dy)*exp(-max(0.,dy)/height*3.1)*(1.-smoothstep(height*.8,height*1.25,dy));
+     float ray=pow(.5+.5*cos(x*(130.+z*28.)+fold*4.+t*.55),4.);
+     float foot=exp(-abs(dy)*65.);
+     float energy=(vertical*(.37+1.22*ray)+foot*.55)*(.42+.74*v);
+     vec3 tint=mix(palette[1],palette[2],clamp(.15+dy/height+z*.10,0.,1.));
+     tint=mix(tint,palette[3],smoothstep(height*.24,height*.9,dy)*.70);
+     emission+=tint*energy*(.72+z*.18);cover+=energy*.65;
+   }
+   col=emission*1.30;opacity=clamp(cover,0.,.96)*smoothstep(0.,.035,uv.x)*(1.-smoothstep(.965,1.,uv.x));
+ }else if(mode==28){
+   // Harmonic lattice: triangular crystal network, displaced junctions,
+   // frequency-local nodes and lit filaments; topology differs from GridWave.
+   vec2 q=p*4.7;float v=inputSample(clamp(uv.x,0.,1.),0);
+   q+=vec2(.24*sin(q.y*.65+t*.9),.29*sin(q.x*.62+t*.8))*(.4+v);
+   vec2 oblique=vec2(q.x+q.y*.57735,q.y*1.1547),cell=floor(oblique),f=fract(oblique);
+   float edge=min(min(f.x,1.-f.x),min(min(f.y,1.-f.y),abs(f.x+f.y-1.)*.707));
+   vec2 nearest=round(oblique);vec2 delta=oblique-nearest;
+   float node=length(vec2(delta.x-.5*delta.y,delta.y*.866));
+   float local=inputSample(fract((nearest.x+nearest.y*7.)/48.),0);
+   float wire=exp(-edge*(40.+15.*high)),glow=exp(-edge*11.);
+   float jewel=exp(-node*node/(.003+.008*local));
+   float facet=step(1.,f.x+f.y),reflection=pow(.5+.5*cos((f.x-f.y)*4.+facet*2.+t*.5),9.);
+   float material=(1.-smoothstep(.025,.20,edge))*.15*reflection;
+   vec3 tint=ramp(.20+.65*local);
+   col=tint*(wire*.75+glow*.22+jewel*.75)+palette[3]*(jewel*.8+material);
+   opacity=clamp(wire*.55+glow*.18+jewel*.85+material,0.,.96)*exp(-dot(p,p)*.25);
+ }else{
+   // Cinematic orbit: reflective central sphere, six tilted elliptical
+   // tracks and shaded satellites. Front/back occlusion by the sphere.
+   float r=length(p),sphereR=.19+.06*bass;
+   float disc=1.-smoothstep(sphereR-.003,sphereR+.003,r);
+   vec3 n=vec3(p/max(sphereR,.01),sqrt(max(0.,1.-r*r/(sphereR*sphereR))));
+   float light=max(0.,dot(n,normalize(vec3(-.6,.7,.9))));
+   float spec=pow(max(0.,dot(n,normalize(vec3(-.28,.35,1.)))),28.);
+   float rim=pow(1.-clamp(n.z,0.,1.),3.);
+   float bands=.5+.5*sin(n.y*24.+3.*noise(n.xy*7.+t*.4));
+   float storm=noise(n.xy*17.+vec2(t*.3,0.));
+   vec3 planet=disc*(mix(palette[1],palette[2],bands*.44+storm*.22)*(.22+1.2*light)+palette[2]*rim*.9+palette[3]*spec*1.15);
+   vec3 rings=vec3(0);float cover=0.;
+   for(int j=0;j<6;j++){
+     float k=float(j),energy=inputSample((k+.5)/6.,0),rad=.31+k*.114,tilt=-.58+k*.22;
+     float squash=.32+k*.035;vec2 q=rot(tilt)*p;
+     float er=length(vec2(q.x,q.y/squash));
+     float d=abs(er-rad)*squash,front=step(0.,q.y);
+     float occlusion=1.-disc*(1.-front);
+     float wire=exp(-d*170.),glow=exp(-d*48.);
+     float theta=t*(.65+k*.08)*(mod(k,2.)<.5?1.:-1.)+k*1.7;
+     vec2 center=rot(-tilt)*vec2(cos(theta)*rad,sin(theta)*rad*squash);
+     vec2 dmoon=p-center;float moonR=.013+.020*energy,mr=length(dmoon)/moonR;
+     float moon=1.-smoothstep(.93,1.03,mr),moonLight=.30+.70*clamp(.5-dmoon.x/moonR*.48+dmoon.y/moonR*.35,0.,1.);
+     float moonVisible=1.-disc*(1.-step(0.,sin(theta)));
+     vec3 tint=ramp(.32+.45*energy+.05*k);
+     rings+=tint*(wire*1.1+glow*.30)*occlusion+palette[3]*moon*moonLight*moonVisible;
+     cover=max(cover,(wire*.67+glow*.23)*occlusion+moon*.95*moonVisible);
+   }
+   float atmosphere=exp(-abs(r-sphereR)*85.);
+   col=planet+rings+palette[2]*atmosphere*.60;opacity=clamp(max(disc*.96,cover)+atmosphere*.24+exp(-r*r*20.)*.08,0.,.96);
  }
  // Soft highlight compression, no clipping to a flat white drawing.
  col=col/(vec3(.70)+col);col=pow(max(col,vec3(0)),vec3(.84));
  outColor=vec4(col,opacity);
 }`;
+ // Rasterize observed paired L/R samples into a fixed 256x256 density.
+ // No second audio owner, no invented channel, no retained previous trace.
+ function rasterStereo(stereo,target){
+  if(!(target instanceof Uint8Array)||target.length!==65536)return false;
+  target.fill(0);
+  if(!Array.isArray(stereo)||stereo.length!==2||!stereo.every(a=>a instanceof Uint8Array&&a.length>0))return false;
+  let px=0,py=0;
+  for(let i=0;i<256;i++){
+   const l=(stereo[0][Math.floor(i*stereo[0].length/256)]-128)/128,r=(stereo[1][Math.floor(i*stereo[1].length/256)]-128)/128;
+   const x=Math.round((.5+.215*(l-r))*255),y=Math.round((.5+.215*(l+r))*255);
+   if(i===0){px=x;py=y;}
+   const dx=x-px,dy=y-py,steps=Math.max(1,Math.abs(dx),Math.abs(dy));
+   for(let j=0;j<=steps;j++){const pos=Math.round(py+dy*j/steps)*256+Math.round(px+dx*j/steps);target[pos]=Math.min(255,target[pos]+128);}
+   px=x;py=y;
+  }
+  return true;
+ }
  function createCinematic(allowSoftware){
-  let surface=null,gl=null,program=null,vao=null,uniforms=null,signalTexture=null,failed=false,phase=0,status='legacy-canvas',failureReason=null;
-  let historyHead=0,historyCount=0;const spectrumRow=new Uint8Array(128);
-  function clearHistory(){historyHead=historyCount=0;spectrumRow.fill(0);}
+  let surface=null,gl=null,program=null,vao=null,uniforms=null,signalTexture=null,stereoTexture=null,failed=false,phase=0,status='legacy-canvas',failureReason=null;
+  let historyHead=0,historyCount=0;const spectrumRow=new Uint8Array(128),stereoDensity=new Uint8Array(65536);
+  function clearHistory(){historyHead=historyCount=0;spectrumRow.fill(0);stereoDensity.fill(0);}
   const rgb=hex=>{const n=parseInt(hex.slice(1),16);return [(n>>16)/255,((n>>8)&255)/255,(n&255)/255];};
   function release(){
-   if(gl){try{if(signalTexture)gl.deleteTexture(signalTexture);if(vao)gl.deleteVertexArray(vao);if(program)gl.deleteProgram(program);gl.getExtension('WEBGL_lose_context')?.loseContext();}catch{}}
+   if(gl){try{if(signalTexture)gl.deleteTexture(signalTexture);if(stereoTexture)gl.deleteTexture(stereoTexture);if(vao)gl.deleteVertexArray(vao);if(program)gl.deleteProgram(program);gl.getExtension('WEBGL_lose_context')?.loseContext();}catch{}}
    if(surface){surface.width=surface.height=0;}
-   surface=gl=program=vao=uniforms=signalTexture=null;phase=0;clearHistory();status='legacy-canvas';
+   surface=gl=program=vao=uniforms=signalTexture=stereoTexture=null;phase=0;clearHistory();status='legacy-canvas';
   }
   function init(){
    if(failed)return false;
@@ -971,7 +1177,7 @@ void main(){
     try{vs=compile(gl.VERTEX_SHADER,shaderVertex);fs=compile(gl.FRAGMENT_SHADER,shaderFragment);program=gl.createProgram();if(!program)throw Error('program');gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'shader link');}
     finally{if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);}
     vao=gl.createVertexArray();if(!vao)throw Error('vertex array');
-    uniforms=Object.fromEntries(['size','time','audio','palette[0]','mode','signalMap','historyHead','historyCount'].map(k=>[k,gl.getUniformLocation(program,k)]));
+    uniforms=Object.fromEntries(['size','time','audio','palette[0]','mode','signalMap','historyHead','historyCount','stereoMap','stereoReady'].map(k=>[k,gl.getUniformLocation(program,k)]));
     if(Object.values(uniforms).some(v=>v===null))throw Error('uniform');
     // Fixed 34 KiB R8 texture. Two sample rows and 32 bounded history rows.
     signalTexture=gl.createTexture();if(!signalTexture)throw Error('signal texture');
@@ -980,10 +1186,17 @@ void main(){
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texStorage2D(gl.TEXTURE_2D,1,gl.R8,1024,34);
     if(gl.getError()!==gl.NO_ERROR)throw Error('signal texture allocation');
+    stereoTexture=gl.createTexture();if(!stereoTexture)throw Error('stereo texture');
+    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,stereoTexture);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texStorage2D(gl.TEXTURE_2D,1,gl.R8,256,256);
+    if(gl.getError()!==gl.NO_ERROR)throw Error('stereo texture allocation');
+    gl.activeTexture(gl.TEXTURE0);
     return true;
    }catch(error){failureReason=String(error?.message||error).slice(0,2048);release();failed=true;return false;}
   }
-  function draw(mode,ctx,x,y,w,h,f,t,p){
+  function draw(mode,ctx,x,y,w,h,f,t,p,stereo){
    if(!cinematicModes.includes(mode))return false;
    if(!init()){if(gl?.isContextLost()){failureReason='WebGL context lost';release();failed=true;}return false;}
    try{
@@ -998,16 +1211,21 @@ void main(){
     gl.viewport(0,0,W,H);gl.useProgram(program);gl.bindVertexArray(vao);gl.uniform2f(uniforms.size,W,H);gl.uniform1f(uniforms.time,phase);
     gl.uniform4fv(uniforms.audio,energy);gl.uniform3fv(uniforms['palette[0]'],Array.from({length:4},(_,i)=>rgb(p[i%p.length])).flat());gl.uniform1i(uniforms.mode,cinematicModes.indexOf(mode));
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,signalTexture);gl.uniform1i(uniforms.signalMap,0);
-    if(['bars','wave','waterfall','frequencyTerrain','circular','mirrorBars','dualWave','battery'].includes(mode)){
+    if(['bars','wave','waterfall','frequencyTerrain','circular','mirrorBars','dualWave','battery','spiral','ribbon','pulseRings','gridWave','vortex','sunburst','stereoConstellation','auroraRibbons','harmonicLattice','cinematicOrbit'].includes(mode)){
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,1024,1,gl.RED,gl.UNSIGNED_BYTE,f);
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,1,1024,1,gl.RED,gl.UNSIGNED_BYTE,t);
-      if(mode==='waterfall'||mode==='frequencyTerrain'){
+      if(mode==='waterfall'||mode==='frequencyTerrain'||mode==='pulseRings'){
         for(let i=0;i<128;i++){let sum=0;for(let j=0;j<8;j++)sum+=f[i*8+j];spectrumRow[i]=Math.round(sum/8);}
         gl.texSubImage2D(gl.TEXTURE_2D,0,0,2+historyHead,128,1,gl.RED,gl.UNSIGNED_BYTE,spectrumRow);
         historyHead=(historyHead+1)%32;historyCount=Math.min(32,historyCount+1);
       }
     }
     gl.uniform1i(uniforms.historyHead,historyHead);gl.uniform1i(uniforms.historyCount,historyCount);
+    const stereoReady=mode==='stereoConstellation'&&rasterStereo(stereo,stereoDensity);
+    gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,stereoTexture);gl.uniform1i(uniforms.stereoMap,1);
+    gl.uniform1i(uniforms.stereoReady,stereoReady?1:0);
+    if(stereoReady)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RED,gl.UNSIGNED_BYTE,stereoDensity);
+    gl.activeTexture(gl.TEXTURE0);
     gl.drawArrays(gl.TRIANGLES,0,3);
     if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL render');
     ctx.save();try{ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.translate(x,y);ctx.drawImage(surface,0,0,w,h);}finally{ctx.restore();}
@@ -1033,7 +1251,7 @@ void main(){
    const palette=Array.isArray(colors)&&colors.length&&colors.length<=32&&colors.every(s=>typeof s==='string'&&/^#[0-9a-f]{6}$/i.test(s))?colors:defaultPalette;
    if(previousMode!==mode){engine.reset();creative.reset();if(!cinematicModes.includes(mode))cinematic.release();else cinematic.resetPhase();previousMode=mode;}
    backend='legacy-canvas';
-   if(cinematic.draw(mode,ctx,x,y,width,height,samples(frequency,f,0),samples(waveform,t,128),palette===defaultPalette&&Object.hasOwn(cinematicPalettes,mode)?cinematicPalettes[mode]:palette)){backend=cinematic.status();return true;}
+   if(cinematic.draw(mode,ctx,x,y,width,height,samples(frequency,f,0),samples(waveform,t,128),palette===defaultPalette&&Object.hasOwn(cinematicPalettes,mode)?cinematicPalettes[mode]:palette,stereo)){backend=cinematic.status();return true;}
    if(creativeIds.includes(mode)){
     ctx.save();try{
      ctx.beginPath();ctx.rect(x,y,width,height);ctx.clip();ctx.translate(x,y);
@@ -1066,5 +1284,5 @@ void main(){
    reset(){engine.reset();creative.reset();cinematic.release();previousMode=null;backend='legacy-canvas';}
   });
  }
- return Object.freeze({modes:allModes,baselineModes:modes,creativeAssets,cinematicModes,cinematicPalettes,defaultPalette,create});
+ return Object.freeze({modes:allModes,baselineModes:modes,creativeAssets,cinematicModes,cinematicPalettes,defaultPalette,rasterStereo,create});
 });
