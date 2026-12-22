@@ -4119,6 +4119,37 @@
       "validation": "P151 installer success; Windows 2022 weather success and Windows 2025 weather failure; Containers 2022 smoke failure. Five exact shipping helper mock tests authored; real new CI pending.",
       "limitations": "No new visual scene, physical GPU certification, unsupported installed product claim, resource certification or release.",
       "assetRights": "Existing first-party assets untouched."
+    },
+    {
+      "id": "R5-P153-PORTABLE-TERMINAL-DOCK-LAYOUT",
+      "kind": "design",
+      "target": "Existing encrypted portable backup dialog terminal result, progress and action footer; English and Greek narrow and resized windows",
+      "paths": [
+        "src/UI/PortableSettingsBackupDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51004051223/job/157463821856",
+          "type": "Actual P149 UI smoke log: Greek result 100x0 despite 604px parent, existing strict failure; English completed",
+          "version": "37fd16b78e14e8fa0350b479bce91c83d9929958"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/e1cbb538b6a544bc7ee5a64cde993e9bb2d42cd3/src/UI/PortableSettingsBackupDialog.cs",
+          "type": "Existing approved UI structure, colors, typography, editor and terminal result",
+          "version": "e1cbb538b6a544bc7ee5a64cde993e9bb2d42cd3"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/desktop/winforms/controls/how-to-dock-and-anchor",
+          "type": "WinForms docking and sizing contract",
+          "version": "WinForms"
+        }
+      ],
+      "decisions": "Keep original text, typography, theme, field order, security and actions. Replace outer feedback-prone TableLayout row with a fixed-width bottom dock for terminal result, progress and wrapping footer; measure using stable parent width and preserve insets as padding. Editor scroll owner fills remaining space. Keep existing strict real assertions; add wide/narrow resize assertions for each language.",
+      "validation": "P149 actual Greek result failed width/height, English completed. No new screenshot or runtime result yet. Four new real UI assertions authored in existing smoke; exact P153 workflow pending.",
+      "limitations": "No new approved visual design or physical mixed DPI/installer acceptance. Must review actual exported screenshots and strict CI, not a fabricated preview.",
+      "assetRights": "Existing first-party UI and Microsoft platform layout reference; no asset copied."
     }
   ]
 }

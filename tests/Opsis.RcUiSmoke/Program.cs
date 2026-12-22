@@ -464,6 +464,18 @@ internal static class Program
                         Verify(status.Width>=status.Parent.ClientSize.Width-status.Parent.Padding.Horizontal-status.Margin.Horizontal-4&&
                             status.Height>=requiredStatusHeight,
                             "actual "+language+" portable result reserves measured full caption height");
+                        // Re-layout completed outcomes across wide and narrow
+                        // client widths; do not let an intermediate zero-height
+                        // row poison subsequent measurements.
+                        foreach(int width in new[]{800,620})
+                        {
+                            export.Size=new Size(width,520);Application.DoEvents();
+                            int needed=TextRenderer.MeasureText(status.Text,status.Font,new Size(Math.Max(1,status.Width-status.Padding.Horizontal),32767),
+                                TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height+status.Padding.Vertical;
+                            Verify(status.Width>=status.Parent!.ClientSize.Width-status.Parent.Padding.Horizontal-4&&
+                                status.Height>=needed&&status.Bottom<=footer.Top&&footer.ClientRectangle.Contains(action.Bounds),
+                                "actual "+language+" portable completed result survives resize "+width);
+                        }
                         using(var frame=new Bitmap(export.Width,export.Height)){export.DrawToBitmap(frame,new Rectangle(Point.Empty,export.Size));frame.Save(Path.Combine(output,"portable-export-"+language+".png"));}
                         export.Close();
                     }

@@ -28,12 +28,10 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
         bool hc=SystemInformation.HighContrast;
         BackColor=hc?SystemColors.Window:UiTheme.PageBackground;
         ForeColor=hc?SystemColors.WindowText:UiTheme.TextPrimary;
-        var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=4,Padding=new Padding(12)};
-        body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        body.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-        body.RowStyles.Add(new RowStyle(SizeType.Absolute,42));
-        body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        // Bottom-docked terminal controls are independent of editor auto-scroll.
+        // A percent/absolute TableLayout row fed by a temporarily collapsed
+        // label can otherwise consume all available height and never recover.
+        var body=new Panel{Dock=DockStyle.Fill,Padding=new Padding(12)};
         var scroll=new Panel{Dock=DockStyle.Fill,AutoScroll=true,Name="portable-content"};
         var content=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=1};
         content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
@@ -123,20 +121,28 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
         var status=Line("portable-status",T("Choose a file and enter the passphrase.","Επίλεξε αρχείο και πληκτρολόγησε τον κωδικό."));
         status.AccessibleName=T("Backup operation status","Κατάσταση αντιγράφου");
         // Result/status remains outside the scrollable editor at every size.
-        status.Margin=new Padding(3,8,3,5);
+        // A Panel's docking ignores Margin; retain the same visual insets
+        // as label padding so measured text and painting use the same bounds.
+        status.Padding=new Padding(3,8,3,5);
+        status.Margin=Padding.Empty;
         labels.Remove(status);
-        status.AutoSize=false;status.Dock=DockStyle.Fill;status.MaximumSize=Size.Empty;
+        status.AutoSize=false;status.Dock=DockStyle.Bottom;status.MaximumSize=Size.Empty;
+        status.Height=42;
         status.TextAlign=ContentAlignment.TopLeft;
-        var progress=new ProgressBar{Name="portable-progress",Dock=DockStyle.Fill,Height=12,Style=ProgressBarStyle.Marquee,
+        var progress=new ProgressBar{Name="portable-progress",Dock=DockStyle.Bottom,Height=12,Style=ProgressBarStyle.Marquee,
             MarqueeAnimationSpeed=0,Visible=false,AccessibleName=T("Backup operation in progress","Επεξεργασία αντιγράφου")};
-        var footer=new FlowLayoutPanel{Name="portable-footer",Dock=DockStyle.Fill,AutoSize=true,
+        var footer=new FlowLayoutPanel{Name="portable-footer",Dock=DockStyle.Bottom,AutoSize=true,
             AutoSizeMode=AutoSizeMode.GrowAndShrink,FlowDirection=FlowDirection.RightToLeft,WrapContents=true};
         var close=new Button{Name="portable-close",Text=T("Cancel","Ακύρωση"),AutoSize=true,DialogResult=DialogResult.Cancel};
         var action=new Button{Name="portable-action",AutoSize=true,Enabled=false,CausesValidation=false,
             Text=importing?T("Authenticate and stage","Έλεγχος και εισαγωγή"):T("Export encrypted file","Εξαγωγή κρυπτογραφημένου αρχείου")};
         footer.Controls.Add(close);footer.Controls.Add(action);
-        scroll.Controls.Add(content);body.Controls.Add(scroll,0,0);
-        body.Controls.Add(status,0,1);body.Controls.Add(progress,0,2);body.Controls.Add(footer,0,3);Controls.Add(body);
+        // Dock in reverse z-order: footer first from the bottom, then
+        // progress and result, with the editor filling only the remainder.
+        scroll.Controls.Add(content);
+        body.Controls.Add(scroll);body.Controls.Add(status);
+        body.Controls.Add(progress);body.Controls.Add(footer);
+        Controls.Add(body);
         CancelButton=close;
         bool busy=false,completed=false;
         bool fittingStatus=false;
@@ -146,18 +152,18 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
             fittingStatus=true;
             try
             {
-                // Use the real allocated label width, not an optimistic
-                // parent estimate. Allow an extra line for DPI/font rounding
-                // and keep both long localized outcomes and the footer visible.
-                int available=body.ClientSize.Width-body.Padding.Horizontal-status.Margin.Horizontal;
-                int allocated=status.ClientSize.Width;
-                int width=Math.Max(1,Math.Min(available,allocated>0?allocated:available)-12);
+                // The docked result spans the stable parent content width.
+                // Never feed an intermediate 100x0 label back into its own
+                // layout calculation. Reserve a line for font/DPI rounding.
+                int available=body.ClientSize.Width-body.Padding.Horizontal-status.Padding.Horizontal;
+                if(available<=0)return;
+                int width=Math.Max(1,available-4);
                 int measured=TextRenderer.MeasureText(status.Text,status.Font,new Size(width,32767),
                     TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height;
-                float height=Math.Max(status.Font.Height*2+8,measured+status.Font.Height+8)+status.Margin.Vertical;
-                if(body.RowStyles[1].Height!=height)
+                int height=Math.Max(status.Font.Height*2+8,measured+status.Font.Height+8)+status.Padding.Vertical;
+                if(status.Height!=height)
                 {
-                    body.RowStyles[1].Height=height;
+                    status.Height=height;
                     body.PerformLayout();
                 }
             }
@@ -171,7 +177,7 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
             FitStatus();
         }
         scroll.ClientSizeChanged+=(_,_)=>Fit();body.ClientSizeChanged+=(_,_)=>FitStatus();
-        status.FontChanged+=(_,_)=>FitStatus();status.SizeChanged+=(_,_)=>FitStatus();
+        status.FontChanged+=(_,_)=>FitStatus();
         Shown+=(_,_)=>Fit();
         bool Ready()=>!string.IsNullOrWhiteSpace(path.Text)&&
             Path.GetExtension(path.Text).Equals(extension,StringComparison.OrdinalIgnoreCase)&&
