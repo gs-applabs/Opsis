@@ -3420,6 +3420,37 @@
       "validation": "P129 full source suite 145/146; failure retained. P130 dependency correction exact CI in progress; P127 remains fully confirmed 338/338. Revised exact test execution pending.",
       "limitations": "Full real plugin load, coexistence and opt-in native preview remain separately unverified; no physical DPI, release or binary certification.",
       "assetRights": "No asset changes."
+    },
+    {
+      "id": "R5-P132-DEPENDENCY-CAPTION-FIT",
+      "kind": "design",
+      "target": "Shared dependency Settings row long localized Install/Reinstall/Cancel caption fit",
+      "paths": [
+        "src/UI/MainWindow.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50985836438/artifacts/17516284717",
+          "type": "P130 exact actual Greek cancellation capture inspected: Reinstall caption visibly clipped, despite passed state assertions",
+          "version": "028d376a76856b0324d9e6e8a2da8e913aab64f4"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/8be2ce4aa5cfb6d1f2ab8a2612e17558ad7690fc/src/UI/MainWindow.Studio.cs",
+          "type": "Existing StudioButton text measurement and caption height owner",
+          "version": "8be2ce4aa5cfb6d1f2ab8a2612e17558ad7690fc"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis.UI-public/blob/86e34e326175d818b8e9de756c2bc2a84fe741b6/src/Opsis.UI/SettingsLayout.cs",
+          "type": "Existing pinned shared row adaptive editor layout",
+          "version": "0.7.0.0"
+        }
+      ],
+      "decisions": "Measure all three localized action captions with actual font and existing StudioButton inset; reserve the largest width and height once across request states; recompute on font change, expose exact accessible caption, preserve shared layout and state machine. Add actual narrow row fit, stable width and exact caption tests in both languages.",
+      "validation": "P130 exact UI 353 PASS and six Node; actual P130 Greek screenshot reveals clipped Reinstall caption. P131 full compatibility source suite and tracked UI copies checks passed at preflight, real build pending. Six new actual assertions authored; exact P132 CI pending.",
+      "limitations": "No new physical mixed-DPI or actual WinGet installation certification. Actual corrected capture requires exact new CI.",
+      "assetRights": "Existing first-party shared UI and artwork unchanged."
     }
   ]
 }

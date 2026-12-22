@@ -67,6 +67,11 @@ internal static class Program
                     var check=AllControls(row).OfType<Button>().Single(x=>x.Name=="dependency-check-fixture");
                     var install=AllControls(row).OfType<Button>().Single(x=>x.Name=="dependency-install-fixture");
                     Verify(check.Enabled&&install.Enabled&&status.Text.Contains(language=="el"?"Μη διαθέσιμη":"unavailable"),"actual "+language+" dependency unknown state");
+                    int stableWidth=install.Width;
+                    int RequiredCaption(string caption)=>TextRenderer.MeasureText(caption,install.Font,Size.Empty,TextFormatFlags.NoPadding).Width+32;
+                    Verify(install.Width>=RequiredCaption(LocalizationManager.T("Settings.DependencyReinstall"))&&
+                        install.Width>=RequiredCaption(language=="el"?"Ακύρωση":"Cancel"),
+                        "actual "+language+" dependency action reserves longest localized caption");
                     state=DependencyStatus.Missing;check.PerformClick();Application.DoEvents();
                     Verify(status.Text.Contains(language=="el"?"Δεν εντοπίστηκε":"Not detected"),"actual "+language+" dependency manual negative readback");
                     row.LayoutFor(400);form.ClientSize=new Size(420,300);Application.DoEvents();
@@ -82,6 +87,11 @@ internal static class Program
                         "actual "+language+" dependency cancellation retains measured resulting state");
                     Verify(status.AccessibleDescription==status.Text&&row.AccessibleDescription==status.Text,
                         "actual "+language+" dependency final readback is accessible");
+                    Verify(install.Text==LocalizationManager.T("Settings.DependencyReinstall")&&install.AccessibleName==install.Text&&
+                        install.Width==stableWidth&&install.Width>=RequiredCaption(install.Text),
+                        "actual "+language+" dependency reinstall caption fits without layout jump");
+                    Verify(row.ClientRectangle.Contains(row.Editor!.Bounds)&&row.Editor.ClientRectangle.Contains(install.Bounds),
+                        "actual "+language+" dependency final long caption stays inside shared narrow row");
                     using(var frame=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(frame,new Rectangle(Point.Empty,form.Size));frame.Save(Path.Combine(output,$"dependency-cancel-{language}.png"));}
                     form.Close();
                 }

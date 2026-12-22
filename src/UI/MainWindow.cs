@@ -7802,12 +7802,25 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 var refresh=StudioButton(StudioText("Check again","Έλεγχος"),()=>{},width:100);
                 refresh.Name="dependency-check-"+dep.Id;refresh.Margin=new Padding(0,0,6,0);
                 Button? install=null;
+                var installCaptions=new[]{LocalizationManager.T("Settings.DependencyInstall"),
+                    LocalizationManager.T("Settings.DependencyReinstall"),StudioText("Cancel","Ακύρωση")};
+                int InstallWidth(Font font)=>Math.Max(110,installCaptions.Max(c=>
+                    TextRenderer.MeasureText(c,font,Size.Empty,TextFormatFlags.NoPadding).Width)+32);
+                void SetInstallCaption(string caption)
+                {
+                    if(install==null||install.IsDisposed)return;
+                    install.Text=caption;install.AccessibleName=caption;
+                    install.Width=InstallWidth(install.Font);
+                    install.Height=installCaptions.Max(c=>CaptionHeight(c,install.Width,32,install.Font));
+                }
                 actions.Controls.Add(refresh);
                 editor.Controls.Add(actions);
                 if(dep.WingetId!=null)
                 {
-                    install=StudioButton(LocalizationManager.T("Settings.DependencyInstall"),()=>{},width:110);
+                    install=StudioButton(installCaptions[0],()=>{},width:InstallWidth(UiTheme.FontBody));
                     install.Name="dependency-install-"+dep.Id;install.Margin=Padding.Empty;
+                    SetInstallCaption(installCaptions[0]);
+                    install.FontChanged+=(_,_)=>{SetInstallCaption(install.Text);if(!row.IsDisposed)row.LayoutFor(row.Width);};
                     // Keep the action on a separate line; its longer localized
                     // Reinstall caption does not overlap the detection message.
                     editor.Controls.Add(install);
@@ -7834,7 +7847,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     };
                     if(install!=null)
                     {
-                        install.Text=LocalizationManager.T(state==DependencyStatus.Installed?"Settings.DependencyReinstall":"Settings.DependencyInstall");
+                        SetInstallCaption(state==DependencyStatus.Installed?installCaptions[1]:installCaptions[0]);
                         install.AccessibleDescription=StudioText("Explicit package installation request; detection is not functional certification.",
                             "Ρητό αίτημα εγκατάστασης πακέτου· η ανίχνευση δεν πιστοποιεί τη λειτουργία.");
                         install.Enabled=true;
@@ -7884,7 +7897,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 "OPSIS",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
                         }
                         using var current=new CancellationTokenSource();
-                        active=current;refresh.Enabled=false;install.Text=StudioText("Cancel","Ακύρωση");install.Enabled=true;
+                        active=current;refresh.Enabled=false;SetInstallCaption(installCaptions[2]);install.Enabled=true;
                         Status(LocalizationManager.T("Settings.DependencyInstalling"));
                         bool success=false;
                         try
