@@ -53,7 +53,8 @@ public static partial class OpsisRecoveryHub
 
     private static bool IsAllowed(string path)
     {
-        if (string.IsNullOrEmpty(path) || path.Contains('\\') || path.Any(char.IsControl)) return false;
+        if (string.IsNullOrEmpty(path) || !OpsisEcosystemGallery.SafeRelative(path) ||
+            path.Contains('\\') || path.Any(char.IsControl)) return false;
         var p = path;
         if (p.Contains("..", StringComparison.Ordinal) || p.StartsWith('/') || p.Contains(':') ||
             p.Split('/').Any(part => part.Length == 0 || part != part.Trim() || part.EndsWith('.'))) return false;
@@ -234,13 +235,20 @@ public static partial class OpsisRecoveryHub
     }
 
     // List and restore share the same bounded manifest admission; no payload writes during listing.
+    private static bool ValidSnapshotId(string? id)=>id is {Length:>0 and <=60}&&
+        id.All(c=>char.IsAsciiLetterOrDigit(c)||c=='-');
+
     private static SnapshotManifest ReadSnapshotManifest(string id)
     {
-        if (id.Length is < 1 or > 60 || id.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-'))
-            throw new InvalidDataException("Invalid snapshot identifier.");
+        if (!ValidSnapshotId(id))throw new InvalidDataException("Invalid snapshot identifier.");
         var path = Path.Combine(SnapshotsRoot, id, "manifest.json");
         MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return ReadSnapshotManifest(stream,id);
+    }
+
+    private static SnapshotManifest ReadSnapshotManifest(Stream stream,string? expectedId)
+    {
         if (stream.Length is <= 0 or > 128 * 1024) throw new InvalidDataException("Invalid manifest size.");
         using var doc = JsonDocument.Parse(stream);
         if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("Files", out var entries) || entries.ValueKind != JsonValueKind.Array)
@@ -252,7 +260,9 @@ public static partial class OpsisRecoveryHub
             PluginCapabilityManifest.RequireUniqueFields(entry);
         }
         var manifest = doc.RootElement.Deserialize<SnapshotManifest>() ?? throw new InvalidDataException("Missing manifest.");
-        if (manifest.Id != id || manifest.Reason is not { Length: >0 and <=120 } || manifest.Files == null || manifest.Files.Count > 600)
+        if (!ValidSnapshotId(manifest.Id)||(expectedId!=null&&manifest.Id!=expectedId)||
+            manifest.Reason is not { Length: >0 and <=120 }||manifest.WindowsBuild is not {Length:<=512}||
+            manifest.Files == null || manifest.Files.Count > 600)
             throw new InvalidDataException("Malformed manifest.");
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in manifest.Files)

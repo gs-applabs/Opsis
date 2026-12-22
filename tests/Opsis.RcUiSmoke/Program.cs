@@ -284,7 +284,61 @@ internal static class Program
                 OpsisRecoveryHub.RestoreReviewedSettings(manual.Id,manualReview.Token);
                 Verify(File.ReadAllText(named)=="{\"workspace\":1}"&&File.ReadAllText(dockConfig)=="{\"IconSize\":44}"&&
                     File.ReadAllText(lastSession)=="{\"session\":2}","manual restore recovers named workspace and dock without overwriting transient session");
-                File.WriteAllText(Path.Combine(output,"recovery-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual dialog and isolated owned-settings preview/restore; manual named workspace and dock scope; no Windows system writes",checks}));
+                // Authenticated portable snapshot through the same bounded
+                // manifest/restore owner. Every failure precedes live writes.
+                const string backupPassword="Fixture only — strong portable passphrase 2026";
+                var archive=Path.Combine(appdata,"fixture.opsisbackup");
+                var archive2=Path.Combine(appdata,"fixture-repeat.opsisbackup");
+                OpsisRecoveryHub.ExportEncryptedSnapshot(manual.Id,archive,backupPassword);
+                var archiveBytes=File.ReadAllBytes(archive);
+                Verify(archiveBytes.Length>0&&archiveBytes.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes("Review fixture.json"))<0,
+                    "portable backup encrypts manifest and file names");
+                OpsisRecoveryHub.ExportEncryptedSnapshot(manual.Id,archive2,backupPassword);
+                Verify(!archiveBytes.SequenceEqual(File.ReadAllBytes(archive2)),"portable backup uses fresh salt and nonce per export");
+                bool overwrite=false;try{OpsisRecoveryHub.ExportEncryptedSnapshot(manual.Id,archive,backupPassword);}catch(IOException){overwrite=true;}
+                Verify(overwrite&&archiveBytes.SequenceEqual(File.ReadAllBytes(archive)),"portable export refuses to overwrite an existing archive");
+                Verify(!OpsisRecoveryHub.ValidPortablePassword("too short")&&OpsisRecoveryHub.ValidPortablePassword(backupPassword),
+                    "portable backup enforces passphrase bounds");
+                int countBefore=OpsisRecoveryHub.List().Count;
+                var namedBefore=File.ReadAllBytes(named);
+                bool RejectedPortable(string path,string password)
+                {
+                    try{OpsisRecoveryHub.ImportEncryptedSnapshot(path,password);return false;}
+                    catch(InvalidDataException){return true;}
+                }
+                Verify(RejectedPortable(archive,"Incorrect fixture passphrase"),"portable backup rejects wrong passphrase");
+                var altered=(byte[])archiveBytes.Clone();altered[altered.Length/2]^=1;
+                var corrupted=Path.Combine(appdata,"altered.opsisbackup");File.WriteAllBytes(corrupted,altered);
+                Verify(RejectedPortable(corrupted,backupPassword),"portable backup rejects authenticated ciphertext tampering");
+                var truncated=Path.Combine(appdata,"truncated.opsisbackup");File.WriteAllBytes(truncated,archiveBytes[..^1]);
+                Verify(RejectedPortable(truncated,backupPassword),"portable backup rejects truncated authentication tag");
+                var badHeader=(byte[])archiveBytes.Clone();badHeader[0]^=1;
+                var unknownVersion=Path.Combine(appdata,"unknown-version.opsisbackup");File.WriteAllBytes(unknownVersion,badHeader);
+                Verify(RejectedPortable(unknownVersion,backupPassword),"portable backup rejects unknown envelope version");
+                // Even a holder of the password cannot expand the restore
+                // allowlist by crafting a valid authenticated archive.
+                var badManifest=new OpsisRecoveryHub.SnapshotManifest{Id="fixture-unsafe",Reason="unsafe fixture",CreatedUtc=DateTime.UtcNow,
+                    WindowsBuild="Build=fixture",Files=new(){new("widget-designs/CON.json",new string('A',64))}};
+                var badManifestBytes=JsonSerializer.SerializeToUtf8Bytes(badManifest);
+                var badPayload=new byte[4+badManifestBytes.Length];
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(badPayload,badManifestBytes.Length);
+                badManifestBytes.CopyTo(badPayload,4);
+                var unsafeArchive=Path.Combine(appdata,"unsafe.opsisbackup");
+                File.WriteAllBytes(unsafeArchive,OpsisRecoveryHub.EncryptPortablePayload(badPayload,backupPassword));
+                Verify(RejectedPortable(unsafeArchive,backupPassword),"portable authenticated manifest rejects Windows device aliases");
+                Verify(OpsisRecoveryHub.List().Count==countBefore&&File.ReadAllBytes(named).SequenceEqual(namedBefore),
+                    "portable failures publish no snapshot and mutate no live settings");
+                File.WriteAllText(named,"{\"workspace\":9}");
+                var imported=OpsisRecoveryHub.ImportEncryptedSnapshot(archive,backupPassword);
+                Verify(imported.Id!=manual.Id&&imported.WindowsBuild==manual.WindowsBuild&&imported.CreatedUtc==manual.CreatedUtc&&
+                    imported.Files.SequenceEqual(manual.Files),"portable import retains exact manifest metadata and file digests with fresh local identity");
+                var importedReview=OpsisRecoveryHub.ReviewOwnedSettings(imported.Id);
+                Verify(importedReview.Rows.Any(x=>x.RelativePath=="profiles/Review fixture.json"&&x.State=="Replace")&&
+                    File.ReadAllText(named)=="{\"workspace\":9}","portable import is a local staged snapshot, not an automatic restore");
+                OpsisRecoveryHub.RestoreReviewedSettings(imported.Id,importedReview.Token);
+                Verify(File.ReadAllBytes(named).SequenceEqual(namedBefore)&&File.ReadAllText(lastSession)=="{\"session\":2}",
+                    "portable staged snapshot uses existing verified restore and preserves unrelated session");
+                File.WriteAllText(Path.Combine(output,"recovery-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual dialog and isolated owned-settings preview/restore; manual and authenticated portable snapshot; no Windows system writes",checks}));
                 return 0;
             }
             if(args.Length==2&&args[1]=="--performance-review")

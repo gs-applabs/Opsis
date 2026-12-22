@@ -3654,6 +3654,45 @@
       "validation": "P136 exact 57 native PASS and five workflows. P137 exact runs queued at preflight. Eight new native assertions and strict workflow result checks authored; execution pending.",
       "limitations": "No physical mixed DPI/AMD, no portable encrypted backup certification; this test is isolated native settings lifecycle only.",
       "assetRights": "Existing first-party runtime, no new visual assets."
+    },
+    {
+      "id": "R5-P139-ENCRYPTED-PORTABLE-SNAPSHOT",
+      "kind": "nonvisual",
+      "reason": "Backend authenticated snapshot format and admission tests only; existing recovery controls and actual restore owner unchanged.",
+      "target": "Existing RecoveryHub optional encrypted self-contained portable settings snapshot",
+      "paths": [
+        "src/Services/OpsisRecoveryHub.cs",
+        "src/Services/OpsisRecoveryHub.Portable.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        ".github/workflows/r5-workspace-review.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/ca0c32851286bb3770efa8e0465b951051687995/src/Services/OpsisRecoveryHub.cs",
+          "type": "Existing exact small snapshot manifest, path allowlist, hashes and reviewed restore journal",
+          "version": "ca0c32851286bb3770efa8e0465b951051687995"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.aesgcm.encrypt?view=net-10.0",
+          "type": "Microsoft AES-GCM span API and nonce uniqueness",
+          "version": ".NET 10 documentation, reviewed 2026-12-22"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/fundamentals/syslib-diagnostics/syslib0053",
+          "type": "Microsoft explicit authentication tag size guidance",
+          "version": ".NET 8+"
+        },
+        {
+          "url": "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html",
+          "type": "OWASP PBKDF2-HMAC-SHA256 work-factor guidance",
+          "version": "Reviewed 2026-12-22"
+        }
+      ],
+      "decisions": "Use existing RecoveryHub partial owner; authenticated versioned AES-256-GCM envelope, 16-byte salt, 12-byte nonce, 16-byte tag, PBKDF2-SHA256 fixed 600000 rounds; fresh salt/nonce; bounded payload, exact manifest admission, device alias rejection, no compression or arbitrary extraction. Import stages fresh local ordinary snapshot after complete authentication and hash verification; existing explicit review is the only live restore. Atomic no-overwrite export, local unencrypted staging, no password persistence.",
+      "validation": "P136 exact 57 native PASS, P137 native success, P137 focused and P138 native pending at preflight. Thirteen focused assertions authored for crypto tamper, bounds, no overwrite, malformed authenticated path, no implicit restore and exact existing reviewed restore; exact CI pending.",
+      "limitations": "Not a security audit, digital signature, origin proof, incremental backup or cross-version migration certification. Import creates local plaintext snapshot; only encrypted exported file is protected at rest. Password loss cannot be recovered. UI integration separate.",
+      "assetRights": "Existing first-party settings data and .NET cryptography, no new dependency."
     }
   ]
 }

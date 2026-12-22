@@ -5,6 +5,7 @@ on:
     paths:
       - 'src/Services/WorkspaceProfileService.cs'
       - 'src/Services/OpsisRecoveryHub.cs'
+      - 'src/Services/OpsisRecoveryHub.Portable.cs'
       - 'src/Services/UpdateCheckService.cs'
       - 'src/Services/DependencyManagerService.cs'
       - 'src/UI/MainWindow.Updates.cs'
