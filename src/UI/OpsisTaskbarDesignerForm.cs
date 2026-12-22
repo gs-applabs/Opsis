@@ -45,11 +45,36 @@ public sealed class OpsisTaskbarDesignerForm : Form
     private readonly Label _geometryNote = new() { Name="taskbar-geometry-note", AutoSize=true, UseMnemonic=false };
     private static string T(string en,string el)=>MainWindow.StudioText(en,el);
 
+    // Invariant values remain the stored profile and test contract. Only the
+    // displayed text is localized; no reverse translation or key migration.
+    private static string ChoiceCaption(string key)=>T(key,key switch
+    {
+        "Classic"=>"Κλασικό","Compact"=>"Συμπαγές","Glass"=>"Glass",
+        "Left"=>"Αριστερά","Right"=>"Δεξιά","Top"=>"Πάνω","Bottom"=>"Κάτω","Center"=>"Κέντρο",
+        "Native"=>"Εγγενής","None"=>"Καμία","Task view"=>"Προβολή εργασιών",
+        "Notifications"=>"Ειδοποιήσεις","Quick settings"=>"Γρήγορες ρυθμίσεις",
+        "Opsis Quick settings"=>"Γρήγορες ρυθμίσεις Opsis","Volume"=>"Ένταση",
+        "Large"=>"Μεγάλο","Off"=>"Ανενεργή","Floating Glass"=>"Αιωρούμενο Glass",
+        "Segmented Dock"=>"Τμηματική μπάρα","Vertical Studio"=>"Κάθετη διάταξη","Minimal"=>"Λιτό",
+        _=>key
+    });
+    private static void LocalizeChoices(ComboBox combo)
+    {
+        combo.FormattingEnabled=true;
+        combo.Format+=(_,e)=>{if(e.ListItem is string key)e.Value=ChoiceCaption(key);};
+        int width=combo.Items.Cast<object>().Select(x=>TextRenderer.MeasureText(
+            ChoiceCaption(x.ToString()??""),combo.Font,Size.Empty,TextFormatFlags.NoPadding).Width).DefaultIfEmpty(0).Max()
+            +SystemInformation.VerticalScrollBarWidth+18;
+        combo.Width=Math.Max(combo.Width,Math.Min(260,width));
+        combo.DropDownWidth=Math.Max(combo.Width,width);
+    }
+
     public OpsisTaskbarDesignerForm()
     {
         Text = T("Opsis Taskbar Designer","Σχεδιαστής γραμμής εργασιών Opsis");
         _edge.Name="taskbar-edge";_floating.Name="taskbar-floating";_segmented.Name="taskbar-segmented";_dynamic.Name="taskbar-dynamic";
         _margin.Name="taskbar-margin";_length.Name="taskbar-length";_thickness.Name="taskbar-thickness";
+        _sampleCount.Name="taskbar-sample-count";
         _floating.Text=T("FLOAT · floating","FLOAT · αιωρούμενη");
         _segmented.Text=T("Segmented","Τμηματική");
         _dynamic.Text=T("Dynamic length","Δυναμικό μήκος");
@@ -90,7 +115,7 @@ public sealed class OpsisTaskbarDesignerForm : Form
         foreach (var display in displays)
         {
             _monitorKeys.Add(OpsisTaskbarDesigner.MonitorKey(display, displays));
-            _monitor.Items.Add(display.DeviceName + (display.Primary ? " (primary)" : ""));
+            _monitor.Items.Add(display.DeviceName + (display.Primary ? T(" (primary)"," (κύρια)") : ""));
         }
         _monitor.SelectedIndex = 0;
         _middle.Items.AddRange(OpsisTaskbarDesigner.Gestures.Cast<object>().ToArray());
@@ -99,6 +124,7 @@ public sealed class OpsisTaskbarDesignerForm : Form
         _middle.SelectedItem = _profile.EmptyMiddleClick; _double.SelectedItem = _profile.EmptyDoubleClick;
         _volume.SelectedItem = _profile.VolumeStyle;
         _thumbnail.Items.AddRange(new object[] { "Off", "Compact", "Large" });
+        foreach(var choice in new[]{_style,_alignment,_edge,_middle,_double,_volume,_thumbnail})LocalizeChoices(choice);
         _thumbnail.SelectedItem = _profile.ThumbnailStyle;
         _hoverPreview.Checked = _profile.HoverPreview; _hoverPreview.Enabled = _profile.ThumbnailStyle != "Off";
         LoadGeometry(_profile);
@@ -114,28 +140,35 @@ public sealed class OpsisTaskbarDesignerForm : Form
 
         // Placement is the primary task here. Keep every geometry editor
         // above the secondary appearance and gesture settings.
+        var sectionFont=new Font(UiTheme.FontBody.FontFamily,UiTheme.FontBody.Size+1.5f,FontStyle.Bold);
+        Disposed+=(_,_)=>sectionFont.Dispose();
         void Section(string title)
         {
-            var label=new Label{AutoSize=true,Text=title,ForeColor=UiTheme.AccentCyan,Font=UiTheme.FontHeading,
-                Margin=new Padding(3,8,3,6),UseMnemonic=false};
+            var label=new Label{AutoSize=true,Text=title,ForeColor=UiTheme.AccentCyan,Font=sectionFont,
+                Margin=new Padding(3,5,3,3),UseMnemonic=false};
             grid.Controls.Add(label);grid.SetFlowBreak(label,true);
         }
         Section(T("Monitor and FLOAT placement","Οθόνη και τοποθέτηση FLOAT"));
         grid.Controls.Add(Labeled(T("Monitor","Οθόνη"), _monitor));
         var preset = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180 };
         preset.Items.AddRange(OpsisTaskbarDesigner.BuiltInPresets.Cast<object>().ToArray());
-        var loadPreset = new Button { Text = "Preview preset / Προεπισκόπηση", AutoSize = true, Height = 34 };
+        LocalizeChoices(preset);
+        var loadPreset = new Button { Text = T("Preview preset","Προεπισκόπηση"), AutoSize = true, Height = 34 };
         preset.SelectedIndex = 0;
         loadPreset.Click += (_, _) =>
         {
             if (preset.SelectedItem is string name) LoadDraft(OpsisTaskbarDesigner.CreatePreset(name));
         };
         grid.Controls.Add(Labeled(T("Built-in style","Ενσωματωμένο στυλ"), preset));
-        grid.Controls.Add(loadPreset);grid.SetFlowBreak(loadPreset,true);
+        grid.Controls.Add(loadPreset);
+        var refreshPlacement=new Button {Text=T("Refresh geometry","Ανανέωση οθόνης"),AutoSize=true};
+        refreshPlacement.Click+=(_,_)=>{CapturePlacementContext();DrawPreview();};
+        grid.Controls.Add(refreshPlacement);grid.SetFlowBreak(refreshPlacement,true);
         grid.Controls.Add(Labeled(T("Edge","Πλευρά"), _edge));
         grid.Controls.Add(Labeled(T("Margin (px)","Περιθώριο (px)"), _margin));
         grid.Controls.Add(Labeled(T("Length %","Μήκος %"), _length));
         grid.Controls.Add(Labeled(T("Thickness (px)","Πάχος (px)"), _thickness));
+        grid.Controls.Add(Labeled(T("Sample items","Ενδεικτικά στοιχεία"),_sampleCount));
         grid.Controls.Add(_floating);grid.Controls.Add(_segmented);grid.Controls.Add(_dynamic);
         grid.SetFlowBreak(_dynamic,true);
         _geometryNote.ForeColor=UiTheme.TextSecondary;
@@ -143,11 +176,8 @@ public sealed class OpsisTaskbarDesignerForm : Form
         grid.Controls.Add(_geometryNote);grid.SetFlowBreak(_geometryNote,true);
         grid.ClientSizeChanged+=(_,_)=>_geometryNote.MaximumSize=new Size(Math.Max(180,grid.ClientSize.Width-grid.Padding.Horizontal-12),0);
         _geometryNote.MaximumSize=new Size(780,0);
-        grid.Controls.Add(Labeled(T("Preview item count","Πλήθος ενδεικτικών στοιχείων"),_sampleCount));
-        var refreshPlacement=new Button {Text=T("Refresh monitor geometry","Ανανέωση οθόνης"),AutoSize=true};
-        refreshPlacement.Click+=(_,_)=>{CapturePlacementContext();DrawPreview();};
-        grid.Controls.Add(refreshPlacement);
-        var inherit = new Button { Text = T("Inherit global","Κοινό προφίλ"), AutoSize = true, Height = 34 };
+        var inherit = new Button { Text = T("Inherit global","Κοινό προφίλ"), AutoSize = true, Height = 34, Enabled=false };
+        _monitor.SelectedIndexChanged+=(_,_)=>inherit.Enabled=_monitor.SelectedIndex>0;
         grid.Controls.Add(inherit);grid.SetFlowBreak(inherit,true);
         Section(T("Appearance and interactions","Εμφάνιση και αλληλεπιδράσεις"));
         grid.Controls.Add(Labeled(T("Empty area middle click","Μεσαίο κλικ σε κενό"), _middle));
@@ -167,10 +197,10 @@ public sealed class OpsisTaskbarDesignerForm : Form
         _sampleCount.ValueChanged+=(_,_)=>DrawPreview();
 
         var actions = new FlowLayoutPanel {Name="taskbar-designer-actions", Dock=DockStyle.Fill, AutoSize=true, AutoSizeMode=AutoSizeMode.GrowAndShrink, WrapContents=true, Padding = new Padding(12, 7, 5, 5) };
-        var apply = new Button {Name="taskbar-designer-apply",Text = "Apply / Εφαρμογή", Width = 145, Height = 34 };
-        var restore = new Button { Text = "Default / Προεπιλογή", Width = 155, Height = 34 };
-        var system = new Button { Text = "Windows taskbar settings", Width = 195, Height = 34 };
-        var shellPicker = new Button { Text="Shell Picker / Επιλογή Shell", AutoSize=true };
+        var apply = new Button {Name="taskbar-designer-apply",Text=T("Apply","Εφαρμογή"),AutoSize=true,MinimumSize=new Size(100,34) };
+        var restore = new Button { Text=T("Default","Προεπιλογή"),AutoSize=true,MinimumSize=new Size(100,34) };
+        var system = new Button { Text=T("Windows taskbar settings","Ρυθμίσεις γραμμής Windows"),AutoSize=true,MinimumSize=new Size(100,34) };
+        var shellPicker = new Button { Text=T("Shell Picker","Επιλογή κελύφους"), AutoSize=true,MinimumSize=new Size(100,34) };
         shellPicker.Click += (_,_) => { try { if(ShellPickerForm.Open(this)) Close(); } catch(Exception ex) { MessageBox.Show(this,ex.Message,"Shell Picker"); } };
         var reload=new Button {Text=MainWindow.StudioText("Reload saved","Επαναφόρτωση"),AutoSize=true};
         reload.Click+=(_,_)=>LoadMonitor(discardDraft:true);
@@ -366,7 +396,7 @@ public sealed class OpsisTaskbarDesignerForm : Form
         bool floatingGeometry=_profile.Floating||_profile.Segmented;
         _margin.Enabled=_length.Enabled=floatingGeometry;
         _thickness.Enabled=OpsisTaskbarDesigner.IsDetached(_profile);
-        _geometryNote.Text=TaskbarPlacementPreview.ModeDescription(_profile);
+        _geometryNote.Text=TaskbarPlacementPreview.ModeDescription(_profile)+" · "+TaskbarPlacementPreview.GeometryHint(_profile);
         _geometryNote.AccessibleDescription=_geometryNote.Text;
         bool dirty=_review!=null&&!OpsisTaskbarDesigner.Equivalent(_profile,_review.Effective);
         string state=_review?.Key==null?MainWindow.StudioText("Global profile","Κοινό προφίλ"):

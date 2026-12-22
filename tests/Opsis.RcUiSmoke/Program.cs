@@ -908,10 +908,28 @@ internal static class Program
                         "actual "+taskLanguage+" right FLOAT enables retained geometry values");
                     Verify(taskPreview.AccessibleDescription.Contains("FLOAT")&&taskPreview.AccessibleDescription.Contains(taskLanguage=="el"?"Δεξιά":"Right"),
                         "actual "+taskLanguage+" FLOAT preview exposes effective mode");
+                    Verify((string)edge.SelectedItem=="Right"&&edge.GetItemText(edge.SelectedItem)==(taskLanguage=="el"?"Δεξιά":"Right"),
+                        "actual "+taskLanguage+" localized edge retains exact persisted key");
+                    segmented.Checked=true;dynamicLength.Checked=true;Application.DoEvents();
+                    Verify(note.Text.Contains("FLOAT")&&note.Text.Contains(taskLanguage=="el"?"Τμηματική":"Segmented")&&
+                        note.Text.Contains(taskLanguage=="el"?"Δυναμικό":"Dynamic"),"actual "+taskLanguage+" combined FLOAT modes are all described");
+                    segmented.Checked=false;dynamicLength.Checked=false;Application.DoEvents();
+                    Verify(taskPreview.AccessibleDescription.Contains(taskLanguage=="el"?"Διακεκομμένο":"Dashed"),
+                        "actual "+taskLanguage+" diagram legend available in accessible description");
                     using(var taskFrame=new Bitmap(taskDesigner.Width,taskDesigner.Height))
                     {
                         taskDesigner.DrawToBitmap(taskFrame,new Rectangle(Point.Empty,taskDesigner.Size));
                         taskFrame.Save(Path.Combine(output,$"taskbar-float-{taskLanguage}.png"));
+                    }
+                    taskDesigner.Size=new Size(740,520);Application.DoEvents();
+                    Verify(taskRegions.All(c=>c.Visible&&c.Width>0&&c.Height>0)&&
+                        taskRegions.SelectMany((c,k)=>taskRegions.Skip(k+1).Select(other=>!TaskRect(c).IntersectsWith(TaskRect(other)))).All(x=>x)&&
+                        TaskRect(taskRegions[3]).Contains(TaskRect(taskApply)),
+                        "actual "+taskLanguage+" narrow FLOAT layout retains diagram and apply footer");
+                    using(var taskFrame=new Bitmap(taskDesigner.Width,taskDesigner.Height))
+                    {
+                        taskDesigner.DrawToBitmap(taskFrame,new Rectangle(Point.Empty,taskDesigner.Size));
+                        taskFrame.Save(Path.Combine(output,$"taskbar-float-narrow-{taskLanguage}.png"));
                     }
                     // Capture the same production control with explicit synthetic conflict inputs.
                     taskPreview.SetPlacement(taskShift);Application.DoEvents();

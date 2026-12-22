@@ -3520,6 +3520,38 @@
       "validation": "P132 exact five workflows succeeded, 359 UI and 26 Node. P133 exact UI in compile at preflight. Existing P131 full plugin workflow succeeded. Eight scoped live checks and four capture outcomes pending exact hosted execution.",
       "limitations": "Hosted VM is not physical multi-monitor/AMD acceptance; capture may be unavailable, no synthetic substitute. Existing explicit disposable guard retained; no user machine Explorer restart.",
       "assetRights": "Existing first-party runtime; no copied assets."
+    },
+    {
+      "id": "R5-P135-FLOAT-LOCALIZED-ADAPTIVE-REVIEW",
+      "kind": "design",
+      "target": "Actual localized FLOAT designer compact layout and invariant choice identity",
+      "paths": [
+        "src/UI/OpsisTaskbarDesignerForm.cs",
+        "src/UI/TaskbarPlacementPreview.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50988926980/artifacts/17517359811",
+          "type": "P133 actual Greek FLOAT designer reviewed; English Right selection, oversized heading and sample count below scroll",
+          "version": "2c126bc9ad5b31d938a83ff02489907a521c6cf6"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50989330217/artifacts/17517548383",
+          "type": "P134 native report: actual left/right attached and FLOAT geometry plus Explorer restart passed; raw VM captures contain runner background and are not visual quality evidence",
+          "version": "a4b036cb1e45baf2dbefb50ed246a315f9b3b341"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/desktop/winforms/controls/flowlayoutpanel-control-overview",
+          "type": "Existing reviewed adaptive flow layout reference",
+          "version": "2025-05-07"
+        }
+      ],
+      "decisions": "Keep existing native profile invariant values via ComboBox formatting, localize display and actions, measure localized choice widths, use compact section heading, prioritize sample geometry with edge controls, separate mode from parameter hint, expose all combined flags and full accessible legend, verify narrow footer and diagram. No runtime owner or profile schema change.",
+      "validation": "P133 exact 367 UI PASS, design/continuity/weather success. P134 native run 50989330217 report passed all 41 assertions and four captures; raw background unsuitable for aesthetic comparison. Eight new actual UI assertions pending exact CI.",
+      "limitations": "No new physical multi-monitor or DPI acceptance. Native crop contains runner background; no claim of actual glass visual acceptance. No wallpaper changes.",
+      "assetRights": "Existing first-party controls and diagram."
     }
   ]
 }

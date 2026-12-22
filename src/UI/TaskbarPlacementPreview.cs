@@ -9,7 +9,10 @@ internal sealed class TaskbarPlacementPreview : Control
     internal sealed record Context(string Caption,Rectangle Screen,Rectangle Work,Rectangle Native,bool Primary,Rectangle[] Reservations);
     internal sealed record Placement(Context Input,Rectangle Requested,Rectangle Resolved,string State,int Items,string Mode);
     private Placement? _placement;
+    private readonly ToolTip _tip=new();
     private static string T(string en,string el)=>MainWindow.StudioText(en,el);
+    private static string Legend=>T("Dotted: work area   /: Windows   ×: DeskStrip   Dashed: request   Solid: resolved",
+        "Τελείες: περιοχή εργασίας   /: Windows   ×: DeskStrip   Διακεκομμένο: αίτημα   Συμπαγές: αποτέλεσμα");
 
     internal TaskbarPlacementPreview()
     {
@@ -24,12 +27,15 @@ internal sealed class TaskbarPlacementPreview : Control
             "Top"=>T("Top","Πάνω"),"Bottom"=>T("Bottom","Κάτω"),"Left"=>T("Left","Αριστερά"),
             "Right"=>T("Right","Δεξιά"),_=>T("Native edge","Εγγενής πλευρά")
         };
-        string mode=p.Segmented?T("Segmented","Τμηματική"):p.Floating?T("FLOAT · Floating","FLOAT · Αιωρούμενη"):
+        string mode=p.Floating?T("FLOAT · Floating","FLOAT · Αιωρούμενη"):
+            p.Segmented?T("Segmented","Τμηματική"):
             OpsisTaskbarDesigner.IsDetached(p)?T("Edge attached","Προσκολλημένη στην πλευρά"):T("Native geometry","Εγγενής γεωμετρία");
-        return mode+" · "+edge+(p.DynamicSize?" · "+T("Dynamic length","Δυναμικό μήκος"):"")+
-            (p.Floating||p.Segmented?T(" · Margin and length apply."," · Ισχύουν περιθώριο και μήκος."):
-                T(" · Margin and length % inactive; saved values retained."," · Περιθώριο και μήκος % ανενεργά· οι τιμές διατηρούνται."));
+        return mode+" · "+edge+(p.Floating&&p.Segmented?" · "+T("Segmented","Τμηματική"):"")+
+            (p.DynamicSize?" · "+T("Dynamic length","Δυναμικό μήκος"):"");
     }
+    internal static string GeometryHint(OpsisTaskbarDesigner.Profile p)=>p.Floating||p.Segmented
+        ?T("Margin and length apply.","Ισχύουν περιθώριο και μήκος.")
+        :T("Margin and length % inactive; saved values retained.","Περιθώριο και μήκος % ανενεργά· οι τιμές διατηρούνται.");
     internal static Placement Calculate(OpsisTaskbarDesigner.Profile profile,Context input,int items)
     {
         items=Math.Clamp(items,0,100);
@@ -61,7 +67,8 @@ internal sealed class TaskbarPlacementPreview : Control
     internal void SetPlacement(Placement? value)
     {
         _placement=value;
-        AccessibleDescription=value==null?T("No monitor snapshot","Χωρίς στιγμιότυπο οθόνης"):Describe(value);
+        AccessibleDescription=value==null?T("No monitor snapshot","Χωρίς στιγμιότυπο οθόνης"):Describe(value)+Environment.NewLine+Legend;
+        _tip.SetToolTip(this,AccessibleDescription);
         Invalidate();
     }
     protected override void OnPaint(PaintEventArgs e)
@@ -112,8 +119,11 @@ internal sealed class TaskbarPlacementPreview : Control
         }
         if(!p.Requested.IsEmpty && p.Requested!=p.Resolved)Stroke(Map(p.Requested),text,DashStyle.Dash,2);
         g.Restore(old);Stroke(frame,outline);
-        TextRenderer.DrawText(g,T("Dotted: work area   /: Windows   ×: DeskStrip   Dashed: request   Solid: resolved",
-            "Τελείες: περιοχή εργασίας   /: Windows   ×: DeskStrip   Διακεκομμένο: αίτημα   Συμπαγές: αποτέλεσμα"),
-            UiTheme.FontBody,new Rectangle(8,Height-(wide?48:42),textWidth,wide?46:40),text,flags);
+        TextRenderer.DrawText(g,Legend,UiTheme.FontBody,new Rectangle(8,Height-(wide?48:42),textWidth,wide?46:40),text,flags);
+    }
+    protected override void Dispose(bool disposing)
+    {
+        if(disposing)_tip.Dispose();
+        base.Dispose(disposing);
     }
 }
