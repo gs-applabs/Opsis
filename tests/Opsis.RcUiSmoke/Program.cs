@@ -44,6 +44,53 @@ internal static class Program
         var watch = Stopwatch.StartNew();
         try
         {
+            if(args.Length==2&&args[1]=="--recovery-review")
+            {
+                var appdata=Environment.GetEnvironmentVariable("OPSIS_APPDATA")!;
+                Directory.CreateDirectory(appdata);
+                var rules=Path.Combine(appdata,"window-rules.json");
+                var starts=Path.Combine(appdata,"start-studio.json");
+                File.WriteAllText(rules,"{\"fixture\":1}");
+                File.WriteAllText(starts,"{\"fixture\":2}");
+                var snapshot=OpsisRecoveryHub.Snapshot("Recovery UI fixture");
+                File.WriteAllText(rules,"{\"fixture\":3}");
+                File.Delete(starts);
+                var review=OpsisRecoveryHub.ReviewOwnedSettings(snapshot.Id);
+                Verify(review.Rows.Any(x=>x.RelativePath=="window-rules.json"&&x.State=="Replace"),"recovery preview identifies changed file");
+                Verify(review.Rows.Any(x=>x.RelativePath=="start-studio.json"&&x.State=="Create"),"recovery preview identifies missing file");
+                Verify(File.ReadAllText(rules)=="{\"fixture\":3}"&&!File.Exists(starts),"recovery preview performs no live writes");
+                Verify(review.Token==OpsisRecoveryHub.ReviewOwnedSettings(snapshot.Id).Token,"recovery review token stable");
+                File.WriteAllText(rules,"{\"fixture\":4}");
+                bool stale=false;try{OpsisRecoveryHub.RestoreReviewedSettings(snapshot.Id,review.Token);}catch(IOException){stale=true;}
+                Verify(stale&&File.ReadAllText(rules)=="{\"fixture\":4}"&&!File.Exists(starts),"recovery stale live before image rejected");
+                foreach(var language in new[]{"en","el"})
+                {
+                    LocalizationManager.SetLanguage(language);
+                    using var dialog=new RecoverySnapshotReviewDialog(new[]{snapshot});
+                    dialog.Show();Application.DoEvents();
+                    var list=AllControls(dialog).OfType<ListView>().Single(x=>x.Name=="recovery-snapshots");
+                    var rows=AllControls(dialog).OfType<ListView>().Single(x=>x.Name=="recovery-files");
+                    var verify=AllControls(dialog).OfType<Button>().Single(x=>x.Name=="recovery-verify");
+                    var restore=AllControls(dialog).OfType<Button>().Single(x=>x.Name=="recovery-restore");
+                    Verify(!restore.Enabled&&!verify.Enabled,"actual "+language+" recovery requires explicit selection");
+                    list.Items[0].Selected=true;Application.DoEvents();verify.PerformClick();Application.DoEvents();
+                    Verify(restore.Enabled&&rows.Items.Count==review.Rows.Length&&dialog.SelectedReview==null,"actual "+language+" recovery shows verified effects without applying");
+                    using(var frame=new Bitmap(dialog.Width,dialog.Height)){dialog.DrawToBitmap(frame,new Rectangle(Point.Empty,dialog.Size));frame.Save(Path.Combine(output,$"recovery-review-{language}.png"));}
+                    list.Items[0].Selected=false;Application.DoEvents();
+                    Verify(!restore.Enabled&&rows.Items.Count==0,"actual "+language+" recovery changing selection invalidates preview");
+                    dialog.Close();
+                }
+                var refreshed=OpsisRecoveryHub.ReviewOwnedSettings(snapshot.Id);
+                OpsisRecoveryHub.RestoreReviewedSettings(snapshot.Id,refreshed.Token);
+                Verify(File.ReadAllText(rules)=="{\"fixture\":1}"&&File.ReadAllText(starts)=="{\"fixture\":2}","recovery exact reviewed isolated settings restored");
+                Verify(OpsisRecoveryHub.ReviewOwnedSettings(snapshot.Id).Changes==0,"recovery identical files remain no-op");
+                var savedPath=Path.Combine(OpsisRecoveryHub.Root,"snapshots",snapshot.Id,"files","window-rules.json");
+                File.WriteAllText(savedPath,"tampered");
+                bool tampered=false;try{OpsisRecoveryHub.ReviewOwnedSettings(snapshot.Id);}catch(InvalidDataException){tampered=true;}
+                Verify(tampered&&File.ReadAllText(rules)=="{\"fixture\":1}","recovery rejects tampered snapshot without changing live files");
+                File.WriteAllText(Path.Combine(output,"recovery-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual dialog and isolated owned-settings preview/restore; no Windows system writes",checks}));
+                return 0;
+            }
             if(args.Length==2&&args[1]=="--performance-review")
             {
                 var metric = new AdvancedMetrics(0, 4096, 8192, 0, 0, 1, "fixture");

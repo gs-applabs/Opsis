@@ -3106,6 +3106,43 @@
       "validation": "P120 exact UI 276 PASS, all four workflows passed; inspected actual horizontal painter capture. Fourteen new scoped assertions authored, exact CI pending.",
       "limitations": "No real mouse capture-loss, cross-monitor drag delivery or accessibility certification; drag-scroll timing depends on native DragOver callbacks. Fixtures do not launch programs. No wallpapers.",
       "assetRights": "Existing first-party geometry, no new assets."
+    },
+    {
+      "id": "R5-P122-RECOVERY-REVIEW",
+      "kind": "design",
+      "target": "Existing Recovery Hub restore selection and verified dry-run review, no new restore engine",
+      "paths": [
+        "src/UI/MainWindow.cs",
+        "src/UI/RecoverySnapshotReviewDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/fe453fde6654d37dc85851dcbfe60f6a695f3129/src/Services/OpsisRecoveryHub.cs",
+          "type": "Existing bounded manifest, payload, safety snapshot and durable restore journal owner",
+          "version": "fe453fde6654d37dc85851dcbfe60f6a695f3129"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/fe453fde6654d37dc85851dcbfe60f6a695f3129/src/UI/MainWindow.cs",
+          "type": "Existing Recovery Hub entry restores latest snapshot only",
+          "version": "fe453fde6654d37dc85851dcbfe60f6a695f3129"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/dialogs-and-flyouts/dialogs",
+          "type": "Microsoft clear purpose, safe cancel, explicit action design reference reviewed 2026-12-22",
+          "version": "2026-12-22"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/desktop/winforms/controls/listview-control-windows-forms",
+          "type": "Microsoft existing native list control reference reviewed 2026-12-22",
+          "version": "2025-05-07"
+        }
+      ],
+      "decisions": "Replace latest-only confirmation with explicit snapshot choice, verified relative file action rows, no default restore, safe cancel and stale-review rejection. Reuse existing manifest/payload admission, safety snapshot/journal/rollback owner; dry run no writes; current before-images and selected payload bound by review token, changed files only, exact existing expected-image checks. English/Greek, high contrast, actual dialog screenshot tests.",
+      "validation": "P120 exact UI 276 PASS and all four workflows passed; P121 CI pending at preflight. Fourteen new scoped isolated service/actual dialog checks authored; exact execution pending.",
+      "limitations": "No new encryption or portable backup, no installed lifecycle or interruption acceptance in this focused suite, synchronous bounded verification may delay UI briefly, current app must restart; no Windows system file writes. No wallpapers.",
+      "assetRights": "Original first-party controls and existing theme; no copied assets."
     }
   ]
 }

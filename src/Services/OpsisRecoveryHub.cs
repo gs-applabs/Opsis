@@ -217,41 +217,90 @@ public static partial class OpsisRecoveryHub
         return manifest;
     }
 
+    internal sealed record RestoreReviewRow(string RelativePath,string State,string SavedDigest,string? CurrentDigest);
+    internal sealed record RestoreReview(string Id,string Reason,DateTime CreatedUtc,string WindowsBuild,
+        RestoreReviewRow[] Rows,string Token)
+    {
+        internal int Changes=>Rows.Count(x=>x.State!="Identical");
+    }
+
+    private static List<(byte[] bytes,string dest,string relative)> ReadVerifiedRestore(SnapshotManifest manifest)
+    {
+        var folder=Path.Combine(SnapshotsRoot,manifest.Id);
+        var validated=new List<(byte[] bytes,string dest,string relative)>();
+        long total=0;
+        foreach(var entry in manifest.Files)
+        {
+            var source=Path.Combine(folder,"files",entry.RelativePath.Replace('/',Path.DirectorySeparatorChar));
+            var destination=SourceFor(entry.RelativePath);
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(destination);
+            var bytes=ReadRestoreBytes(source);
+            if((total+=bytes.Length)>24*1024*1024)throw new InvalidDataException("Backup restore quota exceeded.");
+            if(!RestoreDigest(bytes).Equals(entry.Sha256,StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Backup integrity verification failed.");
+            validated.Add((bytes,destination,entry.RelativePath));
+        }
+        return validated;
+    }
+
+    private static RestoreReview PrepareReview(string id,out List<(byte[] bytes,string dest,string relative)> verified,
+        out Dictionary<string,byte[]?> expected)
+    {
+        if(ReadSettingsRestoreJournal()?.Phase=="Pending")throw new IOException("An interrupted settings restore requires startup recovery.");
+        var manifest=ReadSnapshotManifest(id);
+        verified=ReadVerifiedRestore(manifest);
+        expected=new(StringComparer.OrdinalIgnoreCase);
+        var rows=new List<RestoreReviewRow>();
+        long total=0;
+        foreach(var item in verified)
+        {
+            byte[]? live=null;
+            try{live=ReadRestoreBytes(item.dest);}
+            catch(FileNotFoundException){}
+            catch(DirectoryNotFoundException){}
+            if((total+=live?.Length??0)>24*1024*1024)throw new InvalidDataException("Live settings review quota exceeded.");
+            expected.Add(item.dest,live);
+            string saved=RestoreDigest(item.bytes);
+            string? current=live==null?null:RestoreDigest(live);
+            rows.Add(new(item.relative,current==null?"Create":current==saved?"Identical":"Replace",saved,current));
+        }
+        var ordered=rows.OrderBy(x=>x.RelativePath,StringComparer.Ordinal).ToArray();
+        // Token covers exact snapshot identity, metadata, verified payload and
+        // live before-images. No absolute paths or contents leave the service.
+        var token=RestoreDigest(JsonSerializer.SerializeToUtf8Bytes(new{manifest.Id,manifest.Reason,
+            manifest.CreatedUtc,manifest.WindowsBuild,Rows=ordered}));
+        return new(manifest.Id,manifest.Reason,manifest.CreatedUtc,manifest.WindowsBuild,ordered,token);
+    }
+
+    internal static RestoreReview ReviewOwnedSettings(string id)
+    {
+        lock(Sync)return PrepareReview(id,out _,out _);
+    }
+
+    internal static void RestoreReviewedSettings(string id,string token)
+    {
+        lock(Sync)
+        {
+            var review=PrepareReview(id,out var verified,out var expected);
+            if(!string.Equals(token,review.Token,StringComparison.Ordinal))
+                throw new IOException("Snapshot or current settings changed; review again.");
+            var changed=review.Rows.Where(x=>x.State!="Identical").Select(x=>x.RelativePath).ToHashSet(StringComparer.Ordinal);
+            if(changed.Count==0)return;
+            // Same existing safety snapshot, journal, before-image and
+            // rollback owner. Identical and unrelated settings stay untouched.
+            ApplyVerifiedSettingsBatch("Automatic backup before settings restore",
+                verified.Where(x=>changed.Contains(x.relative)).ToList(),expected);
+        }
+    }
+
     public static void RestoreOwnedSettings(string id)
     {
-        lock (Sync)
+        lock(Sync)
         {
-            if (ReadSettingsRestoreJournal()?.Phase == "Pending")
+            if(ReadSettingsRestoreJournal()?.Phase=="Pending")
                 throw new IOException("An interrupted settings restore requires startup recovery before another restore.");
-            if (id.Length is < 1 or > 60 || id.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-'))
-                throw new ArgumentException("Invalid snapshot identifier.", nameof(id));
-            var folder = Path.Combine(SnapshotsRoot, id);
-            var manifest = ReadSnapshotManifest(id);
-            var validated = new List<(byte[] bytes, string dest, string relative)>();
-            var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            long total = 0;
-            foreach (var entry in manifest.Files)
-            {
-                if (entry == null || !IsAllowed(entry.RelativePath) || !VerifiedRollbackService.ValidDigest(entry.Sha256))
-                    throw new InvalidDataException("Unsupported restore path or digest.");
-                var rel = entry.RelativePath.Replace('/', Path.DirectorySeparatorChar);
-                var source = Path.Combine(folder, "files", rel);
-                var destination = SourceFor(entry.RelativePath);
-                MotionDesk.Containers.NativeMigration.RejectReparsePath(source);
-                MotionDesk.Containers.NativeMigration.RejectReparsePath(destination);
-                if (!destinations.Add(Path.GetFullPath(destination)))
-                    throw new InvalidDataException("Duplicate restore destination.");
-                using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read);
-                if (input.Length > 4 * 1024 * 1024 || (total += input.Length) > 24 * 1024 * 1024)
-                    throw new InvalidDataException("Backup restore quota exceeded.");
-                var bytes = new byte[(int)input.Length];
-                input.ReadExactly(bytes);
-                if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(entry.Sha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("Backup integrity verification failed.");
-                // Retain exactly the verified bytes, including any original BOM.
-                validated.Add((bytes, destination, entry.RelativePath));
-            }
-            ApplyVerifiedSettingsBatch("Automatic backup before settings restore",validated,null);
+            var verified=ReadVerifiedRestore(ReadSnapshotManifest(id));
+            ApplyVerifiedSettingsBatch("Automatic backup before settings restore",verified,null);
         }
     }
 

@@ -4,6 +4,8 @@ on:
     branches: [roadmap/r41-5-spectrum-brand]
     paths:
       - 'src/Services/WorkspaceProfileService.cs'
+      - 'src/Services/OpsisRecoveryHub.cs'
+      - 'src/UI/RecoverySnapshotReviewDialog.cs'
       - 'src/UI/WorkspaceProfileReviewDialog.cs'
       - 'src/UI/ProfileMonitorMappingDialog.cs'
       - 'src/UI/MainWindow.cs'
@@ -124,6 +126,12 @@ jobs:
         run: |
           pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/performance-review -Mode '--performance-review'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run existing Recovery Hub reviewed restore independently
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/recovery-review -Mode '--recovery-review'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -144,6 +152,8 @@ jobs:
             evidence/deskstrip-group-review/*-report.json
             evidence/universal-search-review/*.png
             evidence/universal-search-review/*-report.json
+            evidence/recovery-review/*.png
+            evidence/recovery-review/recovery-review-report.json
             evidence/performance-review/*.png
             evidence/performance-review/performance-review-report.json
             evidence/audio-review/*.png

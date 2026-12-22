@@ -4533,13 +4533,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 MessageBox.Show(this, "No saved Opsis snapshots.", "Opsis Recovery Hub",
                                     MessageBoxButtons.OK, MessageBoxIcon.Information); return;
                             }
-                            var latest = snapshots[0];
-                            if (MessageBox.Show(this, "Restore most recent Opsis settings? " + latest.Id +
-                                Environment.NewLine + "Current settings will be saved first. Restart Opsis afterwards.",
-                                "Opsis Recovery Hub", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
-                            OpsisRecoveryHub.RestoreOwnedSettings(latest.Id);
-                            MessageBox.Show(this, "Opsis settings restored. Restart the app to reload them.",
-                                "Opsis Recovery Hub", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            using var review=new RecoverySnapshotReviewDialog(snapshots);
+                            if(review.ShowDialog(this)!=DialogResult.OK||review.SelectedReview is not {} selected)return;
+                            OpsisRecoveryHub.RestoreReviewedSettings(selected.Id,selected.Token);
+                            MessageBox.Show(this, StudioText("Reviewed Opsis settings restored. Restart the app to reload them.",
+                                "Οι ελεγμένες ρυθμίσεις Opsis επανήλθαν. Επανεκκίνησε την εφαρμογή."),
+                                "Opsis Recovery Hub",MessageBoxButtons.OK,MessageBoxIcon.Information);
                         }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Recovery Hub", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                     }));
