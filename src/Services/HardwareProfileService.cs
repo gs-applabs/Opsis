@@ -37,17 +37,19 @@ namespace MotionDesk.Services
         // null = Auto (ανίχνευση). Αποθηκεύεται στο AppSettings ώστε να επιζεί μεταξύ επανεκκινήσεων.
         public static void SetOverride(HardwareTier? tier)
         {
-            var app = AppSettings.Load();
-            app.HardwareProfileOverride = tier?.ToString();
-            app.Save();
+            if (tier.HasValue && !Enum.IsDefined(tier.Value)) throw new ArgumentOutOfRangeException(nameof(tier));
+            AppSettings.Update(app => app.HardwareProfileOverride = tier?.ToString());
             Refresh();
         }
 
         public static HardwareTier? GetOverride()
         {
             var raw = AppSettings.Peek().HardwareProfileOverride;
-            return !string.IsNullOrEmpty(raw) && Enum.TryParse<HardwareTier>(raw, out var t) ? t : null;
+            return ParseTier(raw);
         }
+
+        internal static HardwareTier? ParseTier(string? raw) =>
+            Enum.TryParse<HardwareTier>(raw, true, out var value) && Enum.IsDefined(value) ? value : null;
 
         // Ξαναϋπολογίζει (π.χ. μετά από αλλαγή override στις ρυθμίσεις) και ειδοποιεί μόνο αν άλλαξε
         // πραγματικά το αποτέλεσμα.
@@ -63,7 +65,7 @@ namespace MotionDesk.Services
         private static HardwareTier Compute()
         {
             // CI / test hook: OPSIS_FORCE_TIER=Low|Balanced|High wins over everything (used by the installer-e2e workflow on the 2-core runners)
-            if (Enum.TryParse<HardwareTier>(Environment.GetEnvironmentVariable("OPSIS_FORCE_TIER"), true, out var env)) return env;
+            if (ParseTier(Environment.GetEnvironmentVariable("OPSIS_FORCE_TIER")) is HardwareTier env) return env;
             var forced = GetOverride();
             if (forced.HasValue) return forced.Value;
 

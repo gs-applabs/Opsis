@@ -9,6 +9,81 @@ namespace MotionDesk.UI
 {
     public sealed partial class MainWindow
     {
+        // A read-only view of the existing policy; it creates no timer or settings store.
+        internal sealed class PerformancePolicyCard : Panel
+        {
+            private readonly Label _base, _effective, _state, _widgets, _deskStrip, _effects, _monitor;
+
+            internal PerformancePolicyCard()
+            {
+                Name = "performance-policy";
+                AccessibleName = StudioText("Effective performance policy", "Ενεργή πολιτική απόδοσης");
+                Size = new Size(760, 252);
+                Margin = new Padding(0,0,0,10);
+                BackColor = UiTheme.Surface;
+                var grid = new TableLayoutPanel
+                {
+                    Dock=DockStyle.Fill, ColumnCount=2, RowCount=8, Padding=new Padding(16,6,12,6),
+                    BackColor=SystemInformation.HighContrast?SystemColors.Window:UiTheme.Surface
+                };
+                grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,42));
+                grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,58));
+                for(int i=0;i<8;i++)grid.RowStyles.Add(new RowStyle(SizeType.Percent,12.5f));
+                Label LabelFor(string value, bool heading=false) => new()
+                {
+                    Dock=DockStyle.Fill, Text=value, TextAlign=ContentAlignment.MiddleLeft, AutoEllipsis=true,
+                    UseMnemonic=false, Font=UiTheme.FontBody,
+                    ForeColor=SystemInformation.HighContrast?SystemColors.WindowText:heading?UiTheme.TextPrimary:UiTheme.TextSecondary
+                };
+                var title=LabelFor(AccessibleName,true);
+                grid.Controls.Add(title,0,0);grid.SetColumnSpan(title,2);
+                Label Row(int index,string name,string caption)
+                {
+                    grid.Controls.Add(LabelFor(caption),0,index);
+                    var value=LabelFor("—",true);value.Name=name;value.AccessibleName=caption;
+                    grid.Controls.Add(value,1,index);return value;
+                }
+                _base=Row(1,"policy-base",StudioText("Base tier","Βασικό επίπεδο"));
+                _effective=Row(2,"policy-effective",StudioText("Effective tier","Ενεργό επίπεδο"));
+                _state=Row(3,"policy-state",StudioText("Adaptive sampling","Προσαρμογή"));
+                _widgets=Row(4,"policy-widgets",LocalizationManager.T("Perf.Feature.Widgets"));
+                _deskStrip=Row(5,"policy-deskstrip",LocalizationManager.T("Perf.Feature.DeskStrip"));
+                _effects=Row(6,"policy-effects",LocalizationManager.T("Perf.Feature.Effects"));
+                _monitor=Row(7,"policy-monitor",LocalizationManager.T("Perf.Feature.SystemMonitor"));
+                Controls.Add(grid);
+            }
+
+            private static string Tier(HardwareTier tier) => tier switch
+            {
+                HardwareTier.Low=>OpsisStrings.T("ui.low"),
+                HardwareTier.High=>OpsisStrings.T("ui.high"),
+                _=>OpsisStrings.T("ui.balanced")
+            };
+
+            internal void ShowPolicy(PerformanceGovernor.PolicySnapshot s)
+            {
+                _base.Text=Tier(s.BaseTier);
+                _effective.Text=Tier(s.EffectiveTier);
+                _state.Text=s.State switch
+                {
+                    PerformanceGovernor.AdaptiveState.Disabled=>StudioText("Disabled","Απενεργοποιημένη"),
+                    PerformanceGovernor.AdaptiveState.Forced=>StudioText("Manual tier","Χειροκίνητο επίπεδο"),
+                    PerformanceGovernor.AdaptiveState.LowTier=>StudioText("Lowest tier","Ελάχιστο επίπεδο"),
+                    PerformanceGovernor.AdaptiveState.SafeMode=>StudioText("Safe mode","Ασφαλής λειτουργία"),
+                    PerformanceGovernor.AdaptiveState.SessionPaused=>StudioText("Session paused","Παύση συνεδρίας"),
+                    PerformanceGovernor.AdaptiveState.Scheduled=>StudioText("Scheduled","Προγραμματισμένη"),
+                    _=>StudioText("Not scheduled","Μη προγραμματισμένη")
+                };
+                _widgets.Text=Tier(s.Widgets)+$" · ×{PerformanceProfile.For(s.Widgets).RefreshScale:0.##}";
+                _deskStrip.Text=Tier(s.DeskStrip)+$" · {PerformanceProfile.For(s.DeskStrip).DeskStripPollMs} ms";
+                _effects.Text=Tier(s.Effects)+" · "+(PerformanceProfile.For(s.Effects).BlurEffects
+                    ?StudioText("Blur allowed","Επιτρέπεται θόλωμα"):StudioText("Blur off","Χωρίς θόλωμα"));
+                _monitor.Text=Tier(s.SystemMonitor)+$" · ×{PerformanceProfile.For(s.SystemMonitor).RefreshScale:0.##}";
+                foreach(var label in new[]{_base,_effective,_state,_widgets,_deskStrip,_effects,_monitor})
+                    label.AccessibleDescription=label.Text;
+            }
+        }
+
         // Performance: dynamic scaling switch and an optional tier for each part of Opsis (Auto = follows the detected tier and the dynamic scaling).
         private static void BuildPerformanceRows(Control panel)
         {

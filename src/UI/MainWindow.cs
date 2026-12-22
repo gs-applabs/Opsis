@@ -5489,6 +5489,20 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             procs.SetStatus(unavailable);
             panel.Controls.Add(procs);
             var powerCard = AddCard(panel, LocalizationManager.T("Performance.PowerLabel"), unavailable);
+            var policyCard = new PerformancePolicyCard();
+            policyCard.ShowPolicy(PerformanceGovernor.CapturePolicy());
+            panel.Controls.Add(policyCard);
+
+            // Fit only these readout cards to the existing scrolling page.
+            // Retain a uniform width and reserve the vertical scrollbar gutter.
+            void FitReadouts()
+            {
+                int width = Math.Clamp(panel.ClientSize.Width - panel.Padding.Horizontal -
+                    SystemInformation.VerticalScrollBarWidth - 8, 240, 760);
+                foreach(var control in new Control[]{cpu,ram,gpu,net,procs,powerCard,policyCard})
+                    if(control.Width!=width)control.Width=width;
+            }
+            panel.ClientSizeChanged += (_,_)=>FitReadouts();
 
             // 1.7.8: οι κάρτες ιστορικού "CPU & RAM"/"GPU" στο τέλος της σελίδας αφαιρέθηκαν (ζητήθηκε ρητά) - το ποσοστό RAM
             // φαίνεται πλέον μέσα στη γραμμή "Μνήμη" επάνω, τα CPU/GPU στις δικές τους γραμμές.
@@ -5550,10 +5564,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 procs.Push(count, null, count.HasValue
                     ? string.Format(LocalizationManager.T("Performance.ProcessesValueFormat"), count.Value) : unavailable);
                 powerCard.Text = string.Format(LocalizationManager.T("Performance.RecommendedFormat"), m.BatteryMode);
+                policyCard.ShowPolicy(PerformanceGovernor.CapturePolicy());
             };
             RunWhilePageVisible(panel, timer);
             panel.Disposed += (_, _) => timer.Dispose();
             SetPage("Page.Performance.Title", panel);
+            FitReadouts();
         }
 
         private void ShowAutomation()

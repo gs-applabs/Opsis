@@ -52,6 +52,35 @@ internal static class Program
                 Verify((metric with{CpuValid=true,CpuPercent=double.NaN}).CpuReading==null,"performance invalid CPU sample rejected");
                 Verify(metric.RamReading==50,"performance real memory percentage");
                 Verify((metric with{TotalMemoryMb=0}).RamReading==null&&(metric with{AvailableMemoryMb=9000}).RamReading==null,"performance invalid memory counters not zero");
+                Verify(HardwareProfileService.ParseTier("High")==HardwareTier.High&&HardwareProfileService.ParseTier("balanced")==HardwareTier.Balanced,"performance valid hardware tier parsed");
+                Verify(HardwareProfileService.ParseTier("999")==null&&HardwareProfileService.ParseTier("bad")==null,"performance undefined tier rejected");
+                Verify(PerformanceGovernor.DescribeState(true,false,HardwareTier.High,false,true,true)==PerformanceGovernor.AdaptiveState.Scheduled,"performance scheduled policy distinguished");
+                Verify(PerformanceGovernor.DescribeState(true,false,HardwareTier.High,false,false,false)==PerformanceGovernor.AdaptiveState.SessionPaused,"performance paused policy distinguished");
+                Verify(PerformanceGovernor.DescribeState(true,true,HardwareTier.High,false,true,false)==PerformanceGovernor.AdaptiveState.Forced,"performance manual profile distinguished");
+                Verify(PerformanceGovernor.DescribeState(false,false,HardwareTier.High,false,true,false)==PerformanceGovernor.AdaptiveState.Disabled,"performance disabled policy distinguished");
+                Verify(PerformanceGovernor.DescribeState(true,false,HardwareTier.Low,false,true,false)==PerformanceGovernor.AdaptiveState.LowTier,"performance low tier distinguished");
+                Verify(PerformanceGovernor.DescribeState(true,false,HardwareTier.High,true,true,false)==PerformanceGovernor.AdaptiveState.SafeMode,"performance safe mode distinguished");
+                Verify(PerformanceGovernor.DescribeState(true,false,HardwareTier.High,false,true,false)==PerformanceGovernor.AdaptiveState.NotScheduled,"performance unscheduled policy distinguished");
+                foreach(var language in new[]{"en","el"})
+                {
+                    LocalizationManager.SetLanguage(language);
+                    using var form=new Form{ClientSize=new Size(650,270),StartPosition=FormStartPosition.CenterScreen,BackColor=UiTheme.PageBackground};
+                    using var policy=new MainWindow.PerformancePolicyCard{Dock=DockStyle.Fill};
+                    form.Controls.Add(policy);
+                    var sample=new PerformanceGovernor.PolicySnapshot(HardwareTier.High,HardwareTier.Balanced,
+                        PerformanceGovernor.AdaptiveState.SessionPaused,HardwareTier.Low,HardwareTier.High,HardwareTier.Low,HardwareTier.Balanced);
+                    policy.ShowPolicy(sample);form.Show();Application.DoEvents();
+                    var labels=AllControls(policy).OfType<Label>().ToDictionary(x=>string.IsNullOrEmpty(x.Name)?Guid.NewGuid().ToString():x.Name);
+                    Verify(labels["policy-base"].Text!=labels["policy-effective"].Text,"actual "+language+" policy base and effective differ");
+                    Verify(labels["policy-widgets"].Text.Contains("×")&&labels["policy-deskstrip"].Text.Contains("1500 ms"),"actual "+language+" policy displays configured feature limits");
+                    Verify(labels["policy-state"].AccessibleDescription==labels["policy-state"].Text,"actual "+language+" policy accessible session status");
+                    string paused=labels["policy-state"].Text;
+                    policy.ShowPolicy(sample with{State=PerformanceGovernor.AdaptiveState.Scheduled});
+                    Verify(labels["policy-state"].Text!=paused,"actual "+language+" policy updates state without new timer");
+                    policy.ShowPolicy(sample);
+                    using(var frame=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(frame,new Rectangle(Point.Empty,form.Size));frame.Save(Path.Combine(output,$"performance-policy-fixture-{language}.png"));}
+                    form.Close();
+                }
                 var before = new Dictionary<string,(long Down,long Up)>{{"adapter",(1024,2048)}};
                 var after = new Dictionary<string,(long Down,long Up)>{{"adapter",(3072,3072)}};
                 var rate=AdvancedSystemMonitorService.CalculateNetworkRate(before,after,2);
@@ -114,6 +143,10 @@ internal static class Program
                     var deadline=Stopwatch.StartNew();
                     while(deadline.ElapsedMilliseconds<6500&&charts.Any(c=>c.PrimaryHistory.Length<2)){Application.DoEvents();Thread.Sleep(30);}
                     Verify(charts.All(c=>c.PrimaryHistory.Length>=2),"actual Performance page existing timer feeds chart samples");
+                    var policy=AllControls(shell).OfType<MainWindow.PerformancePolicyCard>().Single();
+                    Verify(policy.Visible&&policy.Width==meters[0].Width&&policy.Width==charts[0].Width,"actual Performance page mounts same-width policy card");
+                    Verify(AllControls(policy).OfType<Label>().Any(c=>c.Name=="policy-state"&&!string.IsNullOrWhiteSpace(c.AccessibleDescription)),"actual Performance page policy reads existing governor");
+                    using(var policyFrame=new Bitmap(policy.Width,policy.Height)){policy.DrawToBitmap(policyFrame,new Rectangle(Point.Empty,policy.Size));policyFrame.Save(Path.Combine(output,"performance-policy-actual.png"));}
                     using(var frame=new Bitmap(shell.Width,shell.Height)){shell.DrawToBitmap(frame,new Rectangle(Point.Empty,shell.Size));frame.Save(Path.Combine(output,"performance-actual.png"));}
                     shell.Close();
                 }

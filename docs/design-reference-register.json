@@ -2909,6 +2909,38 @@
       "validation": "P114 exact UI run 50956313697 confirmed 193 PASS plus 3 Node subtests. New 19 scoped assertions and two graph fixture captures authored; exact execution pending.",
       "limitations": "Aggregate interface traffic, not Internet speed test; physical network and long-run sensor validation remain open. Weather 2025 separate failure retained. No installed-product or final acceptance.",
       "assetRights": "Existing first-party chart and palette, no external artwork."
+    },
+    {
+      "id": "R5-P116-PERFORMANCE-POLICY-VIEW",
+      "kind": "design",
+      "target": "Existing Performance page effective profile card and uniform responsive readout width",
+      "paths": [
+        "src/UI/MainWindow.Performance.cs",
+        "src/UI/MainWindow.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50956313697/artifacts/17503328722",
+          "type": "P114 exact page and meter evidence; inspected horizontal overflow and absent policy status",
+          "version": "0c6b0a9869eb346d345d1592fa4598418c2ebbdb"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/77fbd5953cb7629ca143a2af5de391b5032dc8a1/src/Services/PerformanceProfile.cs",
+          "type": "Existing single adaptive governor and per-feature configuration",
+          "version": "77fbd5953cb7629ca143a2af5de391b5032dc8a1"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/desktop/winforms/controls/walkthrough-arranging-controls-on-windows-forms-using-a-tablelayoutpanel",
+          "type": "Microsoft proportional localized layout guidance, consulted 2026-12-22",
+          "version": "2026-12-22"
+        }
+      ],
+      "decisions": "Read-only card in existing Performance page; separate base/effective tier, manual/disabled/paused/scheduled/safe mode status and actual configured per-feature limits, not measured CPU usage. Native proportional table, existing theme, accessible values; reuse existing page timer. Fit readout cards to shared page width without changing unrelated pages. Reject undefined hardware tiers and save through existing atomic AppSettings update.",
+      "validation": "P114 confirmed 193 UI PASS. P115 committed, focused CI in progress at preflight. P116 adds 19 scoped policy assertions and three actual control captures; exact CI pending.",
+      "limitations": "Scheduled means timer scheduled, not measured adaptive success; overrides are configured budgets, not measured resources. No full mixed-DPI acceptance; no wallpaper changes. Weather Windows 2025 gate remains open.",
+      "assetRights": "Existing first-party controls and theme; no copied assets."
     }
   ]
 }

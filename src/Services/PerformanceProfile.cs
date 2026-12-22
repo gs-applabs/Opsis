@@ -143,6 +143,38 @@ namespace MotionDesk.Services
         internal static bool NeedsSampler(bool enabled, HardwareTier tier, bool safeMode) =>
             enabled && tier != HardwareTier.Low && !safeMode;
 
+        internal enum AdaptiveState { Disabled, Forced, LowTier, SafeMode, SessionPaused, NotScheduled, Scheduled }
+        internal sealed record PolicySnapshot(HardwareTier BaseTier, HardwareTier EffectiveTier, AdaptiveState State,
+            HardwareTier Widgets, HardwareTier DeskStrip, HardwareTier Effects, HardwareTier SystemMonitor);
+
+        internal static AdaptiveState DescribeState(bool saved, bool forced, HardwareTier tier,
+            bool safeMode, bool permitted, bool scheduled)
+        {
+            if (safeMode) return AdaptiveState.SafeMode;
+            if (forced) return AdaptiveState.Forced;
+            if (!saved) return AdaptiveState.Disabled;
+            if (tier == HardwareTier.Low) return AdaptiveState.LowTier;
+            if (!permitted) return AdaptiveState.SessionPaused;
+            return scheduled ? AdaptiveState.Scheduled : AdaptiveState.NotScheduled;
+        }
+
+        // Read-only projection of the existing governor and configuration.
+        // "Scheduled" describes timer ownership, not a measured reduction or sensor reading.
+        internal static PolicySnapshot CapturePolicy()
+        {
+            lock (Sync)
+            {
+                var tier = HardwareProfileService.CurrentTier;
+                var effective = Lower(tier, _drop);
+                var state = DescribeState(AppSettings.Peek().PerfDynamic,
+                    HardwareProfileService.GetOverride().HasValue, tier,
+                    SafeModeService.IsSafeMode, SessionSamplingAllowed, _started && _timer != null);
+                HardwareTier Feature(PerfFeature f) => PerformanceProfile.FeatureOverride(f) ?? effective;
+                return new(tier,effective,state,Feature(PerfFeature.Widgets),Feature(PerfFeature.DeskStrip),
+                    Feature(PerfFeature.Effects),Feature(PerfFeature.SystemMonitor));
+            }
+        }
+
         internal static bool SessionSamplingAllowed => RuntimeSessionPolicy.IsPermitted(SessionBackgroundService.AdaptiveSampling);
         internal static void ReconcileSession() => RefreshSampler();
         internal static int DropWithoutSampler(int currentDrop, bool eligible) => eligible ? currentDrop : 0;
