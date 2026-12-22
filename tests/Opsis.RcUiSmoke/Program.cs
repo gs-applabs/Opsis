@@ -77,8 +77,11 @@ internal static class Program
                     Verify(!check.Enabled&&install.Enabled&&install.Text==(language=="el"?"Ακύρωση":"Cancel"),"actual "+language+" dependency request cancellable");
                     state=DependencyStatus.Installed;install.PerformClick();
                     var wait=Stopwatch.StartNew();while(wait.ElapsedMilliseconds<2500&&!check.Enabled){Application.DoEvents();Thread.Sleep(10);}
+                    Console.WriteLine($"TRACE dependency {language}: check={check.Enabled}; install={install.Enabled}; status={status.Text}");
                     Verify(check.Enabled&&install.Enabled&&status.Text.Contains(language=="el"?"Ακυρώθηκε":"cancelled")&&status.Text.Contains(language=="el"?"Εντοπίστηκε":"Detected"),
                         "actual "+language+" dependency cancellation retains measured resulting state");
+                    Verify(status.AccessibleDescription==status.Text&&row.AccessibleDescription==status.Text,
+                        "actual "+language+" dependency final readback is accessible");
                     using(var frame=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(frame,new Rectangle(Point.Empty,form.Size));frame.Save(Path.Combine(output,$"dependency-cancel-{language}.png"));}
                     form.Close();
                 }

@@ -7862,11 +7862,14 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     install.Click+=async(_,_) =>
                     {
                         if(!Alive()||checking)return;
-                        if(active!=null)
+                        if(active is {} pending)
                         {
-                            active.Cancel();install.Enabled=false;
+                            // Cancel may resume the awaited operation immediately.
+                            // Publish pending state first, never overwrite its final readback.
+                            install.Enabled=false;
                             Status(StudioText("Cancellation requested; checking actual state afterwards.",
                                 "Ζητήθηκε ακύρωση· θα ελεγχθεί η πραγματική κατάσταση."));
+                            pending.Cancel();
                             return;
                         }
                         if(installFixture==null)

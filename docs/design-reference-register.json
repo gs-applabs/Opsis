@@ -3362,6 +3362,37 @@
       "validation": "P127 exact 338 PASS, separate five Node and all four workflows passed; P128 exact CI in progress at preflight. Existing tracked UI blob 0a6bd61... and byte length 240640 match lock; producer exact run 49213215998 successful. New exact consumer and composition runs pending.",
       "limitations": "Full hosted plugin, media coexistence and opt-in native build results pending; not production repin, mixed-DPI or physical GPU acceptance.",
       "assetRights": "Existing first-party binaries and source unchanged."
+    },
+    {
+      "id": "R5-P130-DEPENDENCY-CANCELLATION-ORDER",
+      "kind": "design",
+      "target": "Existing shared dependency row cancellation and resulting state",
+      "paths": [
+        "src/UI/MainWindow.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50985156402/job/157402308403",
+          "type": "P128 exact failed cancellation/readback assertion, 345 PASS lines; preceding probe, narrow layout and cancel action checks passed",
+          "version": "73692a12b8f450e1779bad6ee8506b46747e805e"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50985156402/artifacts/17516211892",
+          "type": "P128 actual narrow English shared row inspected; text, detection and actions do not overlap",
+          "version": "73692a12b8f450e1779bad6ee8506b46747e805e"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/cf41cebfc0554fa5c79930ed4bab53b254916c3e/src/UI/MainWindow.cs",
+          "type": "Existing cancel callback invokes Cancel before publishing pending state",
+          "version": "cf41cebfc0554fa5c79930ed4bab53b254916c3e"
+        }
+      ],
+      "decisions": "Publish cancellation-request state before invoking cancellation callbacks; an inline continuation may complete immediately and must own the final state. Preserve exact original failed assertion and add accessible final state verification in both languages; no change to transfer/install owner.",
+      "validation": "P127 exact 338 PASS, five Node, all four workflows passed; P128 exact failed after 345 PASS lines at English dependency cancellation/readback; other modes passed. P129 existing full gates started. Two new assertions pending exact CI.",
+      "limitations": "Root cause inferred from callback ordering; exact new test required. Actual WinGet install and physical DPI remain unverified; isolated fixture uses no real installation.",
+      "assetRights": "Existing first-party shared UI."
     }
   ]
 }
