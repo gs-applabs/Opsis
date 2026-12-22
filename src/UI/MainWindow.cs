@@ -4501,6 +4501,15 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     : "Local snapshots of saved Opsis settings. Manual backup includes DeskStrip and named Workspace Profiles (not Last Session). This is not an encrypted full-system backup; Windows files are never replaced.");
                 recoveryCard.Controls.Add(NewHoverButton(StudioText("Shell compatibility inventory", "Απογραφή συμβατότητας κελύφους"),
                     ShowWindhawkCompatibilityInventory));
+                void ReviewSnapshots(IReadOnlyList<OpsisRecoveryHub.SnapshotManifest> snapshots)
+                {
+                    using var review=new RecoverySnapshotReviewDialog(snapshots);
+                    if(review.ShowDialog(this)!=DialogResult.OK||review.SelectedReview is not {} selected)return;
+                    OpsisRecoveryHub.RestoreReviewedSettings(selected.Id,selected.Token);
+                    MessageBox.Show(this, StudioText("Reviewed Opsis settings restored. Restart the app to reload them.",
+                        "Οι ελεγμένες ρυθμίσεις Opsis επανήλθαν. Επανεκκίνησε την εφαρμογή."),
+                        "Opsis Recovery Hub",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                }
                 AddButtonGrid(recoveryCard,
                     (LocalizationManager.CurrentLanguage == "el" ? "Backup ρυθμίσεων" : "Back up settings", (_, _) =>
                     {
@@ -4535,14 +4544,29 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                                 MessageBox.Show(this, "No saved Opsis snapshots.", "Opsis Recovery Hub",
                                     MessageBoxButtons.OK, MessageBoxIcon.Information); return;
                             }
-                            using var review=new RecoverySnapshotReviewDialog(snapshots);
-                            if(review.ShowDialog(this)!=DialogResult.OK||review.SelectedReview is not {} selected)return;
-                            OpsisRecoveryHub.RestoreReviewedSettings(selected.Id,selected.Token);
-                            MessageBox.Show(this, StudioText("Reviewed Opsis settings restored. Restart the app to reload them.",
-                                "Οι ελεγμένες ρυθμίσεις Opsis επανήλθαν. Επανεκκίνησε την εφαρμογή."),
-                                "Opsis Recovery Hub",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                            ReviewSnapshots(snapshots);
                         }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Recovery Hub", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+                    }));
+                AddButtonGrid(recoveryCard,
+                    (StudioText("Export encrypted backup","Εξαγωγή κρυπτογραφημένου backup"),(_,_) =>
+                    {
+                        try
+                        {
+                            using var portable=new PortableSettingsBackupDialog(false,OpsisRecoveryHub.List());
+                            portable.ShowDialog(this);
+                        }
+                        catch(Exception ex){MessageBox.Show(this,ex.Message,"Opsis Recovery Hub",MessageBoxButtons.OK,MessageBoxIcon.Error);}
+                    }),
+                    (StudioText("Import encrypted backup","Εισαγωγή κρυπτογραφημένου backup"),(_,_) =>
+                    {
+                        try
+                        {
+                            using var portable=new PortableSettingsBackupDialog(true);
+                            if(portable.ShowDialog(this)==DialogResult.OK&&portable.ImportedSnapshot is {} staged)
+                                ReviewSnapshots(new[]{staged});
+                        }
+                        catch(Exception ex){MessageBox.Show(this,ex.Message,"Opsis Recovery Hub",MessageBoxButtons.OK,MessageBoxIcon.Error);}
                     }));
             }
 

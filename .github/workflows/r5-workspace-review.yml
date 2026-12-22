@@ -13,6 +13,7 @@ on:
       - 'tests/PluginCompatibility.test.cjs'
       - '.github/workflows/plugin-compatibility.yml'
       - 'src/UI/RecoverySnapshotReviewDialog.cs'
+      - 'src/UI/PortableSettingsBackupDialog.cs'
       - 'src/UI/WorkspaceProfileReviewDialog.cs'
       - 'src/UI/ProfileMonitorMappingDialog.cs'
       - 'src/UI/MainWindow.cs'

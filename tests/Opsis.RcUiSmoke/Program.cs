@@ -338,7 +338,66 @@ internal static class Program
                 OpsisRecoveryHub.RestoreReviewedSettings(imported.Id,importedReview.Token);
                 Verify(File.ReadAllBytes(named).SequenceEqual(namedBefore)&&File.ReadAllText(lastSession)=="{\"session\":2}",
                     "portable staged snapshot uses existing verified restore and preserves unrelated session");
-                File.WriteAllText(Path.Combine(output,"recovery-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual dialog and isolated owned-settings preview/restore; manual and authenticated portable snapshot; no Windows system writes",checks}));
+                foreach(var language in new[]{"en","el"})
+                {
+                    LocalizationManager.SetLanguage(language);
+                    string uiArchive=Path.Combine(appdata,"portable-ui-"+language+".opsisbackup");
+                    bool PumpUntil(Func<bool> done)
+                    {
+                        var wait=Stopwatch.StartNew();
+                        while(wait.ElapsedMilliseconds<12000&&!done()){Application.DoEvents();Thread.Sleep(10);}
+                        Application.DoEvents();return done();
+                    }
+                    using(var export=new PortableSettingsBackupDialog(false,new[]{manual}))
+                    {
+                        export.Show();Application.DoEvents();
+                        export.Size=new Size(620,520);Application.DoEvents();
+                        var action=AllControls(export).OfType<Button>().Single(x=>x.Name=="portable-action");
+                        var status=AllControls(export).Single(x=>x.Name=="portable-status");
+                        var pass=AllControls(export).OfType<TextBox>().Single(x=>x.Name=="portable-password");
+                        var confirm=AllControls(export).OfType<TextBox>().Single(x=>x.Name=="portable-confirm");
+                        var pathBox=AllControls(export).OfType<TextBox>().Single(x=>x.Name=="portable-path");
+                        var source=AllControls(export).OfType<ComboBox>().Single(x=>x.Name=="portable-source");
+                        Verify(!action.Enabled&&pass.UseSystemPasswordChar&&confirm.UseSystemPasswordChar,"actual "+language+" portable export masks both passphrases and requires input");
+                        pathBox.Text=uiArchive;source.SelectedIndex=1;pass.Text=backupPassword;confirm.Text="not the fixture passphrase";
+                        Verify(!action.Enabled&&status.Text.Contains(language=="el"?"δεν συμφωνούν":"do not match"),
+                            "actual "+language+" portable export rejects mismatched confirmation");
+                        confirm.Text=backupPassword;Application.DoEvents();
+                        Verify(action.Enabled,"actual "+language+" portable export enables valid explicit input");
+                        action.PerformClick();
+                        Verify(!action.Enabled&&pass.TextLength==0&&confirm.TextLength==0,
+                            "actual "+language+" portable export clears password controls and prevents duplicate request");
+                        Verify(PumpUntil(()=>status.Text.Contains(language=="el"?"αρχείο εξήχθη":"file exported"))&&File.Exists(uiArchive),
+                            "actual "+language+" portable export completes real authenticated file");
+                        var footer=AllControls(export).Single(x=>x.Name=="portable-footer");
+                        Verify(footer.ClientRectangle.Contains(action.Bounds),"actual "+language+" portable export narrow footer contains action");
+                        using(var frame=new Bitmap(export.Width,export.Height)){export.DrawToBitmap(frame,new Rectangle(Point.Empty,export.Size));frame.Save(Path.Combine(output,"portable-export-"+language+".png"));}
+                        export.Close();
+                    }
+                    using(var importDialog=new PortableSettingsBackupDialog(true))
+                    {
+                        importDialog.Show();Application.DoEvents();
+                        importDialog.Size=new Size(620,520);Application.DoEvents();
+                        var action=AllControls(importDialog).OfType<Button>().Single(x=>x.Name=="portable-action");
+                        var status=AllControls(importDialog).Single(x=>x.Name=="portable-status");
+                        var pass=AllControls(importDialog).OfType<TextBox>().Single(x=>x.Name=="portable-password");
+                        var pathBox=AllControls(importDialog).OfType<TextBox>().Single(x=>x.Name=="portable-path");
+                        Verify(pass.UseSystemPasswordChar&&!action.Enabled&&AllControls(importDialog).All(x=>x.Name!="portable-confirm"),
+                            "actual "+language+" portable import uses one masked passphrase and explicit action");
+                        pathBox.Text=uiArchive;pass.Text="Wrong fixture passphrase";action.PerformClick();
+                        Verify(PumpUntil(()=>status.Text.Contains(language=="el"?"Αποτυχία ελέγχου":"Could not authenticate"))&&importDialog.ImportedSnapshot==null&&!action.Enabled&&pass.TextLength==0,
+                            "actual "+language+" portable import wrong passphrase leaves retryable state");
+                        pass.Text=backupPassword;action.PerformClick();
+                        Verify(PumpUntil(()=>importDialog.ImportedSnapshot!=null&&action.Enabled)&&
+                            importDialog.DialogResult!=DialogResult.OK&&File.ReadAllBytes(named).SequenceEqual(namedBefore)&&
+                            status.Text.Contains(language=="el"?"Δεν εφαρμόστηκαν":"No settings have been applied"),
+                            "actual "+language+" portable import stages without automatic restore or review consent");
+                        using(var frame=new Bitmap(importDialog.Width,importDialog.Height)){importDialog.DrawToBitmap(frame,new Rectangle(Point.Empty,importDialog.Size));frame.Save(Path.Combine(output,"portable-import-"+language+".png"));}
+                        action.PerformClick();Application.DoEvents();
+                        Verify(importDialog.DialogResult==DialogResult.OK,"actual "+language+" portable import requires separate explicit review action");
+                    }
+                }
+                File.WriteAllText(Path.Combine(output,"recovery-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual recovery and portable export/import dialogs; authenticated isolated snapshots; no automatic restore or Windows system writes",checks}));
                 return 0;
             }
             if(args.Length==2&&args[1]=="--performance-review")

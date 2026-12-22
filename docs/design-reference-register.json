@@ -3719,6 +3719,44 @@
       "validation": "P137 exact UI 381 PASS. P138 native failed at final reopened-owner assertion; first seven new recovery checks passed. Fixture explanation is inferred from source ordering, not proven prior state. P139 focused pending. Exact P140 CI pending.",
       "limitations": "No claim of corrected actual native result until exact rerun; no physical mixed-DPI or migration certification.",
       "assetRights": "Existing first-party test fixture."
+    },
+    {
+      "id": "R5-P141-PORTABLE-BACKUP-DIALOG",
+      "kind": "design",
+      "target": "Existing RecoveryHub encrypted export/import actual bilingual dialog and explicit existing restore review",
+      "paths": [
+        "src/UI/PortableSettingsBackupDialog.cs",
+        "src/UI/MainWindow.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        ".github/workflows/r5-workspace-review.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/2effd4762bb8a45d702ee0c61ad6aa5e08b5c7ea/src/UI/RecoverySnapshotReviewDialog.cs",
+          "type": "Existing actual themed native recovery review and confirmation owner",
+          "version": "2effd4762bb8a45d702ee0c61ad6aa5e08b5c7ea"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/2effd4762bb8a45d702ee0c61ad6aa5e08b5c7ea/src/Services/OpsisRecoveryHub.Portable.cs",
+          "type": "P139 authenticated portable staging backend, no live apply",
+          "version": "2effd4762bb8a45d702ee0c61ad6aa5e08b5c7ea"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/desktop/winforms/controls/how-to-create-a-password-text-box-with-the-windows-forms-textbox-control",
+          "type": "Microsoft native password masking guidance",
+          "version": "Reviewed 2026-12-22"
+        },
+        {
+          "url": "https://learn.microsoft.com/windows/apps/design/controls/dialogs-and-flyouts/dialogs",
+          "type": "Microsoft dialogs for explicit decisions and errors",
+          "version": "Reviewed 2026-12-22"
+        }
+      ],
+      "decisions": "Existing Recovery Hub gains two explicit actions. Actual native themed adaptive dialog selects existing/new snapshot and file, masked passphrase and confirmation on export, clears credentials before bounded worker operation, truthful indeterminate status and retry, prevents duplicate request, distinguishes encrypted external archive from plaintext local staging, explicit separate review button after authentication. Existing review/restore owner reused; no auto apply. Actual narrow EN/EL controls, real encrypted isolated fixture and captures.",
+      "validation": "P137 exact UI 381 PASS. P138 final native reopen failed after seven new checks; P140 corrective persisted-state fixture queued. P139 focused queued. Twenty new actual assertions authored; exact P141 CI pending.",
+      "limitations": "No independent crypto/security review, signed origin, incremental archive, real mixed DPI or cross-version migration certification. Import local staging unencrypted, trust source; password loss not recoverable. Worker is bounded but cannot be cancelled mid-publication.",
+      "assetRights": "Existing first-party native controls, no new art or dependency."
     }
   ]
 }

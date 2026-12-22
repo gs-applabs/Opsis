@@ -1,0 +1,193 @@
+using MotionDesk.Services;
+
+namespace MotionDesk.UI;
+
+/// <summary>Portable backup selection and authentication only; existing
+/// RecoverySnapshotReviewDialog and RecoveryHub remain the restore owner.</summary>
+internal sealed class PortableSettingsBackupDialog : AppDialog
+{
+    private sealed record Choice(string? Id,string Caption)
+    {
+        public override string ToString()=>Caption;
+    }
+    private static string T(string en,string el)=>MainWindow.StudioText(en,el);
+    internal OpsisRecoveryHub.SnapshotManifest? ImportedSnapshot {get;private set;}
+
+    internal PortableSettingsBackupDialog(bool importing,IReadOnlyList<OpsisRecoveryHub.SnapshotManifest>? snapshots=null)
+    {
+        Name="portable-backup-dialog";
+        Text=importing?T("Import encrypted backup","Εισαγωγή κρυπτογραφημένου backup"):
+            T("Export encrypted backup","Εξαγωγή κρυπτογραφημένου backup");
+        StartPosition=FormStartPosition.CenterParent;ClientSize=new Size(740,540);MinimumSize=new Size(590,480);
+        AutoScaleMode=AutoScaleMode.Dpi;ShowInTaskbar=false;MinimizeBox=false;MaximizeBox=false;
+        Font=UiTheme.FontBody;
+        bool hc=SystemInformation.HighContrast;
+        BackColor=hc?SystemColors.Window:UiTheme.PageBackground;
+        ForeColor=hc?SystemColors.WindowText:UiTheme.TextPrimary;
+        var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Padding=new Padding(12)};
+        body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        body.RowStyles.Add(new RowStyle(SizeType.Percent,100));body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var scroll=new Panel{Dock=DockStyle.Fill,AutoScroll=true,Name="portable-content"};
+        var content=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=1};
+        content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        var labels=new List<Label>();
+        Label Line(string name,string text,bool heading=false)
+        {
+            var label=new Label{Name=name,AutoSize=true,MaximumSize=new Size(680,0),Text=text,UseMnemonic=false,
+                Font=heading?UiTheme.FontHeading:UiTheme.FontBody,Margin=new Padding(3,5,3,3)};
+            labels.Add(label);return label;
+        }
+        void Add(Control control)
+        {
+            int row=content.RowCount++;
+            content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            content.Controls.Add(control,0,row);
+        }
+        Add(Line("portable-title",Text,true));
+        Add(Line("portable-scope",importing?
+            T("Only import backups you trust. Authentication stages an ordinary, unencrypted local snapshot; no settings are applied until you separately review and confirm the restore.",
+                "Εισήγαγε μόνο αντίγραφα που εμπιστεύεσαι. Ο έλεγχος δημιουργεί απλό, μη κρυπτογραφημένο τοπικό αντίγραφο· καμία ρύθμιση δεν εφαρμόζεται πριν από ξεχωριστό έλεγχο και επιβεβαίωση.") :
+            T("The exported file is encrypted. A new backup also creates an unencrypted local snapshot of saved settings. Keep the passphrase safely: it cannot be recovered. Existing archive files are never overwritten.",
+                "Το εξαγόμενο αρχείο κρυπτογραφείται. Νέο backup δημιουργεί επίσης μη κρυπτογραφημένο τοπικό αντίγραφο των αποθηκευμένων ρυθμίσεων. Φύλαξε τον κωδικό: δεν μπορεί να ανακτηθεί. Δεν αντικαθίστανται υπάρχοντα αρχεία backup.")));
+        var source=new ComboBox{Name="portable-source",DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill,
+            AccessibleName=T("Backup source","Πηγή αντιγράφου"),MaxDropDownItems=12};
+        if(!importing)
+        {
+            var sourceNote=Line("portable-source-note","");
+            Add(Line("portable-source-label",T("Backup source","Πηγή αντιγράφου")));
+            source.Items.Add(new Choice(null,T("Create a new local settings snapshot","Δημιουργία νέου τοπικού αντιγράφου")));
+            foreach(var item in snapshots??Array.Empty<OpsisRecoveryHub.SnapshotManifest>())
+                source.Items.Add(new Choice(item.Id,item.CreatedUtc.ToLocalTime().ToString("g")+" · "+item.Files.Count+" · "+item.Reason));
+            Add(source);Add(sourceNote);
+            source.SelectedIndexChanged+=(_,_)=>sourceNote.Text=source.SelectedItem is Choice choice&&choice.Id!=null
+                ?T("Selected ID: ","Επιλεγμένο ID: ")+choice.Id:T("Saved settings, DeskStrip and named workspaces.","Αποθηκευμένες ρυθμίσεις, DeskStrip και ονομασμένα Workspace Profiles.");
+            source.SelectedIndex=0;
+        }
+        Add(Line("portable-path-label",importing?T("Encrypted backup file","Κρυπτογραφημένο αρχείο backup"):T("New destination file","Νέο αρχείο προορισμού")));
+        var path=new TextBox{Name="portable-path",ReadOnly=true,Dock=DockStyle.Fill,
+            AccessibleName=importing?T("Backup file path","Διαδρομή αρχείου backup"):T("Destination path","Διαδρομή προορισμού")};
+        var browse=new Button{Name="portable-browse",Text=T("Browse…","Αναζήτηση…"),AutoSize=true};
+        var fileRow=new TableLayoutPanel{ColumnCount=2,RowCount=1,Dock=DockStyle.Fill,AutoSize=true,Margin=Padding.Empty};
+        fileRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));fileRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        fileRow.Controls.Add(path,0,0);fileRow.Controls.Add(browse,1,0);Add(fileRow);
+        string filter=T("OPSIS encrypted backup","Κρυπτογραφημένο backup OPSIS")+" (*.opsisbackup)|*.opsisbackup";
+        browse.Click+=(_,_) =>
+        {
+            if(importing)
+            {
+                using var picker=new OpenFileDialog{Filter=filter,CheckFileExists=true,Multiselect=false};
+                if(picker.ShowDialog(this)==DialogResult.OK)path.Text=picker.FileName;
+            }
+            else
+            {
+                using var picker=new SaveFileDialog{Filter=filter,DefaultExt="opsisbackup",AddExtension=true,
+                    CheckPathExists=true,OverwritePrompt=false,FileName="OPSIS-settings-"+DateTime.Now.ToString("yyyyMMdd")+".opsisbackup"};
+                if(picker.ShowDialog(this)==DialogResult.OK)path.Text=picker.FileName;
+            }
+        };
+        TextBox Password(string name,string accessible)=>new(){Name=name,Dock=DockStyle.Fill,
+            UseSystemPasswordChar=true,MaxLength=128,AccessibleName=accessible};
+        string passwordLabel=T("Passphrase (12–128 characters)","Κωδικός πρόσβασης (12–128 χαρακτήρες)");
+        var pass=Password("portable-password",passwordLabel);
+        var confirm=Password("portable-confirm",T("Repeat passphrase","Επανάληψη κωδικού"));
+        Add(Line("portable-password-label",passwordLabel));Add(pass);
+        if(!importing){Add(Line("portable-confirm-label",confirm.AccessibleName!));Add(confirm);}
+        var status=Line("portable-status",T("Choose a file and enter the passphrase.","Επίλεξε αρχείο και πληκτρολόγησε τον κωδικό."));
+        status.AccessibleName=T("Backup operation status","Κατάσταση αντιγράφου");
+        Add(status);
+        var progress=new ProgressBar{Name="portable-progress",Dock=DockStyle.Fill,Height=12,Style=ProgressBarStyle.Marquee,
+            MarqueeAnimationSpeed=0,Visible=false,AccessibleName=T("Backup operation in progress","Επεξεργασία αντιγράφου")};
+        Add(progress);
+        var footer=new FlowLayoutPanel{Name="portable-footer",Dock=DockStyle.Fill,AutoSize=true,
+            AutoSizeMode=AutoSizeMode.GrowAndShrink,FlowDirection=FlowDirection.RightToLeft,WrapContents=true};
+        var close=new Button{Name="portable-close",Text=T("Cancel","Ακύρωση"),AutoSize=true,DialogResult=DialogResult.Cancel};
+        var action=new Button{Name="portable-action",AutoSize=true,Enabled=false,
+            Text=importing?T("Authenticate and stage","Έλεγχος και εισαγωγή"):T("Export encrypted file","Εξαγωγή κρυπτογραφημένου αρχείου")};
+        footer.Controls.Add(close);footer.Controls.Add(action);
+        scroll.Controls.Add(content);body.Controls.Add(scroll,0,0);body.Controls.Add(footer,0,1);Controls.Add(body);
+        CancelButton=close;
+        bool busy=false,completed=false;
+        void Status(string text){status.Text=text;status.AccessibleDescription=text;}
+        void Fit()
+        {
+            int width=Math.Max(180,scroll.ClientSize.Width-SystemInformation.VerticalScrollBarWidth-12);
+            foreach(var label in labels)label.MaximumSize=new Size(width,0);
+        }
+        scroll.ClientSizeChanged+=(_,_)=>Fit();Shown+=(_,_)=>Fit();
+        bool Ready()=>!string.IsNullOrWhiteSpace(path.Text)&&
+            Path.GetExtension(path.Text).Equals(OpsisRecoveryHub.PortableBackupExtension,StringComparison.OrdinalIgnoreCase)&&
+            OpsisRecoveryHub.ValidPortablePassword(pass.Text)&&(importing||pass.Text==confirm.Text)&&
+            (importing||source.SelectedItem is Choice);
+        void ValidateInputs()
+        {
+            if(busy||completed)return;
+            action.Enabled=Ready();
+            if(!importing&&confirm.TextLength>0&&pass.Text!=confirm.Text)
+                Status(T("Passphrases do not match.","Οι κωδικοί δεν συμφωνούν."));
+            else Status(T("Choose a file and enter the passphrase.","Επίλεξε αρχείο και πληκτρολόγησε τον κωδικό."));
+        }
+        path.TextChanged+=(_,_)=>ValidateInputs();pass.TextChanged+=(_,_)=>ValidateInputs();
+        if(!importing){confirm.TextChanged+=(_,_)=>ValidateInputs();source.SelectedIndexChanged+=(_,_)=>ValidateInputs();}
+        void SetBusy(bool value)
+        {
+            busy=value;progress.Visible=value;progress.MarqueeAnimationSpeed=value?30:0;
+            browse.Enabled=pass.Enabled=close.Enabled=!value&&!completed;
+            if(!importing){source.Enabled=confirm.Enabled=!value&&!completed;}
+            if(completed)close.Enabled=true;
+            action.Enabled=!value&&(completed?importing:Ready());
+        }
+        FormClosing+=(_,e)=>{if(busy&&e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
+        action.Click+=async(_,_) =>
+        {
+            if(busy)return;
+            if(completed)
+            {
+                if(importing&&ImportedSnapshot!=null){DialogResult=DialogResult.OK;Close();}
+                return;
+            }
+            if(!Ready())return;
+            string file=path.Text,secret=pass.Text;
+            string? id=(source.SelectedItem as Choice)?.Id;
+            SetBusy(true);
+            pass.Clear();if(!importing)confirm.Clear();
+            Status(T("Authenticating and verifying files…","Έλεγχος κωδικού και ακεραιότητας αρχείων…"));
+            try
+            {
+                var result=await Task.Run(()=>
+                {
+                    if(importing)return OpsisRecoveryHub.ImportEncryptedSnapshot(file,secret);
+                    if(File.Exists(file)||Directory.Exists(file))throw new IOException("Destination already exists.");
+                    var snapshot=id==null?OpsisRecoveryHub.SnapshotManualSettings():null;
+                    OpsisRecoveryHub.ExportEncryptedSnapshot(id??snapshot!.Id,file,secret);
+                    return snapshot;
+                });
+                if(IsDisposed||Disposing)return;
+                completed=true;
+                close.Text=T("Close","Κλείσιμο");
+                if(importing)
+                {
+                    ImportedSnapshot=result;
+                    action.Text=T("Review imported snapshot","Έλεγχος εισαχθέντος αντιγράφου");
+                    Status(T("Authenticated; staged locally. No settings have been applied. Files: ","Επαληθεύτηκε και αποθηκεύτηκε τοπικά. Δεν εφαρμόστηκαν ρυθμίσεις. Αρχεία: ")+result!.Files.Count);
+                }
+                else Status(T("Encrypted file exported. Keep the passphrase separately.","Το κρυπτογραφημένο αρχείο εξήχθη. Φύλαξε τον κωδικό χωριστά."));
+            }
+            catch(Exception ex)
+            {
+                if(IsDisposed||Disposing)return;
+                Status(ex is InvalidDataException&&importing?
+                    T("Could not authenticate or validate this backup. Check the passphrase and file.","Αποτυχία ελέγχου αντιγράφου. Έλεγξε τον κωδικό και το αρχείο."):
+                    ex is IOException||ex is UnauthorizedAccessException?
+                    T("File operation failed. Choose an accessible new destination or check the source.","Αποτυχία αρχείου. Έλεγξε την πηγή ή επίλεξε νέο προσβάσιμο προορισμό."):
+                    T("Backup operation failed. No live settings were restored.","Η διαδικασία απέτυχε. Δεν επαναφέρθηκαν ενεργές ρυθμίσεις."));
+            }
+            finally
+            {
+                secret="";
+                if(!IsDisposed&&!Disposing)SetBusy(false);
+            }
+        };
+        Disposed+=(_,_)=>{if(importing){source.Dispose();confirm.Dispose();}};
+        ValidateInputs();
+    }
+}
