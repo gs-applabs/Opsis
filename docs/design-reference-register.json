@@ -4060,6 +4060,32 @@
       "validation": "P148 9/12 workflows succeeded, installer and resource failed preflight, Containers 2022 smoke failed while 2025 soak running. Core exact passed including 840-file QA payload identity; P149 paired same-harness run started and UI queued. Exact P150 rerun pending.",
       "limitations": "No real upgrade or Windows 2022 recovery certification yet. Windows 2022 is not a supported installed product. QA payload identity is not physical acceptance.",
       "assetRights": "Existing first-party source and approved intro bytes unchanged."
+    },
+    {
+      "id": "R5-P151-INSTALLER-WORKFLOW-LITERAL-CORRECTION",
+      "kind": "nonvisual",
+      "reason": "Correct malformed workflow text from P150 edit; no shipping or visual change.",
+      "target": "Existing actual installer upgrade gate",
+      "paths": [
+        ".github/workflows/3750-installer-upgrade.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51004822346",
+          "type": "P150 workflow rejected before any job",
+          "version": "332c1a353e871516caabb00ea90d2ad317ce4e1a"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/37fd16b78e14e8fa0350b479bce91c83d9929958/.github/workflows/3750-installer-upgrade.yml",
+          "type": "Original valid workflow text",
+          "version": "37fd16b78e14e8fa0350b479bce91c83d9929958"
+        }
+      ],
+      "decisions": "Restore original valid workflow text and replace only the single digest assignment with unique XPath node selection using literal substitution; verify unchanged regex and exactly one artifact stanza before commit.",
+      "validation": "P150 workflow rejected with zero jobs. Source checked for single unchanged regex and artifact block; P151 exact run pending.",
+      "limitations": "No actual upgrade certification yet.",
+      "assetRights": "Existing first-party CI and approved assets unchanged."
     }
   ]
 }

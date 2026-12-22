@@ -76,25 +76,7 @@ jobs:
           $digestNodes = @($intro.SelectNodes('/Project/PropertyGroup/OpsisIntroSha256'))
           if ($digestNodes.Count -ne 1) { throw 'Expected exactly one approved intro SHA256 node' }
           $introSource = $digestNodes[0].InnerText.Trim()
-          if ($introSource -notmatch '^[a-fA-F0-9]{64}
-          if ((Get-FileHash tools/intro/r5/intro.mp4 -Algorithm SHA256).Hash -ne $introSource) { throw 'Authored intro master differs from approved digest' }
-          if ((Get-FileHash publish/assets/intro/intro.mp4 -Algorithm SHA256).Hash -ne $introSource) { throw 'Published intro differs from exact source' }
-          & tests/integration/Test-InstallerUpgradeMatrix.ps1 -CandidateSetup $candidate -PublishDirectory publish -PreviousSetup $baseline -PreviousVersion '3.0.0.3600' -CandidateVersion '3.6.0.3800' -ExpectedIntroSha256 $introSource -EvidenceDirectory Output/upgrade-evidence
-          $r = Get-Content Output/upgrade-evidence/matrix-3.0.0.3600.json -Raw | ConvertFrom-Json
-          if ((Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash.ToLowerInvariant() -ne $candidateHash -or $r.candidateSetupSha256 -ne $candidateHash) { throw 'Candidate installer bytes changed or matrix identity differs' }
-          if (!$r.passed -or $r.rollback -ne 'pass' -or $r.killedSetupRecovery -ne 'pass' -or $r.upgrade -ne 'pass' -or $r.settings -ne 'pass' -or $r.uninstall -ne 'pass') { throw 'Upgrade evidence incomplete' }
-          [ordered]@{
-            schema=1; source=(git rev-parse HEAD).Trim(); baselineSource=(git -C _compat/prior3600 rev-parse HEAD).Trim()
-            os=$env:RUNNER_OS; candidateVersion=$r.candidateVersion; baselineVersion=$r.previousVersion
-            scope='Exact-source VM upgrade only; intro checked against existing approved master digest; no distribution or physical AMD certification'
-          } | ConvertTo-Json | Set-Content Output/upgrade-evidence/source-identities.json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: installer-upgrade-3800-${{ matrix.os }}
-          path: Output/upgrade-evidence/**
-          if-no-files-found: warn
-) { throw 'Missing approved intro SHA256' }
+          if ($introSource -notmatch '^[a-fA-F0-9]{64}$') { throw 'Missing approved intro SHA256' }
           if ((Get-FileHash tools/intro/r5/intro.mp4 -Algorithm SHA256).Hash -ne $introSource) { throw 'Authored intro master differs from approved digest' }
           if ((Get-FileHash publish/assets/intro/intro.mp4 -Algorithm SHA256).Hash -ne $introSource) { throw 'Published intro differs from exact source' }
           & tests/integration/Test-InstallerUpgradeMatrix.ps1 -CandidateSetup $candidate -PublishDirectory publish -PreviousSetup $baseline -PreviousVersion '3.0.0.3600' -CandidateVersion '3.6.0.3800' -ExpectedIntroSha256 $introSource -EvidenceDirectory Output/upgrade-evidence
