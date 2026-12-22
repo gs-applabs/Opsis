@@ -4612,6 +4612,39 @@
       "validation": "Prior PASS64 Media packaged actual eleven shader checks passed. Producer focused 360-case mock and actual isolated GLES3.2 1280x720 branches 4/4 passed, branch FNV-1a 474366bb. Full combined program WebView2 and installed acceptance pending.",
       "limitations": "Not a physical GPU/endpoint test, not aesthetic superiority, no new mode IDs.",
       "assetRights": "Original first-party mathematical shader and prior MIT source."
+    },
+    {
+      "id": "R5-MED-SPECTRUM-P66-DIAGNOSTIC-ADAPTER-20261222",
+      "kind": "nonvisual",
+      "reason": "Correct actual failed native evidence adapter, no scene, palette, composition, preset ID or product UI redesign.",
+      "target": "Existing actual WallpaperMusicSurface wrapper and WebView2 test",
+      "paths": [
+        "src/Music/WallpaperMusicSurface.cs",
+        "tests/weather-spatial/MusicVisualEvidence.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51150873455",
+          "type": "Exact PASS64 Windows 2022 and 2025 capture failure: JSON null at MusicVisualEvidence.cs line 104",
+          "version": "e39a03d5c03215fd490187efe578ac858275fa6c"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/08882374ada5e7473cbd0f4563f3218c11858c59/src/Music/WallpaperMusicSurface.cs",
+          "type": "Source inspection: actual wrapper exports draw/reset/status but lacks diagnostics",
+          "version": "08882374ada5e7473cbd0f4563f3218c11858c59"
+        },
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/actions/runs/51150713486",
+          "type": "PASS64 actual Media Suite native success, 757/757 unit and exact creative atlas",
+          "version": "cea6d786e9154b87ccd6624b0ef4bc3c25b63a94"
+        }
+      ],
+      "decisions": "Forward existing bounded diagnostics method through the real compiled wrapper; assert method at native setup and reject null sample with precise mode and JSON. Do not mask exceptions or relax actual shader/stereo/pixel gate.",
+      "validation": "Observed both real WebView jobs fail null sample after PASS64 diagnostic call; inspected exact wrapper mismatch. Media Suite actual packaged eleven shader checks and native PASS. Current fixed CI pending.",
+      "limitations": "No new actual WebView2 or installed certification yet; physical GPU and aesthetic acceptance unchanged.",
+      "assetRights": "Existing first-party MIT source; no new assets."
     }
   ]
 }

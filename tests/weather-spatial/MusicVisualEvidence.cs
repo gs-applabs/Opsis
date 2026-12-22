@@ -61,7 +61,7 @@ internal static class MusicVisualEvidence
         var expected=JsonSerializer.Serialize(Modes);
         var setup=await core.ExecuteScriptAsync("""
             (() => {
-              if(JSON.stringify(OpsisSharedVisualizers.modes)!==JSON.stringify(EXPECTED) || !window.opsisMusicPainter || document.querySelectorAll('#opsisMusicVisualizer').length!==1)return {modes:OpsisSharedVisualizers.modes,painter:!!window.opsisMusicPainter,canvasCount:document.querySelectorAll('#opsisMusicVisualizer').length};
+              if(JSON.stringify(OpsisSharedVisualizers.modes)!==JSON.stringify(EXPECTED) || !window.opsisMusicPainter || typeof window.opsisSuiteVisualizer?.diagnostics!=='function' || document.querySelectorAll('#opsisMusicVisualizer').length!==1)return {modes:OpsisSharedVisualizers.modes,painter:!!window.opsisMusicPainter,canvasCount:document.querySelectorAll('#opsisMusicVisualizer').length};
               cfg.mode='Waves';isPaused=false;
               const wx=document.getElementById('wxInfo');if(wx)wx.style.display='none';
               const encode=a=>btoa(String.fromCharCode(...a));
@@ -101,7 +101,8 @@ internal static class MusicVisualEvidence
         {
             var json=await core.ExecuteScriptAsync("opsisMusicEvidence.run("+JsonSerializer.Serialize(mode)+")").WaitAsync(TimeSpan.FromSeconds(30));
             using var parsed=JsonDocument.Parse(json);var root=parsed.RootElement;
-            var sample=root.GetProperty("sample");
+            if(root.ValueKind!=JsonValueKind.Object||!root.TryGetProperty("sample",out var sample)||sample.ValueKind!=JsonValueKind.Object)
+                throw new InvalidOperationException("Actual overlay sample missing for "+mode+": "+json);
             if(!root.GetProperty("result").GetBoolean()||!root.GetProperty("visible").GetBoolean()||
                 !root.GetProperty("pointerTransparent").GetBoolean()||sample.GetProperty("mode").GetString()!=mode||
                 !sample.GetProperty("result").GetBoolean()||sample.GetProperty("visible").GetInt32()<=0||
