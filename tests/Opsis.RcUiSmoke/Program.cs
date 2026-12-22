@@ -371,6 +371,9 @@ internal static class Program
                             "actual "+language+" portable export completes real authenticated file");
                         var footer=AllControls(export).Single(x=>x.Name=="portable-footer");
                         Verify(footer.ClientRectangle.Contains(action.Bounds),"actual "+language+" portable export narrow footer contains action");
+                        Verify(status.Parent!=AllControls(export).Single(x=>x.Name=="portable-content")&&
+                            status.Parent!.ClientRectangle.Contains(status.Bounds)&&status.Bottom<=footer.Top,
+                            "actual "+language+" portable result stays outside editor scroll above footer");
                         using(var frame=new Bitmap(export.Width,export.Height)){export.DrawToBitmap(frame,new Rectangle(Point.Empty,export.Size));frame.Save(Path.Combine(output,"portable-export-"+language+".png"));}
                         export.Close();
                     }
@@ -387,8 +390,13 @@ internal static class Program
                         pathBox.Text=uiArchive;pass.Text="Wrong fixture passphrase";action.PerformClick();
                         Verify(PumpUntil(()=>status.Text.Contains(language=="el"?"Αποτυχία ελέγχου":"Could not authenticate"))&&importDialog.ImportedSnapshot==null&&!action.Enabled&&pass.TextLength==0,
                             "actual "+language+" portable import wrong passphrase leaves retryable state");
-                        pass.Text=backupPassword;action.PerformClick();
-                        Verify(PumpUntil(()=>importDialog.ImportedSnapshot!=null&&action.Enabled)&&
+                        pass.Text=backupPassword;Application.DoEvents();
+                        Console.WriteLine($"TRACE portable retry {language}: action={action.Enabled}, visible={action.Visible}, passEnabled={pass.Enabled}, pathPresent={pathBox.TextLength>0}, dialog={importDialog.DialogResult}");
+                        Verify(action.Enabled&&pass.Enabled&&action.Visible,"actual "+language+" portable import re-enables explicit retry after new input");
+                        action.PerformClick();
+                        bool staged=PumpUntil(()=>importDialog.ImportedSnapshot!=null&&action.Enabled);
+                        Console.WriteLine($"TRACE portable staged {language}: staged={staged}, snapshot={importDialog.ImportedSnapshot!=null}, action={action.Enabled}, status={status.Text}, dialog={importDialog.DialogResult}");
+                        Verify(staged&&
                             importDialog.DialogResult!=DialogResult.OK&&File.ReadAllBytes(named).SequenceEqual(namedBefore)&&
                             status.Text.Contains(language=="el"?"Δεν εφαρμόστηκαν":"No settings have been applied"),
                             "actual "+language+" portable import stages without automatic restore or review consent");

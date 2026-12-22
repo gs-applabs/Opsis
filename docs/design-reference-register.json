@@ -3783,6 +3783,37 @@
       "validation": "P139 exact 394/394 UI and 26/26 Node. P140 compilation failed CS0136; P141 native failed; P141 UI compiling. P142 exact rerun pending.",
       "limitations": "Native reopen remains unverified; no physical acceptance.",
       "assetRights": "Existing first-party tests."
+    },
+    {
+      "id": "R5-P143-PORTABLE-RETRY-AND-FIXED-STATUS",
+      "kind": "design",
+      "target": "Existing encrypted backup dialog fixed visible status, retry readiness and safe diagnostics",
+      "paths": [
+        "src/UI/PortableSettingsBackupDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50995775509/job/157436800025",
+          "type": "Exact P141 UI failure after eight new English checks; retry staging timed out",
+          "version": "3383b5b669f310695b5ae1f376fd6632a3722469"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50995775509/artifacts/17521056833",
+          "type": "Actual English export screenshot reviewed: success status below scroll, footer visible",
+          "version": "P141"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/87679c2ef26ef4c1733712e9e929da96d9f655d6/src/UI/PortableSettingsBackupDialog.cs",
+          "type": "Existing busy/readiness and layout source",
+          "version": "87679c2ef26ef4c1733712e9e929da96d9f655d6"
+        }
+      ],
+      "decisions": "Keep status and progress outside scroll; protect readiness from reentrant validation while enabling editors, allow explicit button without implicit validation, focus password after failed operation. Preserve failed staging assertion, add explicit retry readiness and fixed status checks plus sanitized diagnostic trace.",
+      "validation": "P139 exact 394 UI and 26 Node PASS. P141 exact 402 PASS lines then failure at retry. Four new actual checks authored; exact P143 pending.",
+      "limitations": "Root cause of prior retry is not proven. No new UI certification until exact rerun; no password/path/content logs, physical DPI or external security audit.",
+      "assetRights": "Existing first-party native controls."
     }
   ]
 }

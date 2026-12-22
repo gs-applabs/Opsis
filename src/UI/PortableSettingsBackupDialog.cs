@@ -24,9 +24,12 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
         bool hc=SystemInformation.HighContrast;
         BackColor=hc?SystemColors.Window:UiTheme.PageBackground;
         ForeColor=hc?SystemColors.WindowText:UiTheme.TextPrimary;
-        var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Padding=new Padding(12)};
+        var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=4,Padding=new Padding(12)};
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        body.RowStyles.Add(new RowStyle(SizeType.Percent,100));body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        body.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var scroll=new Panel{Dock=DockStyle.Fill,AutoScroll=true,Name="portable-content"};
         var content=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=1};
         content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
@@ -94,17 +97,18 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
         if(!importing){Add(Line("portable-confirm-label",confirm.AccessibleName!));Add(confirm);}
         var status=Line("portable-status",T("Choose a file and enter the passphrase.","Επίλεξε αρχείο και πληκτρολόγησε τον κωδικό."));
         status.AccessibleName=T("Backup operation status","Κατάσταση αντιγράφου");
-        Add(status);
+        // Result/status remains outside the scrollable editor at every size.
+        status.Margin=new Padding(3,8,3,5);
         var progress=new ProgressBar{Name="portable-progress",Dock=DockStyle.Fill,Height=12,Style=ProgressBarStyle.Marquee,
             MarqueeAnimationSpeed=0,Visible=false,AccessibleName=T("Backup operation in progress","Επεξεργασία αντιγράφου")};
-        Add(progress);
         var footer=new FlowLayoutPanel{Name="portable-footer",Dock=DockStyle.Fill,AutoSize=true,
             AutoSizeMode=AutoSizeMode.GrowAndShrink,FlowDirection=FlowDirection.RightToLeft,WrapContents=true};
         var close=new Button{Name="portable-close",Text=T("Cancel","Ακύρωση"),AutoSize=true,DialogResult=DialogResult.Cancel};
-        var action=new Button{Name="portable-action",AutoSize=true,Enabled=false,
+        var action=new Button{Name="portable-action",AutoSize=true,Enabled=false,CausesValidation=false,
             Text=importing?T("Authenticate and stage","Έλεγχος και εισαγωγή"):T("Export encrypted file","Εξαγωγή κρυπτογραφημένου αρχείου")};
         footer.Controls.Add(close);footer.Controls.Add(action);
-        scroll.Controls.Add(content);body.Controls.Add(scroll,0,0);body.Controls.Add(footer,0,1);Controls.Add(body);
+        scroll.Controls.Add(content);body.Controls.Add(scroll,0,0);
+        body.Controls.Add(status,0,1);body.Controls.Add(progress,0,2);body.Controls.Add(footer,0,3);Controls.Add(body);
         CancelButton=close;
         bool busy=false,completed=false;
         void Status(string text){status.Text=text;status.AccessibleDescription=text;}
@@ -130,10 +134,14 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
         if(!importing){confirm.TextChanged+=(_,_)=>ValidateInputs();source.SelectedIndexChanged+=(_,_)=>ValidateInputs();}
         void SetBusy(bool value)
         {
-            busy=value;progress.Visible=value;progress.MarqueeAnimationSpeed=value?30:0;
-            browse.Enabled=pass.Enabled=close.Enabled=!value&&!completed;
+            // Keep reentrant TextChanged/validation events suppressed until
+            // every editor and button has reached the new state.
+            busy=true;action.Enabled=false;
+            progress.Visible=value;progress.MarqueeAnimationSpeed=value?30:0;
+            browse.Enabled=pass.Enabled=!value&&!completed;
+            close.Enabled=!value;
             if(!importing){source.Enabled=confirm.Enabled=!value&&!completed;}
-            if(completed)close.Enabled=true;
+            busy=value;
             action.Enabled=!value&&(completed?importing:Ready());
         }
         FormClosing+=(_,e)=>{if(busy&&e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
@@ -175,6 +183,8 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
             catch(Exception ex)
             {
                 if(IsDisposed||Disposing)return;
+                // Do not log paths, passwords or decrypted content.
+                RotatingLogger.Write("Portable backup operation failed: "+ex.GetType().Name);
                 Status(ex is InvalidDataException&&importing?
                     T("Could not authenticate or validate this backup. Check the passphrase and file.","Αποτυχία ελέγχου αντιγράφου. Έλεγξε τον κωδικό και το αρχείο."):
                     ex is IOException||ex is UnauthorizedAccessException?
@@ -184,7 +194,11 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
             finally
             {
                 secret="";
-                if(!IsDisposed&&!Disposing)SetBusy(false);
+                if(!IsDisposed&&!Disposing)
+                {
+                    SetBusy(false);
+                    if(!completed&&pass.CanFocus)pass.Focus();
+                }
             }
         };
         Disposed+=(_,_)=>{if(importing){source.Dispose();confirm.Dispose();}};
