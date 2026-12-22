@@ -155,6 +155,15 @@ internal static class Program
             }
             if(args.Length==2&&args[1]=="--audio-review")
             {
+                Verify(VirtualWorkspaces.IsNativePanelKey(0x41)&&VirtualWorkspaces.IsNativePanelKey(0x42)&&VirtualWorkspaces.IsNativePanelKey(0x4E)&&!VirtualWorkspaces.IsNativePanelKey(0x44),"native panel routing restricted to existing three shortcuts");
+                Verify(VirtualWorkspaces.NativePanelAllowed(true,false,false,false,false,false,false,false),"native panel explicit local admission");
+                Verify(!VirtualWorkspaces.NativePanelAllowed(false,false,false,false,false,false,false,false)&&!VirtualWorkspaces.NativePanelAllowed(true,true,false,false,false,false,false,false),"native panel unsupported and fixture denied");
+                Verify(!VirtualWorkspaces.NativePanelAllowed(true,false,true,false,false,false,false,false)&&!VirtualWorkspaces.NativePanelAllowed(true,false,false,true,false,false,false,false)&&!VirtualWorkspaces.NativePanelAllowed(true,false,false,false,true,false,false,false),"native panel shutdown safe mode and compatibility hold denied");
+                Verify(!VirtualWorkspaces.NativePanelAllowed(true,false,false,false,false,true,false,false)&&!VirtualWorkspaces.NativePanelAllowed(true,false,false,false,false,false,true,false)&&!VirtualWorkspaces.NativePanelAllowed(true,false,false,false,false,false,false,true),"native panel lock remote and held keys denied");
+                var chord=VirtualWorkspaces.PanelChord(0x4E);
+                Verify(chord.Length==4&&chord[0]==((ushort)0x5B,false)&&chord[1]==((ushort)0x4E,false)&&chord[2]==((ushort)0x4E,true)&&chord[3]==((ushort)0x5B,true),"notification chord balanced native events");
+                Verify(VirtualWorkspaces.PanelChord(0x44).Length==0&&VirtualWorkspaces.ReleasePanelPrefix(0x44,2).Length==0,"native panel unknown command not synthesized");
+                Verify(VirtualWorkspaces.ReleasePanelPrefix(0x4E,0).Length==0&&VirtualWorkspaces.ReleasePanelPrefix(0x4E,4).Length==0&&VirtualWorkspaces.ReleasePanelPrefix(0x4E,2).SequenceEqual(chord.Skip(2)),"native panel partial cleanup only accepted prefix");
                 Verify(SystemControlService.ValidVolume(0)&&SystemControlService.ValidVolume(1)&&SystemControlService.ValidVolume(.42f),"audio snapshot accepts finite endpoint boundaries");
                 Verify(!SystemControlService.ValidVolume(float.NaN)&&!SystemControlService.ValidVolume(float.PositiveInfinity)&&!SystemControlService.ValidVolume(-.01f)&&!SystemControlService.ValidVolume(1.01f),"audio snapshot rejects invalid device values");
                 var audioReading = new SystemControlService.AudioReading("fixture-audio",.42f,false);
@@ -199,11 +208,27 @@ internal static class Program
                     Verify(refresh.Text.Contains("Discard")&&refresh.AccessibleName.Contains("refresh"),key+" explicit discard label for pending changes");
                     apply.PerformClick();Application.DoEvents();
                     Verify(apply.Enabled&&feedback.Text.Contains("Not applied"),key+" fixture Apply cannot change native audio");
+                    if(quick)
+                    {
+                        var notice=(Button)Find("quick-settings-notifications");
+                        notice.PerformClick();Application.DoEvents();
+                        Verify(!audio.IsDisposed&&apply.Enabled&&Find("quick-settings-native-status").Text.Contains("discard")&&feedback.Text.Contains("Not applied"),"quick settings notification request preserves pending audio draft");
+                        using var frame=new Bitmap(audio.Width,audio.Height);
+                        audio.DrawToBitmap(frame,new Rectangle(Point.Empty,audio.Size));frame.Save(Path.Combine(output,"quick-settings-notification-draft.png"));
+                    }
                     using(var frame=new Bitmap(audio.Width,audio.Height)){audio.DrawToBitmap(frame,new Rectangle(Point.Empty,audio.Size));frame.Save(Path.Combine(output,key+"-pending.png"));}
                     state=state with{Id="fixture-replaced",Volume=.31f,Muted=false};
                     refresh.PerformClick();Application.DoEvents();
                     Verify(slider.Value==31&&!mute.Checked&&!apply.Enabled&&percent.Text=="31%",key+" explicit refresh discards stale draft");
                     Verify(refresh.Text.Contains("Refresh"),key+" refresh label restored after draft");
+                    if(quick)
+                    {
+                        ((Button)Find("quick-settings-native-panel")).PerformClick();Application.DoEvents();
+                        Verify(!audio.IsDisposed&&!apply.Enabled&&Find("quick-settings-native-status").Text.Contains("fixture"),"quick settings fixture cannot send native input");
+                        Verify(feedback.Text.Contains("Current"),"quick settings separate native status does not overwrite audio readback");
+                        using var frame=new Bitmap(audio.Width,audio.Height);
+                        audio.DrawToBitmap(frame,new Rectangle(Point.Empty,audio.Size));frame.Save(Path.Combine(output,"quick-settings-native-unavailable.png"));
+                    }
                     Verify(!device.Bounds.IntersectsWith(feedback.Bounds)&&!Find("audio-actions").Bounds.IntersectsWith(feedback.Bounds),key+" distinct status and footer layout");
                     if(quick)
                     {

@@ -130,15 +130,31 @@ internal sealed class OpsisVolumeFlyout : Form
                 plan.Text=active==null?"Power plan unknown / Άγνωστο σχέδιο ενέργειας":"Power / Ενέργεια: "+active.Name;
                 foreach(var label in new[]{battery,network,brightness,plan})label.AccessibleName=label.Text;
             }
-            shortcuts.Controls.AddRange(new Control[]{battery,network,brightness,plan,links});
+            var shortcutStatus = new Label { Name="quick-settings-native-status", AutoSize=true,
+                Margin=new Padding(6),MaximumSize=new Size(390,0),
+                Text="Windows shortcuts / Συντομεύσεις Windows" };
+            shortcutStatus.AccessibleName="Windows shortcut status / Κατάσταση συντομεύσεων Windows";
+            shortcuts.Controls.AddRange(new Control[]{battery,network,brightness,plan,shortcutStatus,links});
+            void ShortcutFeedback(string text)
+            {
+                shortcutStatus.Text=text;
+                shortcutStatus.AccessibleDescription=text;
+            }
             void Link(string text, string uri)
             {
                 var button = new Button { Text = text, AutoSize = true };
                 button.Click += (_, _) =>
                 {
-                    if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return;
-                    try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri) { UseShellExecute = true }); }
-                    catch (Exception ex) { _feedback.Text = "Settings unavailable / Μη διαθέσιμες ρυθμίσεις: " + ex.Message; }
+                    if (_readFixture != null || RuntimeSessionPolicy.IsTerminating || SafeModeService.IsSafeMode ||
+                        WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold ||
+                        AppActivity.Snapshot.Locked || AppActivity.Snapshot.Remote)
+                    { ShortcutFeedback("Settings request unavailable / Μη διαθέσιμο αίτημα ρυθμίσεων"); return; }
+                    try
+                    {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri) { UseShellExecute = true });
+                        ShortcutFeedback("Settings requested / Ζητήθηκε άνοιγμα ρυθμίσεων");
+                    }
+                    catch (Exception) { ShortcutFeedback("Settings unavailable / Μη διαθέσιμες ρυθμίσεις"); }
                 };
                 if(spectrum)SpectrumShellStyle.ApplyButton(button,palette,false);
                 links.Controls.Add(button);
@@ -154,24 +170,30 @@ internal sealed class OpsisVolumeFlyout : Form
             Link("Lock screen / Spotlight", "ms-settings:lockscreen");
             Link("Start / Έναρξη", "ms-settings:personalization-start");
             Link("Taskbar / Γραμμή εργασιών", "ms-settings:taskbar");
-            var native = new Button { Text = "Windows Quick Settings", AutoSize = true };
-            native.Click += (_, _) =>
+            void NativeButton(string id,string label,Func<bool> request)
             {
-                if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return;
-                try { WindowsUpdateGuard.RequireNativeWrite(); VirtualWorkspaces.OpenQuickSettings(); Close(); }
-                catch (Exception ex) { if (!IsDisposed) _feedback.Text=ex.Message; }
-            };
-            if(spectrum)SpectrumShellStyle.ApplyButton(native,palette,false);
-            links.Controls.Add(native);
-            var notifications = new Button { Text = "Windows Notifications / Ειδοποιήσεις Windows", AutoSize = true };
-            notifications.Click += (_, _) =>
-            {
-                if (SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold) return;
-                try { WindowsUpdateGuard.RequireNativeWrite(); VirtualWorkspaces.OpenNotifications(); Close(); }
-                catch (Exception ex) { if (!IsDisposed) _feedback.Text=ex.Message; }
-            };
-            if(spectrum)SpectrumShellStyle.ApplyButton(notifications,palette,false);
-            links.Controls.Add(notifications);
+                var button=new Button{Name=id,Text=label,AutoSize=true};
+                button.AccessibleName=label;
+                button.Click+=(_,_) =>
+                {
+                    if(_apply.Enabled)
+                    {
+                        ShortcutFeedback("Apply or discard audio edits first / Εφαρμογή ή απόρριψη αλλαγών ήχου πρώτα");
+                        return;
+                    }
+                    if(_readFixture!=null)
+                    {
+                        ShortcutFeedback("Native request unavailable in fixture / Μη διαθέσιμο αίτημα στη δοκιμή");
+                        return;
+                    }
+                    if(request()) Close();
+                    else ShortcutFeedback("Windows request not confirmed / Μη επιβεβαιωμένο αίτημα Windows");
+                };
+                if(spectrum)SpectrumShellStyle.ApplyButton(button,palette,false);
+                links.Controls.Add(button);
+            }
+            NativeButton("quick-settings-native-panel","Windows Quick Settings",VirtualWorkspaces.OpenQuickSettings);
+            NativeButton("quick-settings-notifications","Windows Notifications / Ειδοποιήσεις Windows",VirtualWorkspaces.OpenNotifications);
             shortcuts.Name = "quick-settings-shortcuts";
             root.Controls.Add(shortcuts,0,4);
             Shown += (_, _) => RefreshPower();

@@ -454,7 +454,12 @@ internal sealed class ReplacementTaskbar : Form
         _windowsTrayUntil=Environment.TickCount64+10000;
         DesktopLauncher.CloseStart();
         foreach(var bar in Bars.Values) bar.Hide();
-        VirtualWorkspaces.OpenSystemTray();
+        if(!VirtualWorkspaces.OpenSystemTray())
+        {
+            _windowsTrayUntil=0;
+            RefreshBars();
+            RotatingLogger.Write("Windows notification area request not confirmed.");
+        }
     }
 
     private static void OpenSettings(string uri)
@@ -470,11 +475,18 @@ internal sealed class ReplacementTaskbar : Form
         {
             case "Task view": VirtualWorkspaces.OpenTaskView(); break;
             case "DeskFlip": DeskFlipEngine.Show(); break;
-            case "Notifications": VirtualWorkspaces.OpenNotifications(); break;
-            case "Quick settings": VirtualWorkspaces.OpenQuickSettings(); break;
+            case "Notifications":
+                if(!VirtualWorkspaces.OpenNotifications())RotatingLogger.Write("Windows notifications request not confirmed.");
+                break;
+            case "Quick settings":
+                if(!VirtualWorkspaces.OpenQuickSettings())RotatingLogger.Write("Windows Quick Settings request not confirmed.");
+                break;
             case "Opsis Quick settings": OpsisVolumeFlyout.Open(Bounds, "Large", quickSettings: true); break;
             case "Volume":
-                if (_visual.VolumeStyle == "Windows") VirtualWorkspaces.OpenQuickSettings();
+                if (_visual.VolumeStyle == "Windows")
+                {
+                    if(!VirtualWorkspaces.OpenQuickSettings())RotatingLogger.Write("Windows volume request not confirmed.");
+                }
                 else OpsisVolumeFlyout.Open(Bounds, _visual.VolumeStyle);
                 break;
         }

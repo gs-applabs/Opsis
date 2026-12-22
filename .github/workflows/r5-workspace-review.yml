@@ -22,6 +22,7 @@ on:
       - 'src/UI/MainWindow.DashboardContext.cs'
       - 'src/Widgets/OpsisVolumeFlyout.cs'
       - 'src/Services/SystemControlService.cs'
+      - 'src/Services/VirtualWorkspaces.cs'
       - 'src/Services/AdvancedSystemMonitorService.cs'
       - 'src/Widgets/WidgetEngine.cs'
       - 'tests/QuickSettingsR41.test.cjs'

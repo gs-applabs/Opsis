@@ -223,9 +223,76 @@ internal static class VirtualWorkspaces
         finally{if(shell!=null&&Marshal.IsComObject(shell))Marshal.ReleaseComObject(shell);}
     }
 
-    internal static void OpenSystemTray() => DesktopKey(0x42, ctrl: false);
-    internal static void OpenNotifications() => DesktopKey(0x4E, ctrl: false);
-    internal static void OpenQuickSettings() => DesktopKey(0x41, ctrl: false);
+    // These are explicit Windows 11 shell requests, not a notification reader,
+    // a keyboard hook or a claim that the destination actually opened.
+    internal static bool OpenSystemTray() => RequestNativePanel(0x42);
+    internal static bool OpenNotifications() => RequestNativePanel(0x4E);
+    internal static bool OpenQuickSettings() => RequestNativePanel(0x41);
+
+    internal static bool NativePanelAllowed(bool supported, bool isolated, bool terminating,
+        bool safe, bool held, bool locked, bool remote, bool modifiersDown) =>
+        supported && !isolated && !terminating && !safe && !held && !locked && !remote && !modifiersDown;
+
+    internal static bool IsNativePanelKey(byte key) => key is 0x42 or 0x4E or 0x41;
+
+    internal static (ushort Key,bool Up)[] PanelChord(byte key) =>
+        IsNativePanelKey(key) ? [(0x5B,false),(key,false),(key,true),(0x5B,true)] : [];
+
+    // After partial insertion only release keys from the accepted prefix.
+    // Do not retry the shortcut: its side effects are unknown.
+    internal static (ushort Key,bool Up)[] ReleasePanelPrefix(byte key,uint accepted)
+    {
+        if (!IsNativePanelKey(key)) return [];
+        return accepted switch { 1=>[(0x5B,true)], 2=>[(key,true),(0x5B,true)], 3=>[(0x5B,true)], _=>[] };
+    }
+
+    private static bool RequestNativePanel(byte key)
+    {
+        if (!IsNativePanelKey(key)) return false;
+        try
+        {
+            var activity=AppActivity.Snapshot;
+            bool held=new[]{0x10,0x11,0x12,0x5B,0x5C,(int)key}.Any(v=>GetAsyncKeyState(v)<0);
+            if(!NativePanelAllowed(WindowsPlatformCapabilities.IsSupportedHost,
+                MotionDesk.Appearance.AppearanceService.IsolatedRun,RuntimeSessionPolicy.IsTerminating,
+                SafeModeService.IsSafeMode,WindowsUpdateGuard.RequiresReview||WindowsUpdateGuard.RuntimeHold,
+                activity.Locked,activity.Remote||System.Windows.Forms.SystemInformation.TerminalServerSession,held))return false;
+            WindowsUpdateGuard.RequireNativeWrite();
+            // The input state may have changed during compatibility evaluation.
+            activity=AppActivity.Snapshot;
+            if(RuntimeSessionPolicy.IsTerminating||activity.Locked||activity.Remote||
+                new[]{0x10,0x11,0x12,0x5B,0x5C,(int)key}.Any(v=>GetAsyncKeyState(v)<0))return false;
+            var input=ToNativeInput(PanelChord(key));
+            uint sent=SendInput((uint)input.Length,input,Marshal.SizeOf<PanelInput>());
+            if(sent==(uint)input.Length)return true;
+            var release=ToNativeInput(ReleasePanelPrefix(key,sent));
+            if(release.Length>0) _=SendInput((uint)release.Length,release,Marshal.SizeOf<PanelInput>());
+            return false;
+        }
+        catch(Exception ex){RotatingLogger.Write("Native shell request: "+ex.GetType().Name);return false;}
+    }
+
+    private static PanelInput[] ToNativeInput((ushort Key,bool Up)[] chord) =>
+        chord.Select(k=>new PanelInput{Type=1,Data=new PanelInputUnion{Keyboard=new PanelKeyboard
+        {Key=k.Key,Flags=k.Up?2u:0u}}}).ToArray();
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PanelInput { public uint Type; public PanelInputUnion Data; }
+    [StructLayout(LayoutKind.Explicit)]
+    private struct PanelInputUnion
+    {
+        [FieldOffset(0)] public PanelKeyboard Keyboard;
+        // INPUT is a union; include MOUSEINPUT to preserve the native size.
+        [FieldOffset(0)] public PanelMouse Mouse;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PanelKeyboard { public ushort Key, Scan; public uint Flags, Time; public UIntPtr Extra; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PanelMouse { public int X,Y; public uint Data,Flags,Time; public UIntPtr Extra; }
+    [DllImport("user32.dll",SetLastError=true)]
+    private static extern uint SendInput(uint count,[In] PanelInput[] inputs,int size);
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int key);
     internal static void CreateDesktop() { CancelSwitch(); DesktopKey(0x44); }
     internal static void CloseDesktop() { CancelSwitch(); DesktopKey(0x73); }
     internal static void Switch(bool next) { CancelSwitch(); DesktopKey(next ? (byte)0x27 : (byte)0x25); }
