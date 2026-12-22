@@ -1649,21 +1649,54 @@ namespace MotionDesk.UI
                 ("Calendar", LocalizationManager.T("Widgets.Calendar"), (_, _) => WidgetHostEngine.Instance.RequestWidget("calendar", 450, 600, ww, wh)),
                 ("Bluetooth", LocalizationManager.T("Widgets.Bluetooth"), (_, _) => WidgetHostEngine.Instance.RequestWidget("bluetooth", 800, 600, ww, wh)));
 
-            var pluginWidgets = PluginHost.Instance.GetAdditionalWidgets();
-            if (pluginWidgets.Count > 0)
+            // The page can open before the plugin starts. Keep the section discoverable
+            // and reconcile its existing catalog on the page's own refresh timer.
+            AddSection(panel, StudioText("Additional app widgets", "Πρόσθετα widgets εφαρμογών"));
+            var pluginWidgetList = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+            panel.Controls.Add(pluginWidgetList);
+            (string Id, string Title)[]? lastPluginWidgets = null;
+            bool RefreshPluginWidgets()
             {
-                AddSection(panel, StudioText("Additional app widgets", "Πρόσθετα widgets εφαρμογών"));
-                AddIconButtonGrid(panel, pluginWidgets.Select(widget =>
+                var entries = PluginHost.Instance.GetAdditionalWidgets()
+                    .Select(w => (w.Id, Title: LocalizationManager.CurrentLanguage == "el" ? w.TitleEl : w.TitleEn)).ToArray();
+                if (lastPluginWidgets != null && lastPluginWidgets.SequenceEqual(entries)) return false;
+                lastPluginWidgets = entries;
+                var savedScroll = panel.AutoScrollPosition;
+                pluginWidgetList.SuspendLayout();
+                try
                 {
-                    var id = widget.Id;
-                    var title = LocalizationManager.CurrentLanguage == "el" ? widget.TitleEl : widget.TitleEn;
-                    return ("Widgets", title, (EventHandler)((_, _) =>
+                    DisposeChildren(pluginWidgetList);
+                    if (entries.Length == 0)
                     {
-                        if (PluginHost.Instance.FindAdditionalWidget(id) != null)
-                            WidgetHostEngine.Instance.RequestWidget(id, 450, 350, ww, wh);
-                    }));
-                }).ToArray());
+                        AddText(pluginWidgetList, StudioText(
+                            "No available app widgets. Enable a compatible app plugin and resume widgets if suspended.",
+                            "Δεν υπάρχουν διαθέσιμα widgets εφαρμογών. Ενεργοποιήστε ένα συμβατό πρόσθετο και επαναφέρετε τα widgets αν είναι σε αναστολή."));
+                    }
+                    else
+                    {
+                        AddIconButtonGrid(pluginWidgetList, entries.Select(entry =>
+                        {
+                            var id = entry.Id;
+                            return ("Widgets", entry.Title, (EventHandler)((_, _) =>
+                            {
+                                if (PluginHost.Instance.FindAdditionalWidget(id) != null)
+                                {
+                                    var area = Screen.FromControl(panel).WorkingArea;
+                                    WidgetHostEngine.Instance.RequestWidget(id, area.Left + 40, area.Top + 60, ww, wh);
+                                }
+                            }));
+                        }).ToArray());
+                    }
+                    ApplySkinColors(pluginWidgetList);
+                }
+                finally
+                {
+                    pluginWidgetList.ResumeLayout();
+                    panel.AutoScrollPosition = new Point(-savedScroll.X, -savedScroll.Y);
+                }
+                return true;
             }
+            RefreshPluginWidgets();
 
             // Μετακινήθηκε εδώ από τις γενικές Ρυθμίσεις (ζητήθηκε ρητά "διάσπαρτες ρυθμίσεις που
             // μπορούν να μπουν στις αντίστοιχες καρτέλες") - το θέμα widgets/containers και το
@@ -1769,7 +1802,8 @@ namespace MotionDesk.UI
                 {
                     var row = new Panel { Width = 500, Height = 40, BackColor = UiTheme.Surface, Margin = new Padding(0, 0, 0, 6) };
                     UiTheme.ApplyRoundedRegion(row, 6);
-                    row.Controls.Add(new Label { Text = w.WidgetId, ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody, Location = new Point(14, 11), AutoSize = true });
+                    var displayName = lastPluginWidgets?.FirstOrDefault(entry => string.Equals(entry.Id, w.WidgetId, StringComparison.OrdinalIgnoreCase)).Title;
+                    row.Controls.Add(new Label { Text = string.IsNullOrEmpty(displayName) ? w.WidgetId : displayName, ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody, Location = new Point(14, 11), Size = new Size(285, 23), AutoEllipsis = true });
                     var lockBtn = new HoverButton { Text = LocalizationManager.T(locked ? "Common.Unlock" : "Common.Lock"), Width = 80, Height = 28, Location = new Point(310, 6), FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand };
                     lockBtn.FlatAppearance.BorderSize = 0;
                     lockBtn.Click += (_, _) => { if (!w.IsDisposed) w.IsLocked = !w.IsLocked; RefreshActiveList(); };
@@ -1786,7 +1820,11 @@ namespace MotionDesk.UI
             }
             RefreshActiveList();
             var widgetsRefreshTimer = new System.Windows.Forms.Timer { Interval = 2000 };
-            widgetsRefreshTimer.Tick += (_, _) => RefreshActiveList();
+            widgetsRefreshTimer.Tick += (_, _) =>
+            {
+                if (RefreshPluginWidgets()) lastWidgets = null;
+                RefreshActiveList();
+            };
             RunWhilePageVisible(panel, widgetsRefreshTimer);
             panel.Disposed += (_, _) => widgetsRefreshTimer.Dispose();
 

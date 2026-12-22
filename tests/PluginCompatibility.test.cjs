@@ -236,3 +236,15 @@ test('historical Windows audit workflows discover only active Node tests', () =>
     assert.doesNotMatch(workflow, /^\s*node --test\s*$/m, name);
   }
 });
+
+
+test('app widget catalog remains visible and reconciles late plugin availability without a second timer', () => {
+  const main = source('src/UI/MainWindow.cs');
+  const page = main.slice(main.indexOf('private void ShowWidgets()'), main.indexOf('private void ShowDeskZones()'));
+  assert.match(page, /AddSection\(panel, StudioText\("Additional app widgets"/);
+  assert.match(page, /entries\.Length == 0/);
+  assert.match(page, /lastPluginWidgets\.SequenceEqual\(entries\)/);
+  assert.match(page, /widgetsRefreshTimer\.Tick[\s\S]*?RefreshPluginWidgets\(\)[\s\S]*?RefreshActiveList\(\)/);
+  assert.match(page, /Screen\.FromControl\(panel\)\.WorkingArea/);
+  assert.match(page, /displayName = lastPluginWidgets/);
+});
