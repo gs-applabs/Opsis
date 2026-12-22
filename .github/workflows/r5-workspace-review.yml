@@ -5,6 +5,9 @@ on:
     paths:
       - 'src/Services/WorkspaceProfileService.cs'
       - 'src/Services/OpsisRecoveryHub.cs'
+      - 'src/Services/UpdateCheckService.cs'
+      - 'src/UI/MainWindow.Updates.cs'
+      - 'tests/AboutUpdateActions.test.cjs'
       - 'src/UI/RecoverySnapshotReviewDialog.cs'
       - 'src/UI/WorkspaceProfileReviewDialog.cs'
       - 'src/UI/ProfileMonitorMappingDialog.cs'
@@ -58,7 +61,7 @@ jobs:
         with:
           dotnet-version: '11.0.x'
       - name: Verify existing Quick Settings source and localization regression
-        run: node --test tests/QuickSettingsR41.test.cjs
+        run: node --test tests/QuickSettingsR41.test.cjs tests/AboutUpdateActions.test.cjs
       - name: Compile existing UI smoke harness once
         run: dotnet build tests/Opsis.RcUiSmoke/Opsis.RcUiSmoke.csproj -c Release
       - name: Run existing UI smoke harness, workspace review only
@@ -132,6 +135,12 @@ jobs:
         run: |
           pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/recovery-review -Mode '--recovery-review'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run existing About updater review independently
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tools/run-r5-ui-smoke.ps1 -Output evidence/update-review -Mode '--update-review'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -152,6 +161,8 @@ jobs:
             evidence/deskstrip-group-review/*-report.json
             evidence/universal-search-review/*.png
             evidence/universal-search-review/*-report.json
+            evidence/update-review/*.png
+            evidence/update-review/update-review-report.json
             evidence/recovery-review/*.png
             evidence/recovery-review/recovery-review-report.json
             evidence/performance-review/*.png

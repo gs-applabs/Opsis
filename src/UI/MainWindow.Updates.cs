@@ -15,7 +15,14 @@ namespace MotionDesk.UI
 
         // GearWin Settings pattern: explicit check, separate install and release notes,
         // inline status and progress. Existing OPSIS theme and updater remain authoritative.
-        private sealed record AboutUpdateOffer(string Status, string? Page, Func<CancellationToken, IProgress<double>, Task<string>>? Install);
+        internal sealed record AboutUpdateOffer(string Status, string? Page, Func<CancellationToken, IProgress<double>, Task<string>>? Install);
+
+        internal static int? ValidUpdatePercent(double sample,int previous)
+        {
+            if(!double.IsFinite(sample)||sample<0||sample>1)return null;
+            int value=(int)Math.Round(sample*100);
+            return value>=previous?value:null;
+        }
 
         private void AddOpsisUpdateAction(Control card)
         {
@@ -45,6 +52,11 @@ namespace MotionDesk.UI
                     if (MessageBox.Show(this, string.Format(LocalizationManager.T("About.UpdateConfirm"), update.Version),
                         LocalizationManager.T("About.UpdateConfirmTitle"), MessageBoxButtons.YesNo,
                         MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return newer;
+                    var current = await UpdateCheckService.CheckAsync(token);
+                    token.ThrowIfCancellationRequested();
+                    if(!UpdateCheckService.SameReviewedOffer(update,current))
+                        throw new InvalidOperationException(StudioText("The published update changed or could not be rechecked. Check again.",
+                            "Η δημοσιευμένη ενημέρωση άλλαξε ή δεν επαληθεύτηκε ξανά. Κάνε νέο έλεγχο."));
                     var verified = await UpdateInstallerService.DownloadAsync(update, progress, token);
                     token.ThrowIfCancellationRequested();
                     UpdateInstallerService.LaunchAfterExit(verified.Path, verified.Sha256);
@@ -96,6 +108,10 @@ namespace MotionDesk.UI
                         "Προετοιμασία του επαληθευμένου πακέτου για την επόμενη εκκίνηση; Πανομοιότυπα περιεχόμενα απορρίπτονται. Η έγκριση δεν μεταφέρεται. Οι εκδόσεις προϊόντος και ABI μπορεί να διαφέρουν.");
                     if (MessageBox.Show(this, summary + "\n\n" + confirm, name,
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return summary;
+                    var fresh=await UpdateCheckService.CheckPluginReleaseAsync(target.Value.Repository,target.Value.Asset,token);
+                    token.ThrowIfCancellationRequested();
+                    if(fresh!=release)throw new InvalidOperationException(StudioText("The published plugin package changed. Check again.",
+                        "Το δημοσιευμένο πακέτο plugin άλλαξε. Κάνε νέο έλεγχο."));
                     await PluginPackageMaintenance.StageOfficialReplacementAsync(target.Value.Folder, release, progress, token);
                     return StudioText("Verified replacement staged. Restart OPSIS and review the new package approval.",
                         "Η αντικατάσταση προετοιμάστηκε. Επανεκκινήστε το OPSIS και εγκρίνετε το νέο πακέτο.");
@@ -103,7 +119,7 @@ namespace MotionDesk.UI
             });
         }
 
-        private void AddAboutUpdateActions(Control card, string key, string currentVersion,
+        internal void AddAboutUpdateActions(Control card, string key, string currentVersion,
             Func<CancellationToken, Task<AboutUpdateOffer>> checkRelease)
         {
             AboutUpdateOffer? offer = null;
@@ -126,12 +142,19 @@ namespace MotionDesk.UI
             var bar = new ProgressBar { Width = 540, Height = 6, Minimum = 0, Maximum = 100, Visible = false,
                 Margin = new Padding(0, 0, 0, 6), AccessibleName = LocalizationManager.T("About.UpdateDownloading").Replace("{0}", "") };
             bar.Name = "progress-" + key + "-update";
+            bar.AccessibleName=StudioText("Update transfer progress","Πρόοδος μεταφοράς ενημέρωσης");
             card.Controls.Add(bar);
             void FitProgress() => bar.Width = Math.Max(1, Math.Min(540, card.ClientSize.Width - card.Padding.Horizontal - bar.Margin.Horizontal));
             card.ClientSizeChanged += (_, _) => { if (!bar.IsDisposed) FitProgress(); };
             FitProgress();
             var status = AddText(card, string.Format(LocalizationManager.T("About.UpdateCurrentVersion"), currentVersion));
             status.Name = "status-" + key + "-update";
+            status.AccessibleName=StudioText("Update status","Κατάσταση ενημέρωσης");
+            void SetStatus(string text)
+            {
+                if(status.IsDisposed)return;
+                status.Text=text;status.AccessibleDescription=text;
+            }
             bool Alive() => !IsDisposed && !Disposing && !row.IsDisposed && !row.Disposing;
             void RefreshActions()
             {
@@ -141,7 +164,11 @@ namespace MotionDesk.UI
                 notes.Visible = offer?.Page != null;
                 install.Enabled = notes.Enabled = !busy;
                 cancel.Visible = busy;
-                if (!busy) bar.Visible = false;
+                if (!busy)
+                {
+                    bar.Visible=false;bar.Style=ProgressBarStyle.Blocks;bar.Value=0;
+                    bar.AccessibleDescription="";
+                }
             }
             row.Disposed += (_, _) => active?.Cancel();
             async Task Run(Func<CancellationToken, IProgress<double>, Task> action, bool downloading)
@@ -149,31 +176,47 @@ namespace MotionDesk.UI
                 if (!Alive() || busy) return;
                 if (_aboutUpdateBusy)
                 {
-                    status.Text = StudioText("Another update is in progress.", "Μια άλλη ενημέρωση βρίσκεται σε εξέλιξη.");
+                    SetStatus(StudioText("Another update is in progress.", "Μια άλλη ενημέρωση βρίσκεται σε εξέλιξη."));
                     return;
                 }
                 busy = _aboutUpdateBusy = true;
                 using var cancellation = new CancellationTokenSource();
                 active = cancellation;
                 RefreshActions();
-                if (!downloading) status.Text = LocalizationManager.T("About.UpdateChecking");
+                int lastPercent=0;
+                bar.Value=0;bar.Style=ProgressBarStyle.Marquee;bar.Visible=true;
+                SetStatus(downloading?StudioText("Preparing update request; transfer length not yet known.",
+                    "Προετοιμασία ενημέρωσης· το μέγεθος μεταφοράς δεν είναι ακόμη γνωστό."):LocalizationManager.T("About.UpdateChecking"));
+                bar.AccessibleDescription=status.Text;
                 var progress = new Progress<double>(p =>
                 {
                     if (!Alive() || !ReferenceEquals(active, cancellation) || cancellation.IsCancellationRequested) return;
-                    bar.Visible = true;
-                    bar.Value = (int)Math.Clamp(Math.Round(p * 100), 0, 100);
-                    status.Text = string.Format(LocalizationManager.T("About.UpdateDownloading"), bar.Value);
+                    if(ValidUpdatePercent(p,lastPercent) is not int value)return;
+                    lastPercent=value;
+                    bar.Visible=true;bar.Style=ProgressBarStyle.Blocks;bar.Value=value;
+                    SetStatus(value==100?StudioText("Transfer complete; verifying or staging the package.",
+                        "Η μεταφορά ολοκληρώθηκε· επαλήθευση ή προετοιμασία πακέτου."):
+                        string.Format(LocalizationManager.T("About.UpdateDownloading"),value));
+                    bar.AccessibleDescription=status.Text;
                 });
                 try { await action(cancellation.Token, progress); }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
                 {
-                    if (Alive()) status.Text = StudioText("Cancelled.", "Ακυρώθηκε.");
+                    if(Alive())
+                    {
+                        if(downloading&&offer!=null)offer=offer with{Install=null};
+                        SetStatus(StudioText("Cancelled. Check again before installing.", "Ακυρώθηκε. Κάνε νέο έλεγχο πριν την εγκατάσταση."));
+                    }
                 }
                 catch (Exception ex)
                 {
-                    if (Alive()) status.Text = ex is System.IO.InvalidDataException
-                        ? StudioText("Verification or package validation failed: ", "Αποτυχία επαλήθευσης ή ελέγχου πακέτου: ") + ex.Message
-                        : LocalizationManager.T("About.UpdateFailed") + " " + ex.Message;
+                    if(Alive())
+                    {
+                        if(downloading&&offer!=null)offer=offer with{Install=null};
+                        SetStatus(ex is System.IO.InvalidDataException
+                            ? StudioText("Verification or package validation failed: ", "Αποτυχία επαλήθευσης ή ελέγχου πακέτου: ")+ex.Message
+                            : LocalizationManager.T("About.UpdateFailed")+" "+ex.Message);
+                    }
                 }
                 finally
                 {
@@ -190,7 +233,7 @@ namespace MotionDesk.UI
                 ct.ThrowIfCancellationRequested();
                 if (!Alive()) return;
                 offer = next;
-                status.Text = next.Status;
+                SetStatus(next.Status);
             }, false);
             install.Click += async (_, _) =>
             {
@@ -200,7 +243,7 @@ namespace MotionDesk.UI
                 {
                     var result = await selected.Install(ct, progress);
                     if (!Alive()) return;
-                    status.Text = result;
+                    SetStatus(result);
                     // Successful staging is a terminal state until recheck; a declined
                     // confirmation returns the original offer status.
                     if (result != selected.Status) offer = selected with { Install = null };

@@ -44,6 +44,56 @@ internal static class Program
         var watch = Stopwatch.StartNew();
         try
         {
+            if(args.Length==2&&args[1]=="--update-review")
+            {
+                string tag="v9.0.0.1";
+                var offer=new UpdateCheckService.UpdateInfo(new Version(9,0,0,1),
+                    "https://github.com/gs-applabs/Opsis/releases/tag/"+tag,
+                    "https://github.com/gs-applabs/Opsis/releases/download/"+tag+"/OpsisSetup.exe",
+                    null,new string('a',64),tag){SetupBytes=12345};
+                Verify(UpdateCheckService.SameReviewedOffer(offer,new(true,offer)),"update exact reviewed release matches");
+                Verify(!UpdateCheckService.SameReviewedOffer(offer,new(false,null))&&!UpdateCheckService.SameReviewedOffer(offer,new(true,null)),"update failed or absent recheck rejected");
+                Verify(!UpdateCheckService.SameReviewedOffer(offer,new(true,offer with{Sha256=new string('b',64)})),"update changed payload hash rejected");
+                Verify(!UpdateCheckService.SameReviewedOffer(offer,new(true,offer with{SetupBytes=12346})),"update changed payload length rejected");
+                Verify(!UpdateCheckService.SameReviewedOffer(offer,new(true,offer with{Tag="v9.0.0.2"})),"update changed tag rejected");
+                Verify(MainWindow.ValidUpdatePercent(.42,0)==42&&MainWindow.ValidUpdatePercent(1,42)==100,"update valid progress accepted");
+                Verify(MainWindow.ValidUpdatePercent(double.NaN,0)==null&&MainWindow.ValidUpdatePercent(1.1,0)==null&&MainWindow.ValidUpdatePercent(.2,42)==null,"update malformed and regressing progress ignored");
+                LocalizationManager.SetLanguage("en");
+                using(var shell=new MainWindow())
+                using(var form=new Form{ClientSize=new Size(740,250),StartPosition=FormStartPosition.CenterScreen,BackColor=UiTheme.PageBackground})
+                {
+                    var card=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new Padding(8)};
+                    form.Controls.Add(card);
+                    IProgress<double>? report=null;
+                    var done=new System.Threading.Tasks.TaskCompletionSource<string>();
+                    shell.AddAboutUpdateActions(card,"fixture","1.0",_=>System.Threading.Tasks.Task.FromResult(
+                        new MainWindow.AboutUpdateOffer("New verified offer",null,async (ct,p)=>
+                        { report=p;using var registration=ct.Register(()=>done.TrySetCanceled(ct));return await done.Task; })));
+                    form.Show();Application.DoEvents();
+                    Button B(string id)=>AllControls(form).OfType<Button>().Single(x=>x.Name==id+"-fixture-update");
+                    var bar=AllControls(form).OfType<ProgressBar>().Single(x=>x.Name=="progress-fixture-update");
+                    var status=AllControls(form).OfType<Label>().Single(x=>x.Name=="status-fixture-update");
+                    Verify(!B("install").Visible&&!bar.Visible,"actual updater starts without install authority or progress");
+                    B("check").PerformClick();Application.DoEvents();
+                    Verify(B("install").Visible&&B("install").Enabled,"actual updater explicit check exposes reviewed offer");
+                    B("install").PerformClick();Application.DoEvents();
+                    Verify(bar.Visible&&bar.Style==ProgressBarStyle.Marquee&&B("cancel").Visible&&!B("install").Enabled,"actual updater unknown progress and cancel shown");
+                    report!.Report(.42);Application.DoEvents();
+                    Verify(bar.Style==ProgressBarStyle.Blocks&&bar.Value==42&&bar.AccessibleDescription==status.Text,"actual updater measured progress accessible");
+                    using(var frame=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(frame,new Rectangle(Point.Empty,form.Size));frame.Save(Path.Combine(output,"update-progress-actual.png"));}
+                    report.Report(double.NaN);report.Report(.1);Application.DoEvents();
+                    Verify(bar.Value==42,"actual updater ignores malformed and regressing reports");
+                    report.Report(1);Application.DoEvents();
+                    Verify(bar.Value==100&&status.Text.Contains("verifying"),"actual updater transfer complete not install complete");
+                    B("cancel").PerformClick();
+                    var wait=Stopwatch.StartNew();while(wait.ElapsedMilliseconds<2500&&bar.Visible){Application.DoEvents();Thread.Sleep(10);}
+                    Verify(!bar.Visible&&!B("install").Visible&&B("check").Enabled&&status.Text.Contains("Check again"),"actual updater cancel invalidates stale offer");
+                    using(var frame=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(frame,new Rectangle(Point.Empty,form.Size));frame.Save(Path.Combine(output,"update-cancel-actual.png"));}
+                    form.Close();
+                }
+                File.WriteAllText(Path.Combine(output,"update-review-report.json"),JsonSerializer.Serialize(new{passed=true,scope="actual existing updater controls with isolated asynchronous offer fixture; no download or installation",checks}));
+                return 0;
+            }
             if(args.Length==2&&args[1]=="--recovery-review")
             {
                 var appdata=Environment.GetEnvironmentVariable("OPSIS_APPDATA")!;

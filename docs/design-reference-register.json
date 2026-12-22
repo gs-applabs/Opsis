@@ -3143,6 +3143,37 @@
       "validation": "P120 exact UI 276 PASS and all four workflows passed; P121 CI pending at preflight. Fourteen new scoped isolated service/actual dialog checks authored; exact execution pending.",
       "limitations": "No new encryption or portable backup, no installed lifecycle or interruption acceptance in this focused suite, synchronous bounded verification may delay UI briefly, current app must restart; no Windows system file writes. No wallpapers.",
       "assetRights": "Original first-party controls and existing theme; no copied assets."
+    },
+    {
+      "id": "R5-P123-UPDATE-REVIEWED-OFFER",
+      "kind": "design",
+      "target": "Existing About update controls, honest transfer phases and exact reviewed release recheck",
+      "paths": [
+        "src/UI/MainWindow.Updates.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/e58cdadc34dab0b0f37efc3b2bba35571a04c8ac/src/UI/MainWindow.Updates.cs",
+          "type": "Existing GearWin-style About update owner and one progress control",
+          "version": "e58cdadc34dab0b0f37efc3b2bba35571a04c8ac"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/e58cdadc34dab0b0f37efc3b2bba35571a04c8ac/src/Services/UpdateCheckService.cs",
+          "type": "Existing stable release and exact asset admission",
+          "version": "e58cdadc34dab0b0f37efc3b2bba35571a04c8ac"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/progress-controls",
+          "type": "Microsoft determinate vs indeterminate progress guidance, reviewed 2026-12-22",
+          "version": "2026-07-08"
+        }
+      ],
+      "decisions": "Keep existing About controls and update owners; before explicit install recheck the published exact identity and refuse substitution or failed verification. Plugin exact release record also rechecked. Unknown length/preparation shown indeterminate, actual finite monotonic percentage only, 100% transfer distinct from verification/staging; cancellation/failure invalidates install authority until recheck. Actual existing UI with isolated asynchronous fixture, no real install.",
+      "validation": "P121 exact 290 PASS and structural gates successful; P122 exact focused compile success and tests in progress at preflight. Fourteen new focused assertions, two actual control captures, existing About node regression enabled; exact CI pending.",
+      "limitations": "No cryptographic signature or published installer lifecycle certification, no real update transfer in UI fixture, cancellation cannot undo an already committed package; no wallpaper work.",
+      "assetRights": "Existing first-party controls, no new assets."
     }
   ]
 }

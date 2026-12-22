@@ -50,6 +50,14 @@ namespace MotionDesk.Services
 
         public sealed record CheckResult(bool Succeeded, UpdateInfo? Update);
 
+        // A release can be changed between the visible offer and the explicit
+        // install click. Never silently substitute a different package.
+        internal static bool SameReviewedOffer(UpdateInfo reviewed,CheckResult current) =>
+            current.Succeeded&&current.Update is {} fresh&&reviewed.CanInstallAutomatically&&fresh.CanInstallAutomatically&&
+            reviewed.Version==fresh.Version&&reviewed.Tag==fresh.Tag&&reviewed.PageUrl==fresh.PageUrl&&
+            reviewed.SetupUrl==fresh.SetupUrl&&reviewed.ChecksumUrl==fresh.ChecksumUrl&&
+            string.Equals(reviewed.Sha256,fresh.Sha256,StringComparison.OrdinalIgnoreCase)&&reviewed.SetupBytes==fresh.SetupBytes;
+
         private static HttpClient CreateClient()
         {
             var c = new HttpClient { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
