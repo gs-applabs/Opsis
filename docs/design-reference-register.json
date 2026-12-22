@@ -3451,6 +3451,43 @@
       "validation": "P130 exact UI 353 PASS and six Node; actual P130 Greek screenshot reveals clipped Reinstall caption. P131 full compatibility source suite and tracked UI copies checks passed at preflight, real build pending. Six new actual assertions authored; exact P132 CI pending.",
       "limitations": "No new physical mixed-DPI or actual WinGet installation certification. Actual corrected capture requires exact new CI.",
       "assetRights": "Existing first-party shared UI and artwork unchanged."
+    },
+    {
+      "id": "R5-P133-FLOAT-GEOMETRY-STUDIO",
+      "kind": "design",
+      "target": "Existing Taskbar Designer FLOAT placement controls and geometry diagram, no duplicate bar",
+      "paths": [
+        "src/UI/OpsisTaskbarDesignerForm.cs",
+        "src/UI/TaskbarPlacementPreview.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/gs-applabs/blob/main/docs/roadmap/R5.0/R41-CARRY-FORWARD.json",
+          "type": "GS2-O04 recovered scope; left/right attached or optional floating, no duplicate owner",
+          "version": "R5.0"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50986773622/artifacts/17516079220",
+          "type": "P132 actual Greek designer inspected; geometry buried below scroll, mixed captions, small centered diagram and excessive horizontal whitespace",
+          "version": "a895edfe6819e7f059baea3e09c88a4616182dc9"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/a895edfe6819e7f059baea3e09c88a4616182dc9/src/Services/OpsisTaskbarDesigner.cs",
+          "type": "Existing actual CalculateBounds and IsDetached contract",
+          "version": "a895edfe6819e7f059baea3e09c88a4616182dc9"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/desktop/winforms/controls/flowlayoutpanel-control-overview",
+          "type": "Microsoft adaptive flow and FlowBreak guidance reviewed 2026-12-22",
+          "version": "2025-05-07"
+        }
+      ],
+      "decisions": "Move existing monitor and FLOAT controls ahead of appearance/gestures, localize labels, measure row caption widths and wrap text; disable only geometry values ignored by existing owner, retain saved values, expose effective mode and edge in actual diagram; use wide diagram side-by-side with summary, no new renderer. Actual native/left attached/right FLOAT fixture tests and capture.",
+      "validation": "P132 exact 359/359 UI, 26 Node, four base workflows pass. P131 full compatibility both jobs successful, exact 146 Node and 1545 Crawler/Calendar test results, runtime exact one 0.7.0. Eight new UI assertions pending.",
+      "limitations": "Diagram is calculated geometry, not native runtime or physical DPI evidence. Existing FLOAT runtime retained, full physical acceptance separate. No new preset or wallpaper work.",
+      "assetRights": "Existing first-party controls and diagram."
     }
   ]
 }

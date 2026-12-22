@@ -42,10 +42,21 @@ public sealed class OpsisTaskbarDesignerForm : Form
     private int _loadedMonitorIndex;
     private string? _placementError;
     private readonly Label _heading = new() { Dock = DockStyle.Top, AutoSize = false, Height = 62 };
+    private readonly Label _geometryNote = new() { Name="taskbar-geometry-note", AutoSize=true, UseMnemonic=false };
+    private static string T(string en,string el)=>MainWindow.StudioText(en,el);
 
     public OpsisTaskbarDesignerForm()
     {
-        Text = "Opsis Taskbar Designer";
+        Text = T("Opsis Taskbar Designer","Σχεδιαστής γραμμής εργασιών Opsis");
+        _edge.Name="taskbar-edge";_floating.Name="taskbar-floating";_segmented.Name="taskbar-segmented";_dynamic.Name="taskbar-dynamic";
+        _margin.Name="taskbar-margin";_length.Name="taskbar-length";_thickness.Name="taskbar-thickness";
+        _floating.Text=T("FLOAT · floating","FLOAT · αιωρούμενη");
+        _segmented.Text=T("Segmented","Τμηματική");
+        _dynamic.Text=T("Dynamic length","Δυναμικό μήκος");
+        _taskView.Text=T("Task View","Προβολή εργασιών");
+        _clock.Text=T("Clock","Ρολόι");
+        _animate.Text=T("Pulse active app","Εφέ ενεργής εφαρμογής");
+        _hoverPreview.Text=T("Hover preview","Προεπισκόπηση με δείκτη");
         StartPosition = FormStartPosition.CenterParent;
         MinimumSize = new Size(710, 490);
         ClientSize = new Size(900, 660);
@@ -74,7 +85,7 @@ public sealed class OpsisTaskbarDesignerForm : Form
         _style.Items.AddRange(new object[] { "Classic", "Compact", "Glass" });
         _alignment.Items.AddRange(new object[] { "Left", "Center" });
         _edge.Items.AddRange(new object[] { "Native", "Top", "Bottom", "Left", "Right" });
-        _monitor.Items.Add("All monitors / Default");
+        _monitor.Items.Add(T("All monitors / Default","Όλες οι οθόνες / Κοινό"));
         var displays = MonitorTopologyService.Current();
         foreach (var display in displays)
         {
@@ -101,7 +112,16 @@ public sealed class OpsisTaskbarDesignerForm : Form
         _animate.Checked = _profile.ActiveButtonAnimation;
         _speed.Value = _profile.AnimationIntervalMs;
 
-        grid.Controls.Add(Labeled("Monitor / Οθόνη", _monitor));
+        // Placement is the primary task here. Keep every geometry editor
+        // above the secondary appearance and gesture settings.
+        void Section(string title)
+        {
+            var label=new Label{AutoSize=true,Text=title,ForeColor=UiTheme.AccentCyan,Font=UiTheme.FontHeading,
+                Margin=new Padding(3,8,3,6),UseMnemonic=false};
+            grid.Controls.Add(label);grid.SetFlowBreak(label,true);
+        }
+        Section(T("Monitor and FLOAT placement","Οθόνη και τοποθέτηση FLOAT"));
+        grid.Controls.Add(Labeled(T("Monitor","Οθόνη"), _monitor));
         var preset = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 180 };
         preset.Items.AddRange(OpsisTaskbarDesigner.BuiltInPresets.Cast<object>().ToArray());
         var loadPreset = new Button { Text = "Preview preset / Προεπισκόπηση", AutoSize = true, Height = 34 };
@@ -110,33 +130,40 @@ public sealed class OpsisTaskbarDesignerForm : Form
         {
             if (preset.SelectedItem is string name) LoadDraft(OpsisTaskbarDesigner.CreatePreset(name));
         };
-        grid.Controls.Add(Labeled("Built-in style / Ενσωματωμένο στυλ", preset));
-        grid.Controls.Add(loadPreset);
-        grid.Controls.Add(Labeled("Empty area middle click", _middle));
-        grid.Controls.Add(Labeled("Empty area double click", _double));
-        grid.Controls.Add(Labeled("Volume flyout (Opsis)", _volume));
-        var inherit = new Button { Text = "Inherit global / Κοινό προφίλ", AutoSize = true, Height = 34 };
-        grid.Controls.Add(inherit);
-        grid.Controls.Add(Labeled("Style", _style));
-        grid.Controls.Add(Labeled("Alignment", _alignment));
-        grid.Controls.Add(Labeled("Button width", _width));
-        grid.Controls.Add(Labeled("Button gap", _gap));
-        grid.Controls.Add(Labeled("Glass opacity %", _opacity));
+        grid.Controls.Add(Labeled(T("Built-in style","Ενσωματωμένο στυλ"), preset));
+        grid.Controls.Add(loadPreset);grid.SetFlowBreak(loadPreset,true);
+        grid.Controls.Add(Labeled(T("Edge","Πλευρά"), _edge));
+        grid.Controls.Add(Labeled(T("Margin (px)","Περιθώριο (px)"), _margin));
+        grid.Controls.Add(Labeled(T("Length %","Μήκος %"), _length));
+        grid.Controls.Add(Labeled(T("Thickness (px)","Πάχος (px)"), _thickness));
+        grid.Controls.Add(_floating);grid.Controls.Add(_segmented);grid.Controls.Add(_dynamic);
+        grid.SetFlowBreak(_dynamic,true);
+        _geometryNote.ForeColor=UiTheme.TextSecondary;
+        _geometryNote.Font=UiTheme.FontBody;_geometryNote.Margin=new Padding(4,4,4,8);
+        grid.Controls.Add(_geometryNote);grid.SetFlowBreak(_geometryNote,true);
+        grid.ClientSizeChanged+=(_,_)=>_geometryNote.MaximumSize=new Size(Math.Max(180,grid.ClientSize.Width-grid.Padding.Horizontal-12),0);
+        _geometryNote.MaximumSize=new Size(780,0);
+        grid.Controls.Add(Labeled(T("Preview item count","Πλήθος ενδεικτικών στοιχείων"),_sampleCount));
+        var refreshPlacement=new Button {Text=T("Refresh monitor geometry","Ανανέωση οθόνης"),AutoSize=true};
+        refreshPlacement.Click+=(_,_)=>{CapturePlacementContext();DrawPreview();};
+        grid.Controls.Add(refreshPlacement);
+        var inherit = new Button { Text = T("Inherit global","Κοινό προφίλ"), AutoSize = true, Height = 34 };
+        grid.Controls.Add(inherit);grid.SetFlowBreak(inherit,true);
+        Section(T("Appearance and interactions","Εμφάνιση και αλληλεπιδράσεις"));
+        grid.Controls.Add(Labeled(T("Empty area middle click","Μεσαίο κλικ σε κενό"), _middle));
+        grid.Controls.Add(Labeled(T("Empty area double click","Διπλό κλικ σε κενό"), _double));
+        grid.Controls.Add(Labeled(T("Volume flyout (Opsis)","Ένταση ήχου (Opsis)"), _volume));
+        grid.Controls.Add(Labeled(T("Style","Στυλ"), _style));
+        grid.Controls.Add(Labeled(T("Alignment","Στοίχιση"), _alignment));
+        grid.Controls.Add(Labeled(T("Button width","Πλάτος κουμπιού"), _width));
+        grid.Controls.Add(Labeled(T("Button gap","Κενό κουμπιών"), _gap));
+        grid.Controls.Add(Labeled(T("Glass opacity %","Αδιαφάνεια glass %"), _opacity));
         grid.Controls.Add(_taskView);
         grid.Controls.Add(_clock);
         grid.Controls.Add(_animate);
-        grid.Controls.Add(Labeled("Pulse ms", _speed));
-        grid.Controls.Add(Labeled("Window preview", _thumbnail));
+        grid.Controls.Add(Labeled(T("Pulse ms","Διάρκεια εφέ ms"), _speed));
+        grid.Controls.Add(Labeled(T("Window preview","Προεπισκόπηση παραθύρου"), _thumbnail));
         grid.Controls.Add(_hoverPreview);
-        grid.Controls.Add(Labeled("Edge / Πλευρά", _edge));
-        grid.Controls.Add(Labeled("Margin", _margin));
-        grid.Controls.Add(Labeled("Length %", _length));
-        grid.Controls.Add(Labeled("Thickness", _thickness));
-        grid.Controls.Add(_floating); grid.Controls.Add(_segmented); grid.Controls.Add(_dynamic);
-        grid.Controls.Add(Labeled(MainWindow.StudioText("Preview item count","Πλήθος στοιχείων προεπισκόπησης"),_sampleCount));
-        var refreshPlacement=new Button {Text=MainWindow.StudioText("Refresh monitor geometry","Ανανέωση οθόνης"),AutoSize=true};
-        refreshPlacement.Click+=(_,_)=>{CapturePlacementContext();DrawPreview();};
-        grid.Controls.Add(refreshPlacement);
         _sampleCount.ValueChanged+=(_,_)=>DrawPreview();
 
         var actions = new FlowLayoutPanel {Name="taskbar-designer-actions", Dock=DockStyle.Fill, AutoSize=true, AutoSizeMode=AutoSizeMode.GrowAndShrink, WrapContents=true, Padding = new Padding(12, 7, 5, 5) };
@@ -215,12 +242,18 @@ public sealed class OpsisTaskbarDesignerForm : Form
 
     private static Control Labeled(string caption, Control input)
     {
+        var measured=TextRenderer.MeasureText(caption,UiTheme.FontBody,Size.Empty,TextFormatFlags.NoPadding).Width;
+        int width=Math.Max(input.Width+12,Math.Clamp(measured+12,125,260));
         var column = new FlowLayoutPanel
         {
             FlowDirection = FlowDirection.TopDown, WrapContents = false,
-            Width = Math.Max(125, input.Width + 12), Height = 65
+            Width = width, AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,
+            MinimumSize=new Size(width,0),MaximumSize=new Size(width,0)
         };
-        column.Controls.Add(new Label { Text = caption, AutoSize = true, ForeColor = UiTheme.TextSecondary });
+        var label=new Label { Text = caption, AutoSize = true, ForeColor = UiTheme.TextSecondary,
+            MaximumSize=new Size(width-8,0),UseMnemonic=false };
+        input.AccessibleName=caption;
+        column.Controls.Add(label);
         column.Controls.Add(input);
         return column;
     }
@@ -330,6 +363,11 @@ public sealed class OpsisTaskbarDesignerForm : Form
     private void DrawPreview()
     {
         if(_preview.IsDisposed)return;
+        bool floatingGeometry=_profile.Floating||_profile.Segmented;
+        _margin.Enabled=_length.Enabled=floatingGeometry;
+        _thickness.Enabled=OpsisTaskbarDesigner.IsDetached(_profile);
+        _geometryNote.Text=TaskbarPlacementPreview.ModeDescription(_profile);
+        _geometryNote.AccessibleDescription=_geometryNote.Text;
         bool dirty=_review!=null&&!OpsisTaskbarDesigner.Equivalent(_profile,_review.Effective);
         string state=_review?.Key==null?MainWindow.StudioText("Global profile","Κοινό προφίλ"):
             _review.HasOverride?MainWindow.StudioText("Monitor override","Προφίλ οθόνης"):MainWindow.StudioText("Inherits global","Κληρονομεί κοινό προφίλ");

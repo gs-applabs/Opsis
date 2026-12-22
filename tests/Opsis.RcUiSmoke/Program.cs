@@ -889,6 +889,30 @@ internal static class Program
                         taskDesigner.DrawToBitmap(taskFrame,new Rectangle(Point.Empty,taskDesigner.Size));
                         taskFrame.Save(Path.Combine(output,$"taskbar-designer-{taskLanguage}.png"));
                     }
+                    var edge=AllControls(taskDesigner).OfType<ComboBox>().Single(x=>x.Name=="taskbar-edge");
+                    var floating=AllControls(taskDesigner).OfType<CheckBox>().Single(x=>x.Name=="taskbar-floating");
+                    var segmented=AllControls(taskDesigner).OfType<CheckBox>().Single(x=>x.Name=="taskbar-segmented");
+                    var dynamicLength=AllControls(taskDesigner).OfType<CheckBox>().Single(x=>x.Name=="taskbar-dynamic");
+                    var margin=AllControls(taskDesigner).OfType<NumericUpDown>().Single(x=>x.Name=="taskbar-margin");
+                    var length=AllControls(taskDesigner).OfType<NumericUpDown>().Single(x=>x.Name=="taskbar-length");
+                    var thickness=AllControls(taskDesigner).OfType<NumericUpDown>().Single(x=>x.Name=="taskbar-thickness");
+                    var note=AllControls(taskDesigner).Single(x=>x.Name=="taskbar-geometry-note");
+                    floating.Checked=segmented.Checked=dynamicLength.Checked=false;edge.SelectedItem="Native";Application.DoEvents();
+                    Verify(!margin.Enabled&&!length.Enabled&&!thickness.Enabled,"actual "+taskLanguage+" native geometry disables inactive controls");
+                    edge.SelectedItem="Left";Application.DoEvents();
+                    Verify(!margin.Enabled&&!length.Enabled&&thickness.Enabled&&note.Text.Contains(taskLanguage=="el"?"Αριστερά":"Left"),
+                        "actual "+taskLanguage+" attached left geometry exposes effective controls");
+                    var oldMargin=margin.Value;
+                    floating.Checked=true;edge.SelectedItem="Right";Application.DoEvents();
+                    Verify(margin.Enabled&&length.Enabled&&thickness.Enabled&&note.Text.Contains("FLOAT")&&margin.Value==oldMargin,
+                        "actual "+taskLanguage+" right FLOAT enables retained geometry values");
+                    Verify(taskPreview.AccessibleDescription.Contains("FLOAT")&&taskPreview.AccessibleDescription.Contains(taskLanguage=="el"?"Δεξιά":"Right"),
+                        "actual "+taskLanguage+" FLOAT preview exposes effective mode");
+                    using(var taskFrame=new Bitmap(taskDesigner.Width,taskDesigner.Height))
+                    {
+                        taskDesigner.DrawToBitmap(taskFrame,new Rectangle(Point.Empty,taskDesigner.Size));
+                        taskFrame.Save(Path.Combine(output,$"taskbar-float-{taskLanguage}.png"));
+                    }
                     // Capture the same production control with explicit synthetic conflict inputs.
                     taskPreview.SetPlacement(taskShift);Application.DoEvents();
                     using(var taskFrame=new Bitmap(taskPreview.Width,taskPreview.Height))
