@@ -458,9 +458,11 @@ internal static class Program
                         Verify(status.Parent!=AllControls(export).Single(x=>x.Name=="portable-content")&&
                             status.Parent!.ClientRectangle.Contains(status.Bounds)&&status.Bottom<=footer.Top,
                             "actual "+language+" portable result stays outside editor scroll above footer");
+                        int requiredStatusHeight=TextRenderer.MeasureText(status.Text,status.Font,new Size(status.Width,32767),
+                            TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height;
+                        Console.WriteLine($"TRACE portable layout {language}: width={status.Width}, height={status.Height}, requiredHeight={requiredStatusHeight}, parentWidth={status.Parent.ClientSize.Width}, padding={status.Parent.Padding.Horizontal}, margin={status.Margin.Horizontal}, dpi={status.DeviceDpi}");
                         Verify(status.Width>=status.Parent.ClientSize.Width-status.Parent.Padding.Horizontal-status.Margin.Horizontal-4&&
-                            status.Height>=TextRenderer.MeasureText(status.Text,status.Font,new Size(status.Width,32767),
-                                TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height,
+                            status.Height>=requiredStatusHeight,
                             "actual "+language+" portable result reserves measured full caption height");
                         using(var frame=new Bitmap(export.Width,export.Height)){export.DrawToBitmap(frame,new Rectangle(Point.Empty,export.Size));frame.Save(Path.Combine(output,"portable-export-"+language+".png"));}
                         export.Close();

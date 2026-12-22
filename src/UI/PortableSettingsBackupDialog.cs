@@ -139,13 +139,29 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
         body.Controls.Add(status,0,1);body.Controls.Add(progress,0,2);body.Controls.Add(footer,0,3);Controls.Add(body);
         CancelButton=close;
         bool busy=false,completed=false;
+        bool fittingStatus=false;
         void FitStatus()
         {
-            int width=Math.Max(180,body.ClientSize.Width-body.Padding.Horizontal-status.Margin.Horizontal);
-            int measured=TextRenderer.MeasureText(status.Text,status.Font,new Size(width,32767),
-                TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height;
-            float height=Math.Max(status.Font.Height+4,measured+4)+status.Margin.Vertical;
-            if(body.RowStyles[1].Height!=height)body.RowStyles[1].Height=height;
+            if(fittingStatus||body.IsDisposed)return;
+            fittingStatus=true;
+            try
+            {
+                // Use the real allocated label width, not an optimistic
+                // parent estimate. Allow an extra line for DPI/font rounding
+                // and keep both long localized outcomes and the footer visible.
+                int available=body.ClientSize.Width-body.Padding.Horizontal-status.Margin.Horizontal;
+                int allocated=status.ClientSize.Width;
+                int width=Math.Max(1,Math.Min(available,allocated>0?allocated:available)-12);
+                int measured=TextRenderer.MeasureText(status.Text,status.Font,new Size(width,32767),
+                    TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height;
+                float height=Math.Max(status.Font.Height*2+8,measured+status.Font.Height+8)+status.Margin.Vertical;
+                if(body.RowStyles[1].Height!=height)
+                {
+                    body.RowStyles[1].Height=height;
+                    body.PerformLayout();
+                }
+            }
+            finally{fittingStatus=false;}
         }
         void Status(string text){status.Text=text;status.AccessibleDescription=text;FitStatus();}
         void Fit()
@@ -155,7 +171,8 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
             FitStatus();
         }
         scroll.ClientSizeChanged+=(_,_)=>Fit();body.ClientSizeChanged+=(_,_)=>FitStatus();
-        status.FontChanged+=(_,_)=>FitStatus();Shown+=(_,_)=>Fit();
+        status.FontChanged+=(_,_)=>FitStatus();status.SizeChanged+=(_,_)=>FitStatus();
+        Shown+=(_,_)=>Fit();
         bool Ready()=>!string.IsNullOrWhiteSpace(path.Text)&&
             Path.GetExtension(path.Text).Equals(extension,StringComparison.OrdinalIgnoreCase)&&
             (!differential||(!string.IsNullOrWhiteSpace(basePath.Text)&&

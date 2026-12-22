@@ -2,15 +2,23 @@ param(
   [ValidateSet('baseline-first','candidate-first')][string]$Order='baseline-first',
   [ValidateRange(1,30)][int]$Cycles=6,
   [ValidateRange(2,120)][int]$SoakMinutes=8,
-  [ValidateSet('3600-historical','3750-stability')][string]$Baseline='3600-historical'
+  [ValidateSet('3600-historical','3750-stability','3800-r5-p114')][string]$Baseline='3600-historical'
 )
 $ErrorActionPreference='Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable hosted Windows VM only' }
 $root=(Get-Location).Path
 $out=Join-Path $root 'evidence/paired'
 New-Item -ItemType Directory -Force $out | Out-Null
-$baselineSha=if ($Baseline -eq '3750-stability') { '837060b3cadba4663f6c83dd85798ad23bcd24df' } else { '32892aa8909511c78320e044b257a59f21d37d02' }
-$baselineVersion=if ($Baseline -eq '3750-stability') { '3.6.0.3750' } else { '3.0.0.3600' }
+$baselineSha=switch ($Baseline) {
+  '3800-r5-p114' { '0c6b0a9869eb346d345d1592fa4598418c2ebbdb' }
+  '3750-stability' { '837060b3cadba4663f6c83dd85798ad23bcd24df' }
+  '3600-historical' { '32892aa8909511c78320e044b257a59f21d37d02' }
+}
+$baselineVersion=switch ($Baseline) {
+  '3800-r5-p114' { '3.6.0.3800' }
+  '3750-stability' { '3.6.0.3750' }
+  '3600-historical' { '3.0.0.3600' }
+}
 $candidate=(git rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or $candidate -notmatch '^[a-f0-9]{40}$') { throw 'Candidate identity unavailable' }
 if ($candidate -ne $env:GITHUB_SHA) { throw 'Candidate checkout mismatch' }
@@ -19,10 +27,22 @@ git fetch --depth=1 origin $baselineSha
 if ($LASTEXITCODE -ne 0) { throw 'Exact baseline fetch failed' }
 git worktree add --detach $work $baselineSha
 if ($LASTEXITCODE -ne 0) { throw 'Exact baseline worktree failed' }
-foreach ($path in @('src/Services/UiAudit.cs','src/Services/UiResourceAudit.cs')) {
+$harnessPaths=@('src/Services/UiAudit.cs','src/Services/UiResourceAudit.cs')
+# The newer harness is partial; include the additional owner in the strict
+# byte-identity check whenever it exists in either tree.
+if ((Test-Path (Join-Path $root 'src/Services/UiAudit.Buttons.cs')) -or
+    (Test-Path (Join-Path $work 'src/Services/UiAudit.Buttons.cs'))) {
+  $harnessPaths+='src/Services/UiAudit.Buttons.cs'
+}
+$harnessIdentity=@()
+foreach ($path in $harnessPaths) {
+  if (!(Test-Path (Join-Path $work $path)) -or !(Test-Path (Join-Path $root $path))) {
+    throw "Non-identical audit harness presence: $path"
+  }
   $old=(git -C $work hash-object $path).Trim()
   $new=(git hash-object $path).Trim()
   if ($old -ne $new) { throw "Non-identical audit harness: $path" }
+  $harnessIdentity+=@{path=$path;gitBlob=$new}
 }
 $cases=@{
   baseline=@{source=$work;sha=$baselineSha;version=$baselineVersion}
@@ -34,11 +54,12 @@ $env:OPSIS_AUDIT_RESOURCE_CYCLES=[string]$Cycles
 $env:OPSIS_AUDIT_SOAK_MINUTES=[string]$SoakMinutes
 $env:OPSIS_AUDIT_PAGES=$pages
 $env:OPSIS_AUDIT_NOCLICK='1'
+$env:OPSIS_AUDIT_BUTTONS='0'
 $env:OPSIS_AUDIT_THEME='Dark'
 $env:OPSIS_AUDIT_SKIN='Studio'
 $env:OPSIS_AUDIT_LANGUAGE='en'
 $env:OPSIS_AUDIT_WIDTH='1100'
-[ordered]@{order=$Order;runner=$env:RUNNER_OS;image=$env:ImageOS;imageVersion=$env:ImageVersion;logicalProcessors=[Environment]::ProcessorCount;baseline=$baselineSha;candidate=$candidate;pages=$pages;cycles=$Cycles;soakMinutes=$SoakMinutes;scope='existing UiResourceAudit host plus tracked WebView2, not complete process tree'} | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $out 'protocol.json')
+[ordered]@{order=$Order;runner=$env:RUNNER_OS;image=$env:ImageOS;imageVersion=$env:ImageVersion;logicalProcessors=[Environment]::ProcessorCount;baseline=$baselineSha;baselineSelection=$Baseline;candidate=$candidate;harness=$harnessIdentity;pages=$pages;cycles=$Cycles;soakMinutes=$SoakMinutes;scope='existing UiResourceAudit host plus tracked WebView2, not complete process tree'} | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $out 'protocol.json')
 # External read-only diagnostics: count only HWNDs owned by the exact process.
 # USER objects also include non-HWND resources, so these counts cannot explain all USER objects.
 Add-Type -TypeDefinition @'

@@ -36,7 +36,9 @@ jobs:
           python-version: "3.12"
       - name: Run existing UiResourceAudit on both exact builds in the same VM
         run: |
-          $baseline = if ($env:GITHUB_REF -in @('refs/heads/develop/3.6.0.3750','refs/heads/roadmap/r41-5-spectrum-brand')) { '3750-stability' } else { '3600-historical' }
+          # Current R5 compares against a verified same-harness 3800 snapshot.
+          # The previous 3750 comparison remains open; never relabel it as this result.
+          $baseline = if ($env:GITHUB_REF -eq 'refs/heads/roadmap/r41-5-spectrum-brand') { '3800-r5-p114' } elseif ($env:GITHUB_REF -eq 'refs/heads/develop/3.6.0.3750') { '3750-stability' } else { '3600-historical' }
           & tests/integration/Invoke-PairedResourceAudit.ps1 -Order '${{ matrix.order }}' -Cycles 6 -SoakMinutes 8 -Baseline $baseline
       - name: Compare original measured evidence without inventing leak certification
         if: always()

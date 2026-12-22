@@ -3985,6 +3985,44 @@
       "validation": "P147 exact UI failure retained; native shell and weather passed. New exact gates pending.",
       "limitations": "No Windows client physical GPU/DPI, signed distribution or full cross-version migration certification. Historical hardcoded 3600 release workflows not repurposed as current evidence. Long hosted jobs may remain running.",
       "assetRights": "Existing first-party source and approved dependency pins unchanged."
+    },
+    {
+      "id": "R5-P149-STRICT-VM-CORRECTIONS",
+      "kind": "design",
+      "target": "Actual portable backup terminal caption geometry and strict comparable VM resource audit",
+      "paths": [
+        "src/UI/PortableSettingsBackupDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "tests/integration/Invoke-PairedResourceAudit.ps1",
+        ".github/workflows/3750-resource-regression.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51000289737/job/157451504876",
+          "type": "P147 actual Greek narrow-caption assertion failure; 432 PASS lines",
+          "version": "b2e9520cbb3f0067135f9f2870a6fc5acbf8db0f"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51000289737/artifacts/17522563092",
+          "type": "Actual English import screenshot reviewed; terminal area and footer visible",
+          "version": "P147"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51002217057",
+          "type": "P148 exact paired resource preflight failure, no measurements",
+          "version": "1e617b1767ce6093036f2e2de76c27d1f1df013d"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/commit/0c6b0a9869eb346d345d1592fa4598418c2ebbdb",
+          "type": "P114 exact 3800 source, same three audit harness Git blobs as current",
+          "version": "0c6b0a9869eb346d345d1592fa4598418c2ebbdb"
+        }
+      ],
+      "decisions": "Measure allocated terminal label width conservatively, reserve line for rounding, recompute on actual size change with reentry guard, keep original strict layout assertion plus diagnostics. Use exact P114 3800 comparator for R5 regression only; do not claim historical 3750 comparison. Expand strict identical harness checks to partial owner and record blob identities. Disable button audit for paired measurements.",
+      "validation": "P148 six workflows succeeded at preflight; four resource jobs failed before measurement. P147 Greek layout assertion still failed; exact P149 rerun pending.",
+      "limitations": "P114 comparator measures R5 delta only, not 3750/3600 uplift or full leak certification. Physical mixed DPI and historical cross-version resource comparison still open.",
+      "assetRights": "Existing first-party controls and audit harness."
     }
   ]
 }
