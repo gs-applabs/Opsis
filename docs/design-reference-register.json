@@ -3205,6 +3205,37 @@
       "validation": "P122 exact focused UI 304 PASS, design and continuity successful. Downloaded actual Greek screenshot and inspected. P123 exact CI in progress. Ten new actual assertions and three new screenshots; exact CI pending.",
       "limitations": "No real mixed DPI/installed recovery lifecycle or encrypted backup certification; recorded build is informational, not compatibility certification; bounded preview remains synchronous. No wallpaper changes.",
       "assetRights": "Existing first-party dialog and theme."
+    },
+    {
+      "id": "R5-P125-UPDATE-PROGRESS-UI-OWNER",
+      "kind": "design",
+      "target": "Existing update progress callback affinity and late report handling after actual P123 failed assertion",
+      "paths": [
+        "src/UI/MainWindow.Updates.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50974303621/job/157366997715",
+          "type": "P123 exact failed updater measured progress accessible assertion, earlier ten new checks passed",
+          "version": "aae3dd445519aafa116371f49b4c27413622271f"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/730e1480d72b3f33bb79fad3031fbe68e5b23b0e/src/UI/MainWindow.Updates.cs",
+          "type": "Existing actual progress callback and disposed owner guards",
+          "version": "730e1480d72b3f33bb79fad3031fbe68e5b23b0e"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/progress-controls",
+          "type": "Existing P123 progress state reference",
+          "version": "2026-07-08"
+        }
+      ],
+      "decisions": "Keep existing visible update layout and progress semantics; marshal worker progress to actual WinForms owner instead of ambient synchronization context, retain operation identity/cancellation guards. Run full original measured progress assertion with worker report and bounded message pump plus diagnostic state; add late-cancelled report assertion. No relaxed assertion or extra UI timer.",
+      "validation": "P122 exact 304 PASS, all four workflows passed. P123 compile and previous modes pass, update review fails at actual measured progress accessibility assertion; 10 new PASS before failure, no full certification. P124 exact CI pending. P125 adds one assertion and retains failed assertion; exact CI pending.",
+      "limitations": "Root cause of prior failure not independently proven; this change removes context ambiguity and adds diagnostics. No published updater lifecycle, real transfer or physical acceptance.",
+      "assetRights": "Existing first-party UI, no external artwork."
     }
   ]
 }

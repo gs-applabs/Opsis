@@ -78,16 +78,27 @@ internal static class Program
                     Verify(B("install").Visible&&B("install").Enabled,"actual updater explicit check exposes reviewed offer");
                     B("install").PerformClick();Application.DoEvents();
                     Verify(bar.Visible&&bar.Style==ProgressBarStyle.Marquee&&B("cancel").Visible&&!B("install").Enabled,"actual updater unknown progress and cancel shown");
-                    report!.Report(.42);Application.DoEvents();
+                    // Native transfer callbacks can arrive on worker threads.
+                    // Preserve the original full assertion, with a bounded
+                    // message pump and diagnostic state rather than a race.
+                    System.Threading.Tasks.Task.Run(()=>report!.Report(.42)).GetAwaiter().GetResult();
+                    var progressWait=Stopwatch.StartNew();
+                    while(progressWait.ElapsedMilliseconds<2500&&(bar.Value!=42||bar.Style!=ProgressBarStyle.Blocks))
+                    {Application.DoEvents();Thread.Sleep(10);}
+                    Application.DoEvents();
+                    Console.WriteLine($"TRACE update style={bar.Style}; value={bar.Value}; accessible={bar.AccessibleDescription}; status={status.Text}");
                     Verify(bar.Style==ProgressBarStyle.Blocks&&bar.Value==42&&bar.AccessibleDescription==status.Text,"actual updater measured progress accessible");
                     using(var frame=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(frame,new Rectangle(Point.Empty,form.Size));frame.Save(Path.Combine(output,"update-progress-actual.png"));}
-                    report.Report(double.NaN);report.Report(.1);Application.DoEvents();
+                    report!.Report(double.NaN);report.Report(.1);Application.DoEvents();
                     Verify(bar.Value==42,"actual updater ignores malformed and regressing reports");
                     report.Report(1);Application.DoEvents();
                     Verify(bar.Value==100&&status.Text.Contains("verifying"),"actual updater transfer complete not install complete");
                     B("cancel").PerformClick();
                     var wait=Stopwatch.StartNew();while(wait.ElapsedMilliseconds<2500&&bar.Visible){Application.DoEvents();Thread.Sleep(10);}
                     Verify(!bar.Visible&&!B("install").Visible&&B("check").Enabled&&status.Text.Contains("Check again"),"actual updater cancel invalidates stale offer");
+                    string cancelled=status.Text;
+                    report.Report(.88);Application.DoEvents();
+                    Verify(!bar.Visible&&bar.Value==0&&status.Text==cancelled,"actual updater ignores late progress after cancelled offer");
                     using(var frame=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(frame,new Rectangle(Point.Empty,form.Size));frame.Save(Path.Combine(output,"update-cancel-actual.png"));}
                     form.Close();
                 }

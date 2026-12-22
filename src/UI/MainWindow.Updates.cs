@@ -17,6 +17,23 @@ namespace MotionDesk.UI
         // inline status and progress. Existing OPSIS theme and updater remain authoritative.
         internal sealed record AboutUpdateOffer(string Status, string? Page, Func<CancellationToken, IProgress<double>, Task<string>>? Install);
 
+        // Progress<T> posts to whichever SynchronizationContext existed
+        // at construction. Bind callbacks to the actual live WinForms owner
+        // instead, and ignore reports after the owner has been disposed.
+        private sealed class AboutUpdateProgress(Control owner,Action<double> update) : IProgress<double>
+        {
+            public void Report(double value)
+            {
+                if(owner.IsDisposed||owner.Disposing||!owner.IsHandleCreated)return;
+                try
+                {
+                    if(owner.InvokeRequired)owner.BeginInvoke(new Action(()=>update(value)));
+                    else update(value);
+                }
+                catch(InvalidOperationException) when(owner.IsDisposed||owner.Disposing||!owner.IsHandleCreated){}
+            }
+        }
+
         internal static int? ValidUpdatePercent(double sample,int previous)
         {
             if(!double.IsFinite(sample)||sample<0||sample>1)return null;
@@ -188,7 +205,7 @@ namespace MotionDesk.UI
                 SetStatus(downloading?StudioText("Preparing update request; transfer length not yet known.",
                     "Προετοιμασία ενημέρωσης· το μέγεθος μεταφοράς δεν είναι ακόμη γνωστό."):LocalizationManager.T("About.UpdateChecking"));
                 bar.AccessibleDescription=status.Text;
-                var progress = new Progress<double>(p =>
+                var progress = new AboutUpdateProgress(row,p =>
                 {
                     if (!Alive() || !ReferenceEquals(active, cancellation) || cancellation.IsCancellationRequested) return;
                     if(ValidUpdatePercent(p,lastPercent) is not int value)return;
