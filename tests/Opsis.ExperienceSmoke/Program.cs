@@ -2882,8 +2882,8 @@ try
         OpsisMusicOverlay.DesktopMusicController.SelectTickInterval(true, true, true) == 500,
         "R63 music cadence throttles idle, backpressure and suspension while preserving active rendering");
     var sharedMusicModes = OpsisMusicOverlay.VisualPresets.All.Select(x => x.Mode).ToArray();
-    Check(sharedMusicModes.Length == 27 && sharedMusicModes.Distinct(StringComparer.Ordinal).Count() == 27 &&
-        new[] { "waterfall", "frequencyTerrain", "stereoConstellation", "auroraRibbons", "harmonicLattice", "cinematicOrbit" }.All(sharedMusicModes.Contains),
+    Check(sharedMusicModes.Length == 31 && sharedMusicModes.Distinct(StringComparer.Ordinal).Count() == 31 &&
+        new[] { "waterfall", "frequencyTerrain", "stereoConstellation", "auroraRibbons", "harmonicLattice", "cinematicOrbit", "cymaticPlate", "spectralPrism", "ferrofluid", "sonicMechanism" }.All(sharedMusicModes.Contains),
         "Shared visualizer gallery retains 20 animated baseline modes, adds six and preserves Album Art");
     var stereoRing = new StereoSampleRing();
     var stereoL = new byte[256]; var stereoR = new byte[256];

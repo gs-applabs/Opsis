@@ -5,7 +5,8 @@ internal enum VisualPreset
     Radial, MirrorBars, AlbumArt, Bars, Oscilloscope, DualWave, Particles, Starfield, Tunnel,
     Spiral, BatteryBars, PlasmaBlobs, Fireworks, Ribbon, Kaleidoscope, Rain, PulseRings,
     GridWave, Vortex, Sunburst, Bubbles,
-    Waterfall, FrequencyTerrain, StereoConstellation, AuroraRibbons, HarmonicLattice, CinematicOrbit
+    Waterfall, FrequencyTerrain, StereoConstellation, AuroraRibbons, HarmonicLattice, CinematicOrbit,
+    CymaticPlate, SpectralPrism, Ferrofluid, SonicMechanism
 }
 
 internal static class VisualPresets
@@ -28,7 +29,11 @@ internal static class VisualPresets
         (VisualPreset.StereoConstellation, "Stereo Phase Constellation", "stereoConstellation"),
         (VisualPreset.AuroraRibbons, "Aurora Ribbons", "auroraRibbons"),
         (VisualPreset.HarmonicLattice, "Harmonic Lattice", "harmonicLattice"),
-        (VisualPreset.CinematicOrbit, "Cinematic Orbit", "cinematicOrbit")
+        (VisualPreset.CinematicOrbit, "Cinematic Orbit", "cinematicOrbit"),
+        (VisualPreset.CymaticPlate, "Cymatic Plate", "cymaticPlate"),
+        (VisualPreset.SpectralPrism, "Spectral Prism", "spectralPrism"),
+        (VisualPreset.Ferrofluid, "Ferrofluid", "ferrofluid"),
+        (VisualPreset.SonicMechanism, "Sonic Mechanism", "sonicMechanism")
     ];
     public static string ModeOf(VisualPreset preset) => All.FirstOrDefault(item => item.Preset == preset).Mode ?? "circular";
 }
@@ -109,6 +114,10 @@ internal sealed record MusicOverlaySettings(
         VisualPreset.AuroraRibbons => ["#103b45", "#21b7a3", "#a0f4bd", "#a98cfa"],
         VisualPreset.HarmonicLattice => ["#22345c", "#6788f2", "#bd94ff", "#f6e8ff"],
         VisualPreset.CinematicOrbit => ["#172744", "#487bcf", "#ffb65c", "#fff2d6"],
+        VisualPreset.CymaticPlate => ["#171e28", "#946d3c", "#edbc6c", "#fff2c8"],
+        VisualPreset.SpectralPrism => ["#111d36", "#358bb8", "#c77ae8", "#fff1c8"],
+        VisualPreset.Ferrofluid => ["#111921", "#354c59", "#90c4d2", "#f8e9ba"],
+        VisualPreset.SonicMechanism => ["#161b23", "#7e6345", "#c9a46c", "#b4d8e6"],
         _ => DefaultColors
     };
 

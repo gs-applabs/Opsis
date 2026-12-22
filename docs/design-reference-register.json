@@ -4447,6 +4447,40 @@
       "validation": "Producer actual standalone llvmpipe GLES3.2 at 1280x720 passed compile/link, audio response, motion and alpha for 3/3 exact fragment FNV-1a 249271d8. Actual application and installed checks pending.",
       "limitations": "Not physical GPU, live endpoint or aesthetic superiority certification. New source pixel resolution bounded to 1280x720; prior two-host tests and existing fallback retained.",
       "assetRights": "Original first-party MIT shader math and factory colors, no borrowed presets."
+    },
+    {
+      "id": "R5-MED-SPECTRUM-30-MODES-20261222",
+      "kind": "design",
+      "target": "Shared 30 animated modes, existing Spectrum desktop visualizer and picker",
+      "paths": [
+        "src/Music/suite-visualizers.js",
+        "src/Music/MusicOverlaySettings.cs",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "tests/weather-spatial/MusicVisualEvidence.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/commit/78aca99df42a81e82a85634a0a0db08279ecd238",
+          "type": "Exact shared producer with four original distinct modes",
+          "version": "78aca99df42a81e82a85634a0a0db08279ecd238"
+        },
+        {
+          "url": "https://www.geisswerks.com/about_milkdrop.html",
+          "type": "Existing first-party benchmark for shader quality",
+          "version": "MilkDrop 2"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/bc89e617cbccdcb07d7d56d5b7d4a59e93ab0215/src/Music/MusicOverlaySettings.cs",
+          "type": "Current stable enum, picker and custom palette precedence",
+          "version": "bc89e617cbccdcb07d7d56d5b7d4a59e93ab0215"
+        }
+      ],
+      "decisions": "Append four presets without changing existing enum values or preferences. Copy exact producer bytes and palettes. Four distinct mechanisms: nodal plate, optical dispersion, ferrofluid, gear train. Preserve existing canvas fallback, local privacy and no second capture owner. Expand existing actual embedded WebView2 test to 30/30 and seven WebGL2 modes.",
+      "validation": "Producer code and exact Git blob fetched; Spectrum tests updated to 31 selection entries including Album Art, 30 rendered modes and exact producer hash. CI pending.",
+      "limitations": "No new actual WebView2 or physical GPU/endpoint results yet. Aesthetic superiority remains unproven.",
+      "assetRights": "Original first-party mathematical shader and fallback commands under existing MIT; no third-party art."
     }
   ]
 }

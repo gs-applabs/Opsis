@@ -401,7 +401,7 @@ return {
 
  // R5 original procedural recipes. No capture, scheduler, clock or network.
  // Hosts supply their existing audio samples and frame cadence.
- const creativeAssets=Object.freeze([{"id":"waterfall","label":"Spectrum Waterfall","icon":"M3 3H21M3 8H21M3 13H21M3 18H21M7 3V21M13 3V21M19 3V21","palette":["#13243c","#247caa","#2bc7d7","#fff0a1"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"frequency-waveform"},{"id":"frequencyTerrain","label":"Frequency Terrain","icon":"M2 19L7 9L11 14L16 4L22 19M2 22H22","palette":["#12314b","#247ba0","#4ee0db","#e8faff"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"frequency-waveform"},{"id":"stereoConstellation","label":"Stereo Phase Constellation","icon":"M12 2V22M2 12H22M5 19L19 5M6 17L9 16L11 10L16 8L18 5","palette":["#202d52","#7e9bf9","#78f7c7","#e8fff8"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"stereo"},{"id":"auroraRibbons","label":"Aurora Ribbons","icon":"M2 18C7 3 12 23 22 5M2 13C7 -2 12 18 22 2M2 22C7 8 12 28 22 10","palette":["#103b45","#21b7a3","#a0f4bd","#a98cfa"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"frequency-waveform"},{"id":"harmonicLattice","label":"Harmonic Lattice","icon":"M4 5L12 3L20 5V19L12 21L4 19ZM4 5L20 19M20 5L4 19M12 3V21M4 12H20","palette":["#22345c","#6788f2","#bd94ff","#f6e8ff"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"frequency-waveform"},{"id":"cinematicOrbit","label":"Cinematic Orbit","icon":"M12 8A4 4 0 1 1 11.99 8M2 12A10 5 0 1 1 1.99 12M5 4L19 20","palette":["#172744","#487bcf","#ffb65c","#fff2d6"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"frequency-waveform"}].map(x=>Object.freeze({...x,palette:Object.freeze(x.palette)})));
+ const creativeAssets=Object.freeze([{"id":"waterfall","label":"Spectrum Waterfall","icon":"M3 3H21M3 8H21M3 13H21M3 18H21M7 3V21M13 3V21M19 3V21","palette":["#13243c","#247caa","#2bc7d7","#fff0a1"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"frequency-waveform"},{"id":"frequencyTerrain","label":"Frequency Terrain","icon":"M2 19L7 9L11 14L16 4L22 19M2 22H22","palette":["#12314b","#247ba0","#4ee0db","#e8faff"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"frequency-waveform"},{"id":"stereoConstellation","label":"Stereo Phase Constellation","icon":"M12 2V22M2 12H22M5 19L19 5M6 17L9 16L11 10L16 8L18 5","palette":["#202d52","#7e9bf9","#78f7c7","#e8fff8"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"stereo"},{"id":"auroraRibbons","label":"Aurora Ribbons","icon":"M2 18C7 3 12 23 22 5M2 13C7 -2 12 18 22 2M2 22C7 8 12 28 22 10","palette":["#103b45","#21b7a3","#a0f4bd","#a98cfa"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"frequency-waveform"},{"id":"harmonicLattice","label":"Harmonic Lattice","icon":"M4 5L12 3L20 5V19L12 21L4 19ZM4 5L20 19M20 5L4 19M12 3V21M4 12H20","palette":["#22345c","#6788f2","#bd94ff","#f6e8ff"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"frequency-waveform"},{"id":"cinematicOrbit","label":"Cinematic Orbit","icon":"M12 8A4 4 0 1 1 11.99 8M2 12A10 5 0 1 1 1.99 12M5 4L19 20","palette":["#172744","#487bcf","#ffb65c","#fff2d6"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"frequency-waveform"},{"id":"cymaticPlate","label":"Cymatic Plate","icon":"M3 3H21V21H3ZM3 12H21M12 3V21M5 5L19 19M19 5L5 19","palette":["#171e28","#946d3c","#edbc6c","#fff2c8"],"version":1,"source":"GS App Labs original procedural shader — Acoustic standing-wave nodal sand on a resonant metal plate","license":"MIT","input":"frequency-waveform"},{"id":"spectralPrism","label":"Spectral Prism","icon":"M2 12H8L12 3L18 19H6L8 12M15 12L22 7M16 14L22 14M17 16L22 21","palette":["#111d36","#358bb8","#c77ae8","#fff1c8"],"version":1,"source":"GS App Labs original procedural shader — Optical transmission and dispersive refraction through a glass prism","license":"MIT","input":"frequency-waveform"},{"id":"ferrofluid","label":"Ferrofluid","icon":"M12 2L14 8L20 5L17 11L22 14L15 15L12 22L9 15L2 14L7 11L4 5L10 8Z","palette":["#111921","#354c59","#90c4d2","#f8e9ba"],"version":1,"source":"GS App Labs original procedural shader — Magnetically deformed reflective liquid surface with radial Rosensweig-like peaks","license":"MIT","input":"frequency-waveform"},{"id":"sonicMechanism","label":"Sonic Mechanism","icon":"M12 3V6M12 18V21M3 12H6M18 12H21M5 5L7 7M17 17L19 19M19 5L17 7M7 17L5 19M12 7A5 5 0 1 1 11.99 7","palette":["#161b23","#7e6345","#c9a46c","#b4d8e6"],"version":1,"source":"GS App Labs original procedural shader — Meshing mechanical gear train with engraved metal and audio-driven rotation","license":"MIT","input":"frequency-waveform"}].map(x=>Object.freeze({...x,palette:Object.freeze(x.palette)})));
  const creativeIds=creativeAssets.map(x=>x.id);
  const rgba=(hex,alpha)=>{const n=parseInt(hex.slice(1),16);return 'rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+Math.max(0,Math.min(1,alpha))+')';};
  function createCreative(){
@@ -412,6 +412,29 @@ return {
    if(mode!==previous){reset();previous=mode;}phase=(phase+.026)%(2*Math.PI);
    const cx=w/2,cy=h/2,base=Math.min(w,h),bass=level(f,0,20);
    const line=(points,color,width=1)=>{c.strokeStyle=color;c.lineWidth=width;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();};
+
+   // Distinct reduced-quality CPU paths: preserve the defining mechanism,
+   // not an unrelated legacy animation. Each has bounded drawing work.
+   if(mode==='cymaticPlate'){
+    const s=base*.88,x0=cx-s/2,y0=cy-s/2;
+    const g=c.createLinearGradient(x0,y0,x0+s,y0+s);g.addColorStop(0,p[0]);g.addColorStop(.5,p[1]);g.addColorStop(1,p[0]);c.fillStyle=g;c.fillRect(x0,y0,s,s);
+    c.strokeStyle=p[2];c.lineWidth=Math.max(.6,s/180);c.strokeRect(x0,y0,s,s);
+    for(let y=0;y<45;y++)for(let x=0;x<45;x++){const u=x/44,v=y/44,a=Math.sin(5*Math.PI*u)*Math.sin(3*Math.PI*v)-Math.sin(3*Math.PI*u)*Math.sin(5*Math.PI*v),b=Math.sin(7*Math.PI*u)*Math.sin(4*Math.PI*v)-Math.sin(4*Math.PI*u)*Math.sin(7*Math.PI*v),m=.5+.5*Math.sin(phase*2+bass*3),n=Math.abs(a*(1-m)+b*m);if(n<.22){c.fillStyle=rgba(p[3],.3+.7*(1-n/.22));c.fillRect(x0+u*s,y0+v*s,Math.max(1,s/100),Math.max(1,s/100));}}return;
+   }
+   if(mode==='spectralPrism'){
+    const s=base*.43,tip=[cx,cy-s],a=[cx-s*.86,cy+s*.57],b=[cx+s*.86,cy+s*.57];
+    const g=c.createLinearGradient(a[0],a[1],tip[0],tip[1]);g.addColorStop(0,rgba(p[1],.2));g.addColorStop(.6,rgba(p[2],.55));g.addColorStop(1,rgba(p[3],.75));
+    c.beginPath();c.moveTo(...tip);c.lineTo(...a);c.lineTo(...b);c.closePath();c.fillStyle=g;c.fill();c.strokeStyle=p[3];c.lineWidth=Math.max(1,s/90);c.stroke();
+    line([[0,cy+s*.12],[cx-s*.3,cy],[cx+s*.3,cy+s*.15]],rgba(p[3],.9),Math.max(1,s*.025));
+    for(let i=0;i<6;i++){const y=cy+s*.15+(w-cx-s*.3)*(.03+i*.05)*(1+bass*.3);line([[cx+s*.3,cy+s*.15],[w,y]],'hsla('+i*50+',85%,70%,0.8)',Math.max(1,s*.025));}return;
+   }
+   if(mode==='ferrofluid'){
+    const r=base*.38,points=[];for(let i=0;i<=180;i++){const a=i/180*Math.PI*2,k=r*(.83+.18*Math.pow(.5+.5*Math.cos(a*9+phase),6)*(1+bass));points.push([cx+k*Math.cos(a),cy+k*Math.sin(a)]);}
+    const g=c.createRadialGradient(cx-r*.26,cy-r*.29,0,cx,cy,r*1.15);g.addColorStop(0,p[3]);g.addColorStop(.18,p[2]);g.addColorStop(.42,p[0]);g.addColorStop(.65,p[1]);g.addColorStop(.9,p[2]);g.addColorStop(1,p[0]);c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=g;c.fill();c.strokeStyle=rgba(p[3],.7);c.stroke();return;
+   }
+   if(mode==='sonicMechanism'){
+    const r=base*.225;for(let k=0;k<3;k++){const x=cx+(k===0?-r*.84:k===1?r*.84:0),y=cy+(k===2?r*1.42:-r*.14),rr=r*(k===2?.76:1),teeth=k===2?14:18,a=(k===1?-1:1)*phase*(1+bass)*18/teeth;c.save();c.translate(x,y);c.rotate(a);const g=c.createLinearGradient(-rr,-rr,rr,rr);g.addColorStop(0,p[1]);g.addColorStop(.4,p[3]);g.addColorStop(.56,p[2]);g.addColorStop(1,p[0]);c.fillStyle=g;c.beginPath();for(let i=0;i<teeth*4;i++){const theta=i/(teeth*4)*Math.PI*2,rad=rr*(i%4===0||i%4===3?.85:1);i?c.lineTo(rad*Math.cos(theta),rad*Math.sin(theta)):c.moveTo(rad*Math.cos(theta),rad*Math.sin(theta));}c.closePath();c.moveTo(rr*.57,0);c.arc(0,0,rr*.57,0,Math.PI*2,true);c.fill('evenodd');for(let i=0;i<6;i++){const th=i*Math.PI/3;c.lineWidth=Math.max(1,rr*.10);c.strokeStyle=p[2];c.beginPath();c.moveTo(Math.cos(th)*rr*.2,Math.sin(th)*rr*.2);c.lineTo(Math.cos(th)*rr*.6,Math.sin(th)*rr*.6);c.stroke();}c.strokeStyle=p[3];c.lineWidth=Math.max(1,rr*.035);c.beginPath();c.arc(0,0,rr*.23,0,Math.PI*2);c.stroke();c.restore();}return;
+   }
    if(mode==='waterfall'){
     for(let i=0;i<bands;i++)history[head*bands+i]=Math.round(255*level(f,i,bands));
     head=(head+1)%depth;count=Math.min(depth,count+1);
@@ -469,11 +492,15 @@ return {
  // R5 quality pass: original fragment programs for three EXISTING modes.
  // One lazily allocated, bounded surface per existing renderer; no scheduler,
  // audio reader, texture download, duplicate mode or new dependency.
- const cinematicModes=Object.freeze(['plasma','tunnel','kaleidoscope']);
+ const cinematicModes=Object.freeze(['plasma','tunnel','kaleidoscope','cymaticPlate','spectralPrism','ferrofluid','sonicMechanism']);
  const cinematicPalettes=Object.freeze({
   plasma:Object.freeze(['#102448','#146aaf','#3edcde','#ffca75']),
   tunnel:Object.freeze(['#071c32','#176d88','#fa7858','#ffe2b7']),
-  kaleidoscope:Object.freeze(['#2a194f','#bb459c','#25e8b3','#ffdf81'])
+  kaleidoscope:Object.freeze(['#2a194f','#bb459c','#25e8b3','#ffdf81']),
+  cymaticPlate:Object.freeze(["#171e28","#946d3c","#edbc6c","#fff2c8"]),
+  spectralPrism:Object.freeze(["#111d36","#358bb8","#c77ae8","#fff1c8"]),
+  ferrofluid:Object.freeze(["#111921","#354c59","#90c4d2","#f8e9ba"]),
+  sonicMechanism:Object.freeze(["#161b23","#7e6345","#c9a46c","#b4d8e6"])
  });
  const shaderVertex='#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.0-1.0,0.0,1.0);}';
  const shaderFragment=`#version 300 es
@@ -525,7 +552,7 @@ void main(){
    float vanishing=exp(-radius*radius*65.)*(.48+.52*wave);
    col+=palette[3]*vanishing;
    opacity=clamp((.32+.58*wire+.55*bevel)*nearMask*sqrt(farLight)+vanishing,0.,.97);
- }else{
+ }else if(mode==2){
    // Mirrored crystalline facets: triangular cells, colored refraction
    // and anisotropic edge reflections, not a second tunnel or plasma.
    float r=length(p),a=atan(p.y,p.x)+t*.22;
@@ -542,6 +569,84 @@ void main(){
    col+=ramp(.92)*outline*(.6+1.25*high);
    float aperture=1.-smoothstep(.83,1.45,r);
    opacity=clamp(aperture*(.40+.55*spec+.4*outline+.24*ray),0.,.96);
+ }else if(mode==3){
+   // Chladni plate: eigenmode interference, granular nodal deposits and brushed metal.
+   vec2 q=rot(.09*sin(t*.4))*p;
+   float plate=max(abs(q.x),abs(q.y));float border=1.-smoothstep(.97,.985,plate);
+   vec2 xy=(q+1.)*.5;
+   float mixMode=.5+.5*sin(t*.8+mid*3.);
+   float f1=sin(5.*PI*xy.x)*sin(3.*PI*xy.y)-sin(3.*PI*xy.x)*sin(5.*PI*xy.y);
+   float f2=sin(7.*PI*xy.x)*sin(4.*PI*xy.y)-sin(4.*PI*xy.x)*sin(7.*PI*xy.y);
+   float displacement=mix(f1,f2,mixMode*.8)+.22*bass*sin(2.*PI*xy.x)*sin(6.*PI*xy.y);
+   float nodes=exp(-abs(displacement)*(19.+12.*high));
+   float grit=hash(floor(q*size.y*.48)),grain=pow(grit,5.);
+   float brush=.78+.22*sin(q.y*size.y*1.6+noise(q*180.)*2.);
+   float edge=exp(-abs(plate-.94)*150.);
+   float heat=nodes*(.4+1.6*grain)*(.6+1.2*bass);
+   col=palette[0]*(.4+.45*brush)+palette[1]*.17*brush;
+   col+=ramp(.42+.50*grain)*heat+palette[3]*edge*.75;
+   col+=palette[2]*exp(-abs(displacement)*4.)*.18*mid;
+   opacity=border*(.48+.48*max(nodes,edge));
+ }else if(mode==4){
+   // Glass prism: a single incident beam, triangular material, six dispersive rays.
+   vec2 q=p;float a=.18+.10*sin(t*.7)+.08*bass;q=rot(a)*q;
+   vec2 top=vec2(0.,.72),left=vec2(-.65,-.42),right=vec2(.65,-.42);
+   float d=max(-q.y-.42,max((q.y-.72)*.495+q.x*.869,(q.y-.72)*.495-q.x*.869));
+   float glass=1.-smoothstep(-.012,.012,d),rim=exp(-abs(d)*95.);
+   float incidence=exp(-abs(q.y+.12+q.x*.10)*(42.+high*26.))*step(q.x,-.32);
+   vec3 dispersion=vec3(0);float rays=0.;
+   for(int i=0;i<6;i++){
+     float fi=float(i),angle=-.05-.12*fi-.09*mid*sin(t*.55+fi*.5);
+     float beamY=-.16+(q.x-.17)*angle;
+     float ray=exp(-abs(q.y-beamY)*(39.+12.*high))*smoothstep(.10,.48,q.x)*exp(-max(q.x-.4,0.)*.6);
+     vec3 spectral=.5+.5*cos(vec3(0.,2.094,4.189)+fi*.88);
+     dispersion+=ray*mix(spectral,ramp(fi/5.),.30);rays+=ray;
+   }
+   float internalRay=exp(-abs(q.y+.16-.15*q.x)*56.)*glass;
+   float bevel=glass*exp(-abs(d+.04)*39.);
+   float sheen=glass*pow(.5+.5*cos(9.*q.x-4.*q.y+t*.5),7.);
+   col=palette[0]*glass*.5+palette[2]*(glass*.22+sheen*.7)+palette[3]*(rim*1.15+bevel*.55+incidence*(.8+bass)+internalRay*.75);
+   col+=dispersion*(.75+1.4*mid);
+   opacity=clamp(glass*.43+rim*.82+incidence*.9+rays*.72+internalRay*.4,0.,.96);
+ }else if(mode==5){
+   // Reflective ferrofluid: heightfield peaks, normal-based environment lighting.
+   vec2 q=p*1.10;float r=length(q),a=atan(q.y,q.x);
+   float envelope=1.-smoothstep(.62,.95,r);
+   float peak=pow(.5+.5*cos(a*9.+t*.55+2.*r),8.);
+   float radius=.65+.11*bass+.09*peak;
+   float mask=1.-smoothstep(radius-.025,radius+.015,r);
+   float ring=exp(-pow((r-.45-.07*sin(t*.8))/max(.09,.17-.05*mid),2.));
+   float z=mask*(.40*sqrt(max(0.,1.-r*r/(radius*radius)))+ring*peak*(.22+.42*bass));
+   float angular=sin(a*9.+t*.55+2.*r),radial=sin(r*18.-t*.8);
+   vec3 n=normalize(vec3(q.x*(1.2+ring*peak*4.)-sin(a)*angular*ring*(.55+bass),q.y*(1.2+ring*peak*4.)+cos(a)*angular*ring*(.55+bass),.5+z+radial*.06));
+   vec3 refl=reflect(vec3(0.,0.,-1.),n);
+   float strip=pow(max(0.,1.-abs(refl.x+.24)),16.)*smoothstep(-.9,.7,refl.y);
+   float rim=pow(1.-clamp(n.z,0.,1.),2.);
+   float glint=pow(max(0.,dot(n,normalize(vec3(-.4,.65,1.)))),28.);
+   float bands=.5+.5*cos(refl.y*11.+refl.x*3.+t*.2);
+   col=palette[0]*.5+palette[1]*(.3+bands*.65)+palette[2]*(strip*1.8+rim*.65)+palette[3]*glint*(1.2+.65*high);
+   col*=.55+.45*envelope;opacity=mask*.96;
+ }else{
+   // Mechanical transmission: tooth geometry, counter-rotation and engraved steel.
+   vec3 metal=vec3(0);float cover=0.;
+   for(int i=0;i<3;i++){
+     float fi=float(i);vec2 center=i==0?vec2(-.43,.04):i==1?vec2(.43,.04):vec2(.0,-.69);
+     float radius=i==2?.39:.51,teeth=i==2?14.:18.;
+     vec2 q=p-center;float rr=length(q)/radius,aa=atan(q.y,q.x);
+     float spin=(i==1?-1.:1.)*t*(.55+.5*bass)*(18./teeth)+(i==1?PI/teeth:0.);
+     float tooth=.5+.5*cos((aa+spin)*teeth);
+     float outer=.89+.11*smoothstep(.22,.62,tooth);
+     float disc=1.-smoothstep(outer-.012,outer+.012,rr);
+     float hub=smoothstep(.14,.20,rr),spoke=pow(abs(cos((aa+spin)*3.)),5.);
+     float solid=disc*max(1.-smoothstep(.27,.34,rr),max(smoothstep(.64,.70,rr),smoothstep(.25,.55,spoke)))*hub;
+     float groove=exp(-abs(fract(rr*18.)-.5)*36.);
+     float edge=exp(-abs(rr-outer)*95.)+exp(-abs(rr-.22)*95.)+exp(-abs(rr-.70)*80.);
+     float anis=.5+.5*cos(aa*2.-.7),brushed=.85+.15*sin(rr*size.y*1.5+hash(floor(q*90.))*3.);
+     vec3 alloy=mix(palette[1],palette[2],anis)*brushed*(.48+.43*groove+.42*mid);
+     alloy+=palette[3]*edge*(.5+.7*high)+palette[3]*pow(anis,20.)*.4;
+     metal=mix(metal,alloy,solid);cover=max(cover,solid);
+   }
+   col=metal;opacity=clamp(cover*.96,0.,.96);
  }
  // Soft highlight compression, no clipping to a flat white drawing.
  col=col/(vec3(.70)+col);col=pow(max(col,vec3(0)),vec3(.84));

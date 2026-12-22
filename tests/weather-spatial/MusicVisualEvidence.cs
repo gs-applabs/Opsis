@@ -9,11 +9,11 @@ internal static class MusicVisualEvidence
     // Test only. The production overlay uses the guarded WallpaperMusicSurface
     // path; this harness executes its actual embedded installer in a disposable
     // WebView2 with the published wallpaper document, never a second renderer.
-    private const string ProducerBlob = "e90d9bf12c988214cd58d3f30329902c2ee34166";
+    private const string ProducerBlob = "6fd9648f1bf52f9b17d7ee5da550fbae88f05b29";
     private static readonly string[] Modes = [
         "bars","wave","circular","mirrorBars","dualWave","particles","starfield","tunnel","spiral","battery",
         "plasma","fireworks","ribbon","kaleidoscope","rain","pulseRings","gridWave","vortex","sunburst","bubbles",
-        "waterfall","frequencyTerrain","stereoConstellation","auroraRibbons","harmonicLattice","cinematicOrbit"
+        "waterfall","frequencyTerrain","stereoConstellation","auroraRibbons","harmonicLattice","cinematicOrbit","cymaticPlate","spectralPrism","ferrofluid","sonicMechanism"
     ];
 
     private static string Sha256(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
@@ -105,7 +105,7 @@ internal static class MusicVisualEvidence
             if(!root.GetProperty("result").GetBoolean()||!root.GetProperty("visible").GetBoolean()||
                 !root.GetProperty("pointerTransparent").GetBoolean()||sample.GetProperty("mode").GetString()!=mode||
                 !sample.GetProperty("result").GetBoolean()||sample.GetProperty("visible").GetInt32()<=0||
-                (new[]{"plasma","tunnel","kaleidoscope"}.Contains(mode)&&sample.GetProperty("backend").GetString()!="webgl2")||
+                (new[]{"plasma","tunnel","kaleidoscope","cymaticPlate","spectralPrism","ferrofluid","sonicMechanism"}.Contains(mode)&&sample.GetProperty("backend").GetString()!="webgl2")||
                 (mode=="stereoConstellation"&&!sample.GetProperty("stereo").GetBoolean()))
                 throw new InvalidOperationException("Actual overlay region did not render "+mode+": "+json);
             var encoded=JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync("document.getElementById('opsisMusicVisualizer').toDataURL('image/png').split(',')[1]"));
@@ -134,12 +134,12 @@ internal static class MusicVisualEvidence
             """).WaitAsync(TimeSpan.FromSeconds(30));
         using var stereoDoc=JsonDocument.Parse(stereo);
         if(!stereoDoc.RootElement.GetProperty("pass").GetBoolean())throw new InvalidOperationException("Stereo fallback / overlay lifecycle: "+stereo);
-        if(results.Count!=26||results.Select(x=>JsonSerializer.Serialize(x)).Distinct().Count()!=26)throw new InvalidOperationException("Incomplete mode evidence");
+        if(results.Count!=30||results.Select(x=>JsonSerializer.Serialize(x)).Distinct().Count()!=30)throw new InvalidOperationException("Incomplete mode evidence");
         File.WriteAllText(Path.Combine(output,"music-visual-evidence.json"),JsonSerializer.Serialize(new {
             commit=Environment.GetEnvironmentVariable("GITHUB_SHA"),producerBlob=blob,producerSha256=Sha256(jsBytes),
             scope="Published embedded renderer in real WebView2, synthetic independent sample vectors and CI software WebGL2; not native guard, installed Explorer, physical GPU/audio or comparative aesthetic certification",
             modes=results,stereo=stereoDoc.RootElement.Clone()
         },new JsonSerializerOptions{WriteIndented=true}));
-        Console.WriteLine("PASS actual embedded shared renderer 26/26, paired versus mono fallback, preview and teardown.");
+        Console.WriteLine("PASS actual embedded shared renderer 30/30, paired versus mono fallback, preview and teardown.");
     }
 }
