@@ -435,13 +435,17 @@ internal static class Program
                         Verify(pass.UseSystemPasswordChar&&!action.Enabled&&AllControls(importDialog).All(x=>x.Name!="portable-confirm"),
                             "actual "+language+" portable import uses one masked passphrase and explicit action");
                         pathBox.Text=uiArchive;pass.Text="Wrong fixture passphrase";action.PerformClick();
-                        Verify(PumpUntil(()=>status.Text.Contains(language=="el"?"Αποτυχία ελέγχου":"Could not authenticate"))&&importDialog.ImportedSnapshot==null&&!action.Enabled&&pass.TextLength==0,
+                        Verify(PumpUntil(()=>status.Text.Contains(language=="el"?"Αποτυχία ελέγχου":"Could not authenticate"))&&importDialog.ImportedSnapshot==null&&!action.Enabled&&pass.TextLength==0&&pass.Enabled,
                             "actual "+language+" portable import wrong passphrase leaves retryable state");
+                        Verify(AllControls(importDialog).OfType<Button>().Single(x=>x.Name=="portable-close").Enabled&&
+                            AllControls(importDialog).OfType<Button>().Single(x=>x.Name=="portable-browse").Enabled,
+                            "actual "+language+" portable terminal error publishes only with editor and cancel ready");
                         pass.Text=backupPassword;Application.DoEvents();
                         Console.WriteLine($"TRACE portable retry {language}: action={action.Enabled}, visible={action.Visible}, passEnabled={pass.Enabled}, pathPresent={pathBox.TextLength>0}, dialog={importDialog.DialogResult}");
                         Verify(action.Enabled&&pass.Enabled&&action.Visible,"actual "+language+" portable import re-enables explicit retry after new input");
                         action.PerformClick();
-                        bool staged=PumpUntil(()=>importDialog.ImportedSnapshot!=null&&action.Enabled);
+                        bool staged=PumpUntil(()=>importDialog.ImportedSnapshot!=null&&action.Enabled&&
+                            status.Text.Contains(language=="el"?"Δεν εφαρμόστηκαν":"No settings have been applied"));
                         Console.WriteLine($"TRACE portable staged {language}: staged={staged}, snapshot={importDialog.ImportedSnapshot!=null}, action={action.Enabled}, status={status.Text}, dialog={importDialog.DialogResult}");
                         Verify(staged&&
                             importDialog.DialogResult!=DialogResult.OK&&File.ReadAllBytes(named).SequenceEqual(namedBefore)&&

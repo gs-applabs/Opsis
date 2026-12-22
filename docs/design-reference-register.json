@@ -3848,6 +3848,32 @@
       "validation": "P142 exact 65 native PASS; P139 exact 394 UI and 26 Node. P141 retry failure and P143 correction pending. Ten authored differential tests pending exact CI.",
       "limitations": "This is differential from one full base, not an arbitrary incremental chain. No UI integration yet, no external crypto audit or cross-version migration certification. Import stages plaintext locally; both exact files and shared passphrase needed.",
       "assetRights": "Existing first-party settings and .NET cryptography, no new dependency."
+    },
+    {
+      "id": "R5-P145-PORTABLE-TERMINAL-PUBLISH-ORDER",
+      "kind": "design",
+      "target": "Existing portable dialog terminal result and retry state publication",
+      "paths": [
+        "src/UI/PortableSettingsBackupDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50998196844/job/157444684973",
+          "type": "P143 exact failure trace: error text visible while password and action remain disabled",
+          "version": "6311730ceac34828e8edc04da39569b4f460fbaf"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/6129b7b2fafb38fc7b9eaf4c687e764cb46da270/src/UI/PortableSettingsBackupDialog.cs",
+          "type": "Existing terminal status is published in catch before finally resets UI",
+          "version": "6129b7b2fafb38fc7b9eaf4c687e764cb46da270"
+        }
+      ],
+      "decisions": "Compute terminal message without publishing during try/catch; restore busy/input/focus state before exposing final result, preserving fixed status layout and original retry assertion. Strengthen failure fixture to require enabled editor/cancel at visible error, wait for complete successful published state.",
+      "validation": "P142 exact 65 native PASS. P143 exact 403 PASS lines, failed explicit retry with passEnabled=False. P144 differential CI queued. Two new actual checks authored; exact P145 pending.",
+      "limitations": "Observed ordering issue, exact rerun still required; no physical/security audit.",
+      "assetRights": "Existing first-party native controls."
     }
   ]
 }

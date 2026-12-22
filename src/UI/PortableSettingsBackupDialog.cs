@@ -159,6 +159,7 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
             SetBusy(true);
             pass.Clear();if(!importing)confirm.Clear();
             Status(T("Authenticating and verifying files…","Έλεγχος κωδικού και ακεραιότητας αρχείων…"));
+            string? outcome=null;
             try
             {
                 var result=await Task.Run(()=>
@@ -176,20 +177,20 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
                 {
                     ImportedSnapshot=result;
                     action.Text=T("Review imported snapshot","Έλεγχος εισαχθέντος αντιγράφου");
-                    Status(T("Authenticated; staged locally. No settings have been applied. Files: ","Επαληθεύτηκε και αποθηκεύτηκε τοπικά. Δεν εφαρμόστηκαν ρυθμίσεις. Αρχεία: ")+result!.Files.Count);
+                    outcome=T("Authenticated; staged locally. No settings have been applied. Files: ","Επαληθεύτηκε και αποθηκεύτηκε τοπικά. Δεν εφαρμόστηκαν ρυθμίσεις. Αρχεία: ")+result!.Files.Count;
                 }
-                else Status(T("Encrypted file exported. Keep the passphrase separately.","Το κρυπτογραφημένο αρχείο εξήχθη. Φύλαξε τον κωδικό χωριστά."));
+                else outcome=T("Encrypted file exported. Keep the passphrase separately.","Το κρυπτογραφημένο αρχείο εξήχθη. Φύλαξε τον κωδικό χωριστά.");
             }
             catch(Exception ex)
             {
                 if(IsDisposed||Disposing)return;
                 // Do not log paths, passwords or decrypted content.
                 RotatingLogger.Write("Portable backup operation failed: "+ex.GetType().Name);
-                Status(ex is InvalidDataException&&importing?
+                outcome=ex is InvalidDataException&&importing?
                     T("Could not authenticate or validate this backup. Check the passphrase and file.","Αποτυχία ελέγχου αντιγράφου. Έλεγξε τον κωδικό και το αρχείο."):
                     ex is IOException||ex is UnauthorizedAccessException?
                     T("File operation failed. Choose an accessible new destination or check the source.","Αποτυχία αρχείου. Έλεγξε την πηγή ή επίλεξε νέο προσβάσιμο προορισμό."):
-                    T("Backup operation failed. No live settings were restored.","Η διαδικασία απέτυχε. Δεν επαναφέρθηκαν ενεργές ρυθμίσεις."));
+                    T("Backup operation failed. No live settings were restored.","Η διαδικασία απέτυχε. Δεν επαναφέρθηκαν ενεργές ρυθμίσεις.");
             }
             finally
             {
@@ -198,6 +199,10 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
                 {
                     SetBusy(false);
                     if(!completed&&pass.CanFocus)pass.Focus();
+                    // Publish terminal text only after controls are ready.
+                    // WinForms layout/focus callbacks can pump nested events;
+                    // a visible error must never advertise a premature retry.
+                    if(outcome!=null)Status(outcome);
                 }
             }
         };
