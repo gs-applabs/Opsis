@@ -5481,10 +5481,14 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             // ενώ τα CPU/Μνήμη/GPU (AddMeter) και η κάρτα Ενέργειας (AddCard) είναι όλα 760 -
             // ίδιο πλάτος με τα υπόλοιπα, συνεπές με όλη τη σελίδα.
             var net = new SparklineCard(LocalizationManager.T("Performance.NetworkLabel"), 2, 1024) { Width = 760, Height = 110, Margin = new Padding(0, 0, 0, 10) };
+            net.Name = "performance-network";
+            net.SetStatus(unavailable);
             panel.Controls.Add(net);
             var procs = new SparklineCard(LocalizationManager.T("Performance.ProcessesLabel"), 1, 400) { Width = 760, Height = 110, Margin = new Padding(0, 0, 0, 10) };
+            procs.Name = "performance-processes";
+            procs.SetStatus(unavailable);
             panel.Controls.Add(procs);
-            var powerCard = AddCard(panel, LocalizationManager.T("Performance.PowerLabel"), "");
+            var powerCard = AddCard(panel, LocalizationManager.T("Performance.PowerLabel"), unavailable);
 
             // 1.7.8: οι κάρτες ιστορικού "CPU & RAM"/"GPU" στο τέλος της σελίδας αφαιρέθηκαν (ζητήθηκε ρητά) - το ποσοστό RAM
             // φαίνεται πλέον μέσα στη γραμμή "Μνήμη" επάνω, τα CPU/GPU στις δικές τους γραμμές.
@@ -5537,8 +5541,14 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     if (g.Available && g.TemperatureC is double temp && double.IsFinite(temp)) value += $"   {temp:0}°C";
                     gpu.SetValue(load, value);
                 }
-                net.Push(m.NetworkDownKbps, m.NetworkUpKbps, string.Format(LocalizationManager.T("Performance.NetworkValueFormat"), $"{m.NetworkDownKbps:0.0}", $"{m.NetworkUpKbps:0.0}"));
-                procs.Push(m.ProcessCount, null, string.Format(LocalizationManager.T("Performance.ProcessesValueFormat"), m.ProcessCount));
+                var down = m.DownloadReading;
+                var up = m.UploadReading;
+                net.Push(down, up, down.HasValue && up.HasValue
+                    ? string.Format(LocalizationManager.T("Performance.NetworkValueFormat"), $"{down:0.0}", $"{up:0.0}")
+                    : unavailable);
+                var count = m.ProcessReading;
+                procs.Push(count, null, count.HasValue
+                    ? string.Format(LocalizationManager.T("Performance.ProcessesValueFormat"), count.Value) : unavailable);
                 powerCard.Text = string.Format(LocalizationManager.T("Performance.RecommendedFormat"), m.BatteryMode);
             };
             RunWhilePageVisible(panel, timer);
@@ -6705,13 +6715,13 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         // Πραγματικό sparkline chart (area fill + γραμμή + τελευταίο σημείο τονισμένο) αντί για
         // απλό κείμενο — ζητήθηκε ρητά "όμορφα γραφήματα" για Network/Processes/Power. Στηρίζεται
         // αυτόματα στη μεγαλύτερη τιμή του ιστορικού (min floor) ώστε να μη χρειάζεται fixed cap.
-        private sealed class SparklineCard : Panel
+        internal sealed class SparklineCard : Panel
         {
             private readonly string _title;
             private readonly double _minScaleFloor;
             private readonly int _maxPoints;
-            private readonly Queue<double> _series1 = new();
-            private readonly Queue<double>? _series2;
+            private readonly Queue<double?> _series1 = new();
+            private readonly Queue<double?>? _series2;
             private readonly bool _hasSeries2;
             private string _valueText = "";
 
@@ -6721,21 +6731,33 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 _minScaleFloor = minScaleFloor;
                 _maxPoints = maxPoints;
                 _hasSeries2 = seriesCount >= 2;
-                if (_hasSeries2) _series2 = new Queue<double>();
+                if (_hasSeries2) _series2 = new Queue<double?>();
+                AccessibleName = title;
                 SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
             }
 
-            public void Push(double value1, double? value2, string valueText)
+            internal double?[] PrimaryHistory => _series1.ToArray();
+            internal double?[] SecondaryHistory => _series2?.ToArray() ?? [];
+            internal static double? ValidSample(double? value) =>
+                value is double n && double.IsFinite(n) && n >= 0 ? n : null;
+
+            internal void SetStatus(string valueText)
             {
-                _series1.Enqueue(value1);
+                _valueText = valueText;
+                AccessibleDescription = valueText;
+                Invalidate();
+            }
+
+            public void Push(double? value1, double? value2, string valueText)
+            {
+                _series1.Enqueue(ValidSample(value1));
                 while (_series1.Count > _maxPoints) _series1.Dequeue();
-                if (_hasSeries2 && value2.HasValue)
+                if (_hasSeries2)
                 {
-                    _series2!.Enqueue(value2.Value);
+                    _series2!.Enqueue(ValidSample(value2));
                     while (_series2.Count > _maxPoints) _series2.Dequeue();
                 }
-                _valueText = valueText;
-                Invalidate();
+                SetStatus(valueText);
             }
 
             protected override void OnPaint(PaintEventArgs e)
@@ -6753,7 +6775,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 using (var valueBrush = new SolidBrush(UiTheme.TextPrimary))
                     g.DrawString(_valueText, valueFont, valueBrush, 18, 28);
 
-                if (_series1.Count < 2) return;
+                if (_series1.Count == 0) return;
                 int chartX = 18, chartY = 54, chartW = Math.Max(10, Width - 36), chartH = Math.Max(10, Height - 66);
 
                 using (var gridPen = new Pen(UiTheme.Border))
@@ -6768,36 +6790,41 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 if (_hasSeries2) DrawSeries(g, _series2!, chartX, chartY, chartW, chartH, scaleMax, UiTheme.AccentBlue, false);
             }
 
-            private static double MaxOf(Queue<double> q) { double m = 0; foreach (var v in q) if (v > m) m = v; return m; }
+            private static double MaxOf(Queue<double?> q) => q.Where(v=>v.HasValue).Select(v=>v!.Value).DefaultIfEmpty(0).Max();
 
-            private void DrawSeries(Graphics g, Queue<double> series, int chartX, int chartY, int chartW, int chartH, double scaleMax, Color color, bool fillArea)
+            // Split at unavailable samples: never connect a line across a gap
+            // or fabricate a zero. The newest slot stays at the right edge.
+            private void DrawSeries(Graphics g, Queue<double?> series, int chartX, int chartY, int chartW, int chartH, double scaleMax, Color color, bool fillArea)
             {
                 var values = series.ToArray();
-                var pts = new PointF[values.Length];
-                for (int i = 0; i < values.Length; i++)
+                var points = new List<PointF>();
+                void DrawRun()
                 {
-                    float x = chartX + chartW * i / (float)Math.Max(1, _maxPoints - 1);
-                    double v = scaleMax > 0 ? Math.Clamp(values[i] / scaleMax, 0, 1) : 0;
-                    pts[i] = new PointF(x, chartY + chartH - (float)(v * chartH));
+                    if (points.Count == 0) return;
+                    if (points.Count > 1)
+                    {
+                        if (fillArea)
+                        {
+                            var area = points.Concat(new[]{new PointF(points[^1].X,chartY+chartH),new PointF(points[0].X,chartY+chartH)}).ToArray();
+                            using var brush = new LinearGradientBrush(new RectangleF(chartX,chartY,chartW,chartH),Color.FromArgb(70,color),Color.FromArgb(0,color),90f);
+                            g.FillPolygon(brush,area);
+                        }
+                        using var pen = new Pen(color,1.8f){LineJoin=LineJoin.Round};
+                        g.DrawLines(pen,points.ToArray());
+                    }
+                    using var dot = new SolidBrush(color);
+                    var last=points[^1];
+                    g.FillEllipse(dot,last.X-2,last.Y-2,4,4);
+                    points.Clear();
                 }
-                if (pts.Length < 2) return;
-
-                if (fillArea)
+                for(int i=0;i<values.Length;i++)
                 {
-                    var areaPts = new PointF[pts.Length + 2];
-                    Array.Copy(pts, areaPts, pts.Length);
-                    areaPts[pts.Length] = new PointF(pts[^1].X, chartY + chartH);
-                    areaPts[pts.Length + 1] = new PointF(pts[0].X, chartY + chartH);
-                    using var areaBrush = new LinearGradientBrush(new RectangleF(chartX, chartY, chartW, chartH), Color.FromArgb(70, color), Color.FromArgb(0, color), 90f);
-                    g.FillPolygon(areaBrush, areaPts);
+                    if(values[i] is not double value){DrawRun();continue;}
+                    float x=chartX+chartW*(_maxPoints-values.Length+i)/(float)Math.Max(1,_maxPoints-1);
+                    double fraction=scaleMax>0?Math.Clamp(value/scaleMax,0,1):0;
+                    points.Add(new PointF(x,chartY+chartH-(float)(fraction*chartH)));
                 }
-
-                using (var linePen = new Pen(color, 1.8f) { LineJoin = LineJoin.Round })
-                    g.DrawLines(linePen, pts);
-
-                var last = pts[^1];
-                using var dotBrush = new SolidBrush(color);
-                g.FillEllipse(dotBrush, last.X - 3, last.Y - 3, 6, 6);
+                DrawRun();
             }
         }
 

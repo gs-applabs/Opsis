@@ -52,6 +52,16 @@ internal static class Program
                 Verify((metric with{CpuValid=true,CpuPercent=double.NaN}).CpuReading==null,"performance invalid CPU sample rejected");
                 Verify(metric.RamReading==50,"performance real memory percentage");
                 Verify((metric with{TotalMemoryMb=0}).RamReading==null&&(metric with{AvailableMemoryMb=9000}).RamReading==null,"performance invalid memory counters not zero");
+                var before = new Dictionary<string,(long Down,long Up)>{{"adapter",(1024,2048)}};
+                var after = new Dictionary<string,(long Down,long Up)>{{"adapter",(3072,3072)}};
+                var rate=AdvancedSystemMonitorService.CalculateNetworkRate(before,after,2);
+                Verify(rate is {Down:1,Up:.5},"performance network rate uses bytes and elapsed seconds");
+                Verify(AdvancedSystemMonitorService.CalculateNetworkRate(before,before,2) is {Down:0,Up:0},"performance measured idle network is zero");
+                Verify(AdvancedSystemMonitorService.CalculateNetworkRate(before,after,0)==null&&AdvancedSystemMonitorService.CalculateNetworkRate(before,after,31)==null,"performance network rejects invalid interval and resume gap");
+                Verify(AdvancedSystemMonitorService.CalculateNetworkRate(after,before,2)==null,"performance reset counter creates unknown gap");
+                Verify(AdvancedSystemMonitorService.CalculateNetworkRate(before,new Dictionary<string,(long Down,long Up)>{{"replacement",(3072,3072)}},2)==null,"performance adapter change creates unknown gap");
+                Verify(metric.DownloadReading==null&&metric.UploadReading==null&&metric.ProcessReading==null,"performance unobserved network and process count are unknown");
+                Verify((metric with{NetworkValid=true,ProcessCountValid=true}).DownloadReading==0&&(metric with{ProcessCountValid=true}).ProcessReading==1,"performance observed idle network and count remain valid");
                 foreach(var language in new[]{"en","el"})
                 {
                     LocalizationManager.SetLanguage(language);
@@ -73,6 +83,24 @@ internal static class Program
                     using(var frame=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(frame,new Rectangle(Point.Empty,form.Size));frame.Save(Path.Combine(output,$"performance-meter-fixture-{language}.png"));}
                     form.Close();
                 }
+                foreach(var language in new[]{"en","el"})
+                {
+                    LocalizationManager.SetLanguage(language);
+                    using var form=new Form{ClientSize=new Size(600,180),StartPosition=FormStartPosition.CenterScreen,BackColor=UiTheme.PageBackground};
+                    using var graph=new MainWindow.SparklineCard(language=="el"?"Δίκτυο":"Network",2,100,8){Dock=DockStyle.Fill};
+                    form.Controls.Add(graph);
+                    graph.Push(20,10,"20 / 10");graph.Push(50,30,"50 / 30");graph.Push(null,null,"Unavailable");
+                    graph.Push(0,0,"0 / 0");graph.Push(80,40,"80 / 40");graph.Push(60,null,"60 / —");
+                    Verify(graph.PrimaryHistory.Length==6&&graph.SecondaryHistory.Length==6&&graph.PrimaryHistory[2]==null&&graph.SecondaryHistory[5]==null,"actual "+language+" graph preserves aligned missing samples");
+                    Verify(graph.PrimaryHistory[3]==0&&graph.PrimaryHistory[2]==null,"actual "+language+" graph distinguishes measured zero");
+                    graph.Push(double.NaN,-1,"—");Verify(graph.PrimaryHistory[^1]==null&&graph.SecondaryHistory[^1]==null,"actual "+language+" graph rejects invalid values");
+                    graph.Push(40,20,language=="el"?"Λήψη 40 · Αποστολή 20":"Down 40 · Up 20");
+                    form.Show();Application.DoEvents();
+                    Verify(graph.PrimaryHistory.Length==8&&graph.AccessibleDescription.Contains("40"),"actual "+language+" graph bounded accessible readout");
+                    using(var frame=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(frame,new Rectangle(Point.Empty,form.Size));frame.Save(Path.Combine(output,$"performance-network-fixture-{language}.png"));}
+                    graph.Push(10,5,"10 / 5");Verify(graph.PrimaryHistory.Length==8&&graph.PrimaryHistory[0]==50,"actual "+language+" graph rolling history bounded");
+                    form.Close();
+                }
                 LocalizationManager.SetLanguage("en");
                 using(var shell=new MainWindow())
                 {
@@ -80,6 +108,12 @@ internal static class Program
                     shell.NavigateTo("Performance");Application.DoEvents();
                     var meters=AllControls(shell).OfType<MainWindow.MeterCard>().Where(c=>c.Name.StartsWith("performance-")).ToArray();
                     Verify(meters.Length==3&&meters.All(c=>c.Visible&&c.Width>240),"actual Performance page mounts existing three meters");
+                    var charts=AllControls(shell).OfType<MainWindow.SparklineCard>().Where(c=>c.Name.StartsWith("performance-")).ToArray();
+                    Verify(charts.Length==2&&charts.All(c=>!string.IsNullOrWhiteSpace(c.AccessibleDescription)),"actual Performance page initializes chart status");
+                    // Wait for existing page-visible timer only; no fabricated live metrics.
+                    var deadline=Stopwatch.StartNew();
+                    while(deadline.ElapsedMilliseconds<6500&&charts.Any(c=>c.PrimaryHistory.Length<2)){Application.DoEvents();Thread.Sleep(30);}
+                    Verify(charts.All(c=>c.PrimaryHistory.Length>=2),"actual Performance page existing timer feeds chart samples");
                     using(var frame=new Bitmap(shell.Width,shell.Height)){shell.DrawToBitmap(frame,new Rectangle(Point.Empty,shell.Size));frame.Save(Path.Combine(output,"performance-actual.png"));}
                     shell.Close();
                 }

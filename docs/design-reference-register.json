@@ -2878,6 +2878,37 @@
       "validation": "P113 exact run 50955592871 179 PASS lines and 3/3 Node subtests; design and continuity successful. Add 14 scoped assertions and three actual control/page captures; exact CI pending.",
       "limitations": "No new physical hardware sampling or benchmark, sensor age and network/process evidence still need independent review. Real screenshot inspection pending.",
       "assetRights": "Existing first-party painted controls; no copied assets."
+    },
+    {
+      "id": "R5-P115-PERFORMANCE-NETWORK-GAPS",
+      "kind": "design",
+      "target": "Existing Performance Center live network/process charts: explicit unavailable state, aligned time slots and gaps",
+      "paths": [
+        "src/UI/MainWindow.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50956313697/artifacts/17503328722",
+          "type": "P114 exact actual UI artifact; inspected real main page and Greek meter fixture; charts blank at capture before timer",
+          "version": "0c6b0a9869eb346d345d1592fa4598418c2ebbdb"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/api/system.net.networkinformation.ipv4interfacestatistics.bytesreceived?view=net-10.0",
+          "type": "Microsoft cumulative byte counter documentation, consulted 2026-12-22",
+          "version": "2026-12-22"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/0c6b0a9869eb346d345d1592fa4598418c2ebbdb/src/UI/MainWindow.cs",
+          "type": "Existing single chart painter and page timer",
+          "version": "0c6b0a9869eb346d345d1592fa4598418c2ebbdb"
+        }
+      ],
+      "decisions": "Keep existing chart owner, colors, page structure and sampling interval. Readouts initialize explicitly unavailable; aggregate only complete same-interface monotonic intervals; represent unknown as gaps, retain alignment of download/upload, preserve real zero, newest slots right-aligned, bounded 30 samples, accessible readout. Capture actual page after existing timer samples, not just initial empty page. No new sensor or wallpaper owner.",
+      "validation": "P114 exact UI run 50956313697 confirmed 193 PASS plus 3 Node subtests. New 19 scoped assertions and two graph fixture captures authored; exact execution pending.",
+      "limitations": "Aggregate interface traffic, not Internet speed test; physical network and long-run sensor validation remain open. Weather 2025 separate failure retained. No installed-product or final acceptance.",
+      "assetRights": "Existing first-party chart and palette, no external artwork."
     }
   ]
 }
