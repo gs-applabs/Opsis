@@ -4807,6 +4807,40 @@
       "validation": "Producer focused 360-case mock and actual isolated GLES3.2 1280x720 branches 10/10 passed; branch FNV-1a 69b76885. Actual paired raster and clear test passed. PASS67 Media native and packaged success; exact new full combined WebView2 and installed acceptance pending.",
       "limitations": "Not a physical GPU/endpoint test, not aesthetic superiority, no new mode IDs. All 30 source remastered, actual new native acceptance pending.",
       "assetRights": "Original first-party mathematical shader and prior MIT source."
+    },
+    {
+      "id": "R5-OPS-VIDEO-DESKTOP-BACKDROP-20261222",
+      "kind": "design",
+      "target": "Video wallpaper transition and failure fallback using existing Windows wallpaper reader",
+      "paths": [
+        "src/Widgets/WallpaperWindow.cs",
+        "src/Widgets/wallpaper/index.html",
+        "tests/WallpaperIdle.test.cjs",
+        "tests/WallpaperVideoRecoveryHost.test.cjs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/dc85d16cd1524f9a33a53bab065fc741ce529f25/src/Widgets/wallpaper/index.html",
+          "type": "Existing fallback hid both video and desktop",
+          "version": "dc85d16cd1524f9a33a53bab065fc741ce529f25"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/dc85d16cd1524f9a33a53bab065fc741ce529f25/src/Services/DesktopWallpaperReader.cs",
+          "type": "Existing read-only native desktop source",
+          "version": "dc85d16cd1524f9a33a53bab065fc741ce529f25"
+        },
+        {
+          "url": "https://github.com/gs-applabs/gs-applabs/blob/9822a947d49b1cd507e2ae0f87de0515f43d7377/docs/roadmap/R5.0/SPECTRUM-UPSTREAM-AUDIT-20261222.md",
+          "type": "Prior reference audit",
+          "version": "2026-12-22"
+        }
+      ],
+      "decisions": "Reuse read-only DesktopWallpaperReader in Video mode; static background behind both video layers, not a second renderer. Preserve decoder recovery latch, clock, reduced-motion and Studio Tide isolation. No OS wallpaper mutation.",
+      "validation": "Three tests authored: two behavioral mock and one structural stacking/bridge contract. Syntax checked on actual updated JS; Windows visual verification pending.",
+      "limitations": "Existing native reader provides current system wallpaper, not guaranteed exact per-monitor crop or slideshow parity. No decoder or installed pixel certification.",
+      "assetRights": "Existing user-local Windows background, read-only; no redistributed assets."
     }
   ]
 }

@@ -154,3 +154,35 @@ test('native first-frame budget cannot force an unready renderer visible (source
     assert.match(host, /generation == _navigationGeneration/);
     assert.match(host, /_windows.Any\(w => w.NeedsDesktopRebuild\)/);
 });
+
+test('video backdrop uses existing desktop settings and is isolated from other scene modes', () => {
+    const { run } = fixture();
+    run(`let videoActions = [];
+        stopWaves = () => videoActions.push('stop');
+        hideMedia = () => videoActions.push('hide');
+        applyDesk = d => videoActions.push(d.uri || d.color);
+        setDeskVisible = v => videoActions.push(v);
+        cfg.mode = 'Video'; cfg.desk = {uri:'file:///desk.jpg',color:'#abcdef'};`);
+    assert.equal(run('showVideoBackdrop()'), true);
+    assert.equal(run('JSON.stringify(videoActions)'), '["stop","hide","file:///desk.jpg",true]');
+    run("cfg.mode = 'Studio Tide'; videoActions.length = 0");
+    assert.equal(run('showVideoBackdrop()'), false);
+    assert.equal(run('videoActions.length'), 0);
+    run("cfg.mode = 'Video'; cfg.desk = null");
+    assert.equal(run('showVideoBackdrop()'), true);
+    assert.equal(run('JSON.stringify(videoActions)'), '["stop","hide","#101418",true]');
+});
+test('video with reduced motion or pause still establishes a static backdrop', async () => {
+    const { run } = fixture();
+    run(`let backdropCalls=0, refreshCalls=0;
+        cfg.mode='Video'; isPaused=true;
+        showVideoBackdrop=()=>{backdropCalls++;return true;};
+        ensureVideoRecovery=()=>({refresh:async()=>{refreshCalls++;return false;}});`);
+    assert.equal(await run('playCurrentVideo()'), false);
+    assert.equal(run('backdropCalls'), 1);
+    assert.equal(run('refreshCalls'), 1);
+    run("cfg.mode='Studio Tide'");
+    assert.equal(await run('playCurrentVideo()'), false);
+    assert.equal(run('backdropCalls'), 1);
+    assert.equal(run('refreshCalls'), 1);
+});

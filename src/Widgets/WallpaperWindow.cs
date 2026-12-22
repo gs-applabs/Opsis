@@ -279,7 +279,7 @@ namespace MotionDesk.Widgets
             return JsonSerializer.Serialize(new
             {
                 mode = effectiveMode,
-                desk = effectiveMode == "Desktop" ? DeskInfo() : null,
+                desk = effectiveMode is "Desktop" or "Video" ? DeskInfo() : null,
                 infoFont = string.IsNullOrWhiteSpace(settings.InfoFont) ? "Segoe UI Light" : settings.InfoFont,
                 waveStyle = settings.WaveStyle,
                 studioPointerStrength = Math.Clamp(settings.StudioPointerStrength, 0, 100),

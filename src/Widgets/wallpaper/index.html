@@ -41,9 +41,9 @@ body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after
 </head>
 <body>
 <canvas id="waves"></canvas>
+<div id="desk"></div>
 <video id="videoA" class="videoLayer" muted playsinline></video>
 <video id="videoB" class="videoLayer" muted playsinline></video>
-<div id="desk"></div>
 <img id="mediaImg" alt="">
 <iframe id="mediaFrame" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>
 <div id="wxInfo"><div id="wxTime"></div><div id="wxDate"></div><div id="wxTemp"></div><div id="wxWind"></div><div id="wxCity"></div><div id="wxSource"></div></div>
@@ -1121,12 +1121,26 @@ function ensureVideoRecovery() {
         allowed: () => (cfg.mode === 'Video' && !isPaused && !reduceWallpaperMotion()) || studioMotionAllowed(),
         getCurrent: async () => { if (studioMotionAllowed()) return cfg.studioMotionUri; const b = bridge(); return b ? await b.GetCurrentVideoUri() : ''; },
         getNext: async () => { if (studioMotionAllowed()) return cfg.studioMotionUri; const b = bridge(); return b ? await b.AdvanceVideo() : ''; },
-        show: () => { if (studioMotionAllowed()) return; stopWaves(); hideMedia(); setDeskVisible(false); applyAudioConfig(); },
-        fallback: () => { if (cfg.mode === 'Studio Tide') return; stopWaves(); hideMedia(); setDeskVisible(false); }
+        show: () => { if (cfg.mode !== 'Video') return; showVideoBackdrop(); applyAudioConfig(); },
+        fallback: () => { if (cfg.mode === 'Video') showVideoBackdrop(); }
     });
     return videoRecovery;
 }
-async function playCurrentVideo() { return ensureVideoRecovery().refresh(); }
+// Keep the user's existing static background beneath both video layers.
+// A failed/paused decoder or opacity transition must not expose the empty canvas.
+function showVideoBackdrop() {
+    if (cfg.mode !== 'Video') return false;
+    stopWaves();
+    hideMedia();
+    applyDesk(cfg.desk || { color: '#101418' });
+    setDeskVisible(true);
+    return true;
+}
+async function playCurrentVideo() {
+    if (cfg.mode !== 'Video') return false;
+    showVideoBackdrop();
+    return ensureVideoRecovery().refresh();
+}
 async function advanceVideo() { return ensureVideoRecovery().advance(); }
 
 let audioPollPending = false;
@@ -1306,7 +1320,7 @@ window.motionDeskSetPaused = (paused) => {
         if (cfg.mode === 'Page' && !pauseSignatureFrame()) hideMedia();
         stopPolling();
     } else {
-        if (cfg.mode === 'Video') { if (!reduceWallpaperMotion()) void playCurrentVideo(); }
+        if (cfg.mode === 'Video') { if (!reduceWallpaperMotion()) void playCurrentVideo(); else showVideoBackdrop(); }
         else if (cfg.mode === 'Image' || cfg.mode === 'Page') { startMedia(); resumeSignatureFrame(); }
         else if (cfg.mode === 'Desktop') { /* static picture, nothing to restart */ }
         else if (!waveLoopHandle && !waveWakeTimer) { waveLoopHandle = requestAnimationFrame(waveLoop); }

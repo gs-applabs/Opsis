@@ -35,3 +35,12 @@ test('hybrid Tide retains one decoder owner, fixed native source and separate te
 test('hybrid fallback does not repeatedly reset an already retired decoder',()=>{
  assert.match(script,/const recovery = videoRecovery\?\.state\(\);\s*if \(recovery\?\.current \|\| recovery\?\.busy\) videoRecovery\.reset\(\)/);
 });
+
+test('static desktop backdrop sits behind both video layers, including during fade', () => {
+    assert.ok(html.indexOf('<div id="desk"></div>') < html.indexOf('<video id="videoA"'));
+    assert.ok(html.indexOf('<div id="desk"></div>') < html.indexOf('<video id="videoB"'));
+    assert.match(script, /fallback: \(\) => \{ if \(cfg.mode === 'Video'\) showVideoBackdrop\(\); \}/);
+    assert.match(script, /show: \(\) => \{ if \(cfg.mode !== 'Video'\) return; showVideoBackdrop\(\); applyAudioConfig\(\); \}/);
+    const nativeHost=fs.readFileSync(require.resolve('../src/Widgets/WallpaperWindow.cs'),'utf8');
+    assert.match(nativeHost,/desk = effectiveMode is "Desktop" or "Video" \? DeskInfo\(\) : null/);
+});
