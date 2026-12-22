@@ -884,6 +884,9 @@ namespace MotionDesk.Widgets
         // 4 s safety timeout) — otherwise the black form background flashes over the user's wallpaper while WebView2 starts.
         private bool _contentReady;
         private bool _wantShow;
+        private int _readyRetries;
+        private int _navigationGeneration;
+        private bool _readyRefreshInFlight;
         public event Action? Revealed;      // raised when the window has been shown (the engine then retires the windows it replaces)
         private System.Windows.Forms.Timer? _revealTimeout;
 
@@ -902,6 +905,7 @@ namespace MotionDesk.Widgets
                 if (CanAttach) InvalidateAttachmentAndRetry();
                 return;
             }
+            if (!_contentReady) return;
             if (_webView != null) _webView.Visible = true;
             Show();
             KeepBehindIcons();
@@ -928,6 +932,7 @@ namespace MotionDesk.Widgets
             if (!IsAttached || !OwnsVerifiedParent) { InvalidateAttachmentAndRetry(); return; }
             if (Visible) { KeepBehindIcons(); return; }     // never BringToFront: as a child of the desktop it would cover the icons
             if (_contentReady) { ShowRevealed(); return; }
+            if (!_wantShow) _readyRetries = 0;
             _wantShow = true;
             if (_revealTimeout == null)
             {
@@ -935,22 +940,33 @@ namespace MotionDesk.Widgets
                 _revealTimeout.Tick += (_, _) =>
                 {
                     _revealTimeout?.Stop();
-                    if (_wantShow && !IsDisposed && !Visible)
+                    if (!_wantShow || !CanAttach || Visible) return;
+                    if (!IsAttached || !OwnsVerifiedParent) { InvalidateAttachmentAndRetry(); return; }
+                    if (_contentReady) { _wantShow = false; ShowRevealed(); return; }
+                    // A non-null browser object does not prove that the local scene has drawn.
+                    // Keep the native desktop or previous verified generation visible.
+                    if (_readyRetries >= 3)
                     {
-                        // Αν το WebView2 δεν ξεκίνησε, ΜΗΝ αποκαλύπτεις συμπαγές σκούρο παράθυρο πάνω από το φόντο
-                        // των Windows (φαινόταν ως "το wallpaper δεν δουλεύει"): ξαναδοκίμασε και κράτα το κρυφό.
-                        if (_webView?.CoreWebView2 == null)
-                        {
-                            MotionDesk.Services.AttachLog.Write($"[{TargetScreen.DeviceName}] WebView2 not ready after 4s - keeping window hidden, retrying init");
-                            if (!_initializing) _ = InitializeWebViewAsync();
-                            _revealTimeout?.Stop(); _revealTimeout?.Start();
-                            return;
-                        }
-                        _wantShow = false; if (AllowReveal) ShowRevealed();
+                        MotionDesk.Services.AttachLog.Write($"[{TargetScreen.DeviceName}] first-frame budget exhausted; native fallback retained");
+                        return;
                     }
+                    _readyRetries++;
+                    if (_webView?.CoreWebView2 == null)
+                    {
+                        if (!_initializing) _ = InitializeWebViewAsync();
+                    }
+                    else if (!_readyRefreshInFlight) _ = RequestReadyRefreshAsync();
+                    _revealTimeout?.Start();
                 };
             }
             _revealTimeout.Stop(); _revealTimeout.Start();
+        }
+
+        private async Task RequestReadyRefreshAsync()
+        {
+            _readyRefreshInFlight = true;
+            try { await RefreshWebViewAsync(); }
+            finally { _readyRefreshInFlight = false; }
         }
 
         private void MarkContentReady()
@@ -1489,7 +1505,15 @@ namespace MotionDesk.Widgets
                     address => BrowserNavigationPolicy.IsWallpaperFrame(address, _bridge?.ApiActive == true));
                 _bridge = new WallpaperBridge(TargetScreen.DeviceName)
                 {
-                    ContentReady = () => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(MarkContentReady)); }
+                    ContentReady = () =>
+                    {
+                        int generation = _navigationGeneration;
+                        if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(() =>
+                        {
+                            if (CanAttach && ReferenceEquals(_webView, webView) && generation == _navigationGeneration)
+                                MarkContentReady();
+                        }));
+                    }
                 };
                 _bridge.ApiChanged = on => { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(UpdateApiTimers)); };
                 _bridge.SubscriptionChanged = () =>
@@ -1507,6 +1531,16 @@ namespace MotionDesk.Widgets
                 // Μετά από κάθε φόρτωση σελίδας ξαναεφαρμόζουμε την κατάσταση παύσης — αλλιώς ένα
                 // νέο/ανανεωμένο παράθυρο (π.χ. rebuild λόγω αλλαγής οθονών ενώ τρέχει fullscreen
                 // παιχνίδι) θα έπαιζε κανονικά πίσω από το παιχνίδι.
+                _webView.CoreWebView2.NavigationStarting += (_, e) =>
+                {
+                    if (e.Cancel || !ReferenceEquals(_webView, webView) || !CanAttach) return;
+                    _navigationGeneration++;
+                    _contentReady = false;
+                    _wantShow = false;
+                    _revealTimeout?.Stop();
+                    if (Visible) Hide();
+                    if (IsAttached) RevealWhenReady();
+                };
                 _webView.CoreWebView2.NavigationCompleted += (_, _) => { if (_paused) _ = SetPausedAsync(true); };
 #if SIGNATURE_COMPOSITION_PREVIEW
                 _webView.CoreWebView2.NavigationStarting += (_, _) =>

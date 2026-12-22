@@ -4746,6 +4746,34 @@
       "validation": "Six deterministic watchdog policy checks added to existing core tests. Native runtime CI pending.",
       "limitations": "Existing first-frame timeout and native compositor behavior still need separate acceptance. No physical or live reproduction yet.",
       "assetRights": "First-party source, no imported assets."
+    },
+    {
+      "id": "R5-OPS-FIRST-FRAME-20261222",
+      "kind": "design",
+      "target": "Existing wallpaper startup and native desktop fallback; no artwork change",
+      "paths": [
+        "src/Widgets/WallpaperWindow.cs",
+        "src/Widgets/wallpaper/index.html",
+        "tests/WallpaperIdle.test.cjs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/e6d8209e3551f4439a18309a7732c7d96250e9a2/src/Widgets/WallpaperWindow.cs",
+          "type": "Existing timeout could reveal without readiness",
+          "version": "e6d8209e3551f4439a18309a7732c7d96250e9a2"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/e6d8209e3551f4439a18309a7732c7d96250e9a2/src/Widgets/wallpaper/index.html",
+          "type": "Existing asynchronous ready bridge",
+          "version": "e6d8209e3551f4439a18309a7732c7d96250e9a2"
+        }
+      ],
+      "decisions": "Never force reveal from browser existence; retain native fallback, cap first-frame retry at three, retry rejected notification, invalidate ready state on permitted navigation, preserve original per-window lifecycle. Update source-contract test for actual guard rather than comment.",
+      "validation": "Two executable JS readiness assertions and one native source-contract assertion authored; prior lifecycle assertion strengthened. CI pending.",
+      "limitations": "Readiness means scene-reported readiness, not pixel or decoder proof; native compositor and physical GPU pending. No new video or renderer.",
+      "assetRights": "Original existing code only."
     }
   ]
 }

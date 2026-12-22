@@ -72,7 +72,8 @@ test('settings bursts merge into one refresh and one trailing refresh while busy
 
 test('native wallpaper timers retain single-flight and generation checks (source regression)', () => {
     const host = fs.readFileSync(require.resolve('../src/Widgets/WallpaperWindow.cs'), 'utf8');
-    assert.match(host, /timer\.Stop\(\); \/\/ no overlapping native attach calls/);
+    assert.match(host, /if \(_attachInFlight\) return;\s*timer\.Stop\(\);/);
+    assert.match(host, /if \(!CanAttach \|\| _attachInFlight\) return;/);
     assert.match(host, /ReferenceEquals\(_settleTimer, timer\)/);
     assert.match(host, /if \(_pointerBusy \|\| IsDisposed/);
     assert.match(host, /finally \{ _pointerBusy = false; \}/);
@@ -130,4 +131,26 @@ test('paused local frames cannot receive delayed pointer/audio/system samples', 
         isPaused=true;
         for(const type of ['pointer','system','audio','pause'])postToFrame({type})`);
     assert.equal(run('JSON.stringify(posted)'), '[{"type":"pause"}]');
+});
+
+test('first-frame notification retries a rejected asynchronous bridge', async () => {
+    const { run } = fixture();
+    await run("let readyCalls = 0; bridge = () => ({ NotifyReady: async () => { if (++readyCalls === 1) throw Error('temporary'); } }); signalReady()");
+    assert.equal(run('readySent'), false);
+    await run('signalReady()');
+    assert.equal(run('readySent'), true);
+    await run('signalReady()');
+    assert.equal(run('readyCalls'), 2);
+});
+test('first-frame notification does not consume readiness without a bridge', async () => {
+    const { run } = fixture();
+    await run('bridge = () => null; signalReady()');
+    assert.equal(run('readySent'), false);
+});
+test('native first-frame budget cannot force an unready renderer visible (source contract)', () => {
+    const host = fs.readFileSync(require.resolve('../src/Widgets/WallpaperWindow.cs'), 'utf8');
+    assert.match(host, /if \(!_contentReady\) return;\s*if \(_webView != null\) _webView.Visible = true;/);
+    assert.match(host, /if \(_readyRetries >= 3\)/);
+    assert.match(host, /generation == _navigationGeneration/);
+    assert.match(host, /_windows.Any\(w => w.NeedsDesktopRebuild\)/);
 });

@@ -1149,10 +1149,16 @@ async function refreshAudioPulse() {
 }
 
 let readySent = false;
-function signalReady() {
+async function signalReady() {
     if (readySent) return;
-    readySent = true;
-    try { bridge()?.NotifyReady(); } catch (e) { /* ignore */ }
+    // The host object is asynchronous. A rejected or absent bridge must not
+    // permanently consume the readiness notification.
+    try {
+        const owner = bridge();
+        if (!owner) return;
+        await owner.NotifyReady();
+        readySent = true;
+    } catch (e) { /* a later bounded host refresh can retry */ }
 }
 // The window is still hidden while it starts, and a hidden WebView does not fire animation frames — so the first frame of the canvas modes is
 // drawn explicitly here (the page is then already painted when the window is revealed) and the signal is sent from a timer, not from rAF.
@@ -1249,7 +1255,7 @@ async function doRefresh() {
     }
     startPolling();
     if (window.opsisApplyElements) window.opsisApplyElements(cfg);
-    if (!readySent) { await prepareFirstFrame(); signalReady(); }
+    if (!readySent) { await prepareFirstFrame(); await signalReady(); }
 };
 
 function stopPollingIntervals() {
