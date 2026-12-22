@@ -41,6 +41,17 @@ jobs:
               if ($r.results -notcontains "real $edge $state") { throw "Missing exact auto-hide evidence: $edge $state" }
             }
           }
+          foreach ($check in @(
+              'real recovery captures persisted DeskStrip settings',
+              'real manual recovery includes live dock persisted file',
+              'real recovery observes changed dock settings',
+              'real recovery observes intervening dock save',
+              'real stale dock restore rejected without retiring owner',
+              'real reviewed dock restore retires stale owner without close-save overwrite',
+              'real restored dock bytes survive pending timer and no implicit activation',
+              'real explicit reopen loads restored dock and preserves FLOAT coexistence')) {
+            if ($r.results -notcontains $check) { throw "Missing exact live recovery evidence: $check" }
+          }
           $r.captures | ConvertTo-Json -Depth 6 | Write-Host
       - uses: actions/upload-artifact@v4
         if: always()

@@ -3622,6 +3622,38 @@
       "validation": "P136 exact native 57/57, all five workflows passed. P135 exact UI 375/375. Six new scoped assertions authored; exact CI pending.",
       "limitations": "Not a portable/encrypted or full system backup; existing 4 MiB/file and 24 MiB aggregate, 600-file manifest limits remain. Active dock restore close-save suppression needs real owner verification; manual copy contains saved, not pending in-memory values.",
       "assetRights": "Existing first-party controls and settings files."
+    },
+    {
+      "id": "R5-P138-LIVE-DOCK-RESTORE-OWNER",
+      "kind": "nonvisual",
+      "reason": "Existing native recovery and ownership regression only, no shipping visual or runtime changes.",
+      "target": "Real active DeskStrip restored settings protected against stale pending and closing writes",
+      "paths": [
+        "tests/Opsis.TaskbarVmSmoke/Program.cs",
+        ".github/workflows/3750-shell-restart-vm.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/ce6d39f8d9c7bd9264c1e9360b7b921cb80d60ab/src/Widgets/DeskStripWindow.cs",
+          "type": "P137 committed existing primary save timer and close persistence guard",
+          "version": "ce6d39f8d9c7bd9264c1e9360b7b921cb80d60ab"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/ce6d39f8d9c7bd9264c1e9360b7b921cb80d60ab/src/Services/OpsisRecoveryHub.cs",
+          "type": "Existing verified review token, journal and manual snapshot owner",
+          "version": "ce6d39f8d9c7bd9264c1e9360b7b921cb80d60ab"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50990689668",
+          "type": "P136 actual native 57/57 lifecycle baseline",
+          "version": "62ebe9a41551c1650ffec9895642c4b77b2b4680"
+        }
+      ],
+      "decisions": "Test actual live primary persisted config, changed/stale token rejection with owner still alive, pending in-memory save before verified commit, disposal without stale write, unchanged exact restored bytes after timer delay, explicit reopen and FLOAT coexistence. Existing disposable hosted gate only, no user machine changes.",
+      "validation": "P136 exact 57 native PASS and five workflows. P137 exact runs queued at preflight. Eight new native assertions and strict workflow result checks authored; execution pending.",
+      "limitations": "No physical mixed DPI/AMD, no portable encrypted backup certification; this test is isolated native settings lifecycle only.",
+      "assetRights": "Existing first-party runtime, no new visual assets."
     }
   ]
 }

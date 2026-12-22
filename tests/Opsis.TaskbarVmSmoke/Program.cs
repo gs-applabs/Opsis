@@ -269,6 +269,52 @@ internal static class Program
             dock.UpdateSettings(s=>s.AutoHide=false);
             Cursor.Position=originalCursor;
         }
+        // Real running primary owner, persisted config and queued save.
+        // Verify a reviewed restore cannot be overwritten by its old close
+        // handler or by a pending 350 ms save callback.
+        string config=Path.Combine(AppPaths.AppDataFolder,"deskstrip","config.json");
+        int ReadIconSize()
+        {
+            try
+            {
+                using var document=JsonDocument.Parse(File.ReadAllBytes(config));
+                return document.RootElement.GetProperty("IconSize").GetInt32();
+            }
+            catch(Exception ex) when(ex is IOException or JsonException or KeyNotFoundException){return -1;}
+        }
+        dock.UpdateSettings(s=>s.IconSize=44);
+        check(WaitFor(()=>ReadIconSize()==44,3000),"real recovery captures persisted DeskStrip settings");
+        var backup=OpsisRecoveryHub.SnapshotManualSettings();
+        var originalConfig=File.ReadAllBytes(config);
+        check(backup.Files.Any(x=>x.RelativePath=="deskstrip/config.json"),"real manual recovery includes live dock persisted file");
+        var staleOwner=dock.PrimaryOwner!;
+        dock.UpdateSettings(s=>s.IconSize=56);
+        check(WaitFor(()=>ReadIconSize()==56,3000),"real recovery observes changed dock settings");
+        var staleReview=OpsisRecoveryHub.ReviewOwnedSettings(backup.Id);
+        dock.UpdateSettings(s=>s.IconSize=60);
+        check(WaitFor(()=>ReadIconSize()==60,3000),"real recovery observes intervening dock save");
+        bool rejected=false;
+        try{OpsisRecoveryHub.RestoreReviewedSettings(backup.Id,staleReview.Token);}
+        catch(IOException){rejected=true;}
+        check(rejected&&ReferenceEquals(dock.PrimaryOwner,staleOwner)&&!staleOwner.IsDisposed&&ReadIconSize()==60,
+            "real stale dock restore rejected without retiring owner");
+        var reviewed=OpsisRecoveryHub.ReviewOwnedSettings(backup.Id);
+        // This last edit is still in the live owner, with its normal
+        // deferred save queued. No message pump before committing restore.
+        dock.UpdateSettings(s=>s.IconSize=68);
+        OpsisRecoveryHub.RestoreReviewedSettings(backup.Id,reviewed.Token);
+        check(staleOwner.IsDisposed&&dock.OwnersReleased&&File.ReadAllBytes(config).SequenceEqual(originalConfig),
+            "real reviewed dock restore retires stale owner without close-save overwrite");
+        var quiet=Stopwatch.StartNew();
+        while(quiet.ElapsedMilliseconds<800){Application.DoEvents();Thread.Sleep(30);}
+        check(dock.OwnersReleased&&File.ReadAllBytes(config).SequenceEqual(originalConfig),
+            "real restored dock bytes survive pending timer and no implicit activation");
+        dock.OpenDock(persistStartup:false);
+        check(WaitFor(()=>dock.PrimaryOwner is {Visible:true} fresh&&!ReferenceEquals(fresh,staleOwner)&&fresh.Settings.IconSize==44&&
+            ReplacementTaskbar.OverlayWindowsForTest().Any(b=>b.Visible)&&
+            ReplacementTaskbar.OverlayWindowsForTest().Where(b=>b.Visible).All(b=>
+                DeskStripHostEngine.TaskbarReservations().All(reservation=>!b.Bounds.IntersectsWith(reservation))),4000),
+            "real explicit reopen loads restored dock and preserves FLOAT coexistence");
         var originalBars = ReplacementTaskbar.OverlayWindowsForTest();
         check(originalBars.Length > 0 && originalBars.Any(x => x.Visible) &&
             ReplacementTaskbar.ShellIdentityForTest == old, "actual companion overlay bound to original shell");
