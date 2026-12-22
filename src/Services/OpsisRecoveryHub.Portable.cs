@@ -24,23 +24,26 @@ public static partial class OpsisRecoveryHub
         if(!ValidPortablePassword(password))throw new ArgumentException("Choose a passphrase of 12–128 characters.");
     }
 
-    private static string PortablePath(string path)
+    private static string PortablePath(string path,string extension=PortableBackupExtension)
     {
         path=Path.GetFullPath(path);
-        if(!Path.GetExtension(path).Equals(PortableBackupExtension,StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Expected an .opsisbackup file.");
+        if(!Path.GetExtension(path).Equals(extension,StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Expected a "+extension+" file.");
         MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
         return path;
     }
 
     // Internal seam shared with the authenticated-malformed-payload regression.
     // Always use a new random salt and nonce, and authenticate the header.
-    internal static byte[] EncryptPortablePayload(byte[] plain,string password)
+    internal static byte[] EncryptPortablePayload(byte[] plain,string password)=>
+        EncryptEnvelope(plain,password,PortableMagic,PortableMaxPlain);
+
+    private static byte[] EncryptEnvelope(byte[] plain,string password,byte[] magic,int maximumPlain)
     {
         RequirePassword(password);
-        if(plain.Length is <4 or >PortableMaxPlain)throw new InvalidDataException("Portable backup size exceeded.");
+        if(plain.Length<4||plain.Length>maximumPlain)throw new InvalidDataException("Portable backup size exceeded.");
         var archive=new byte[PortableHeader+plain.Length+PortableTag];
-        PortableMagic.CopyTo(archive,0);
+        magic.CopyTo(archive,0);
         RandomNumberGenerator.Fill(archive.AsSpan(PortableMagic.Length,PortableSalt+PortableNonce));
         var salt=archive.AsSpan(PortableMagic.Length,PortableSalt);
         var nonce=archive.AsSpan(PortableMagic.Length+PortableSalt,PortableNonce);
@@ -55,11 +58,14 @@ public static partial class OpsisRecoveryHub
         finally{CryptographicOperations.ZeroMemory(key);}
     }
 
-    private static byte[] DecryptPortablePayload(byte[] archive,string password)
+    private static byte[] DecryptPortablePayload(byte[] archive,string password)=>
+        DecryptEnvelope(archive,password,PortableMagic,PortableMaxArchive);
+
+    private static byte[] DecryptEnvelope(byte[] archive,string password,byte[] magic,int maximumArchive)
     {
         RequirePassword(password);
-        if(archive.Length<PortableHeader+4+PortableTag||archive.Length>PortableMaxArchive||
-            !archive.AsSpan(0,PortableMagic.Length).SequenceEqual(PortableMagic))
+        if(archive.Length<PortableHeader+4+PortableTag||archive.Length>maximumArchive||
+            !archive.AsSpan(0,magic.Length).SequenceEqual(magic))
             throw new InvalidDataException("Unsupported or damaged portable backup.");
         var salt=archive.AsSpan(PortableMagic.Length,PortableSalt);
         var nonce=archive.AsSpan(PortableMagic.Length+PortableSalt,PortableNonce);
@@ -80,11 +86,11 @@ public static partial class OpsisRecoveryHub
         finally{CryptographicOperations.ZeroMemory(key);}
     }
 
-    private static byte[] ReadPortableArchive(string path)
+    private static byte[] ReadPortableArchive(string path,int maximumArchive=PortableMaxArchive)
     {
         using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
         MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
-        if(stream.Length<PortableHeader+4+PortableTag||stream.Length>PortableMaxArchive)
+        if(stream.Length<PortableHeader+4+PortableTag||stream.Length>maximumArchive)
             throw new InvalidDataException("Portable backup file size is invalid.");
         var bytes=new byte[(int)stream.Length];
         stream.ReadExactly(bytes);
@@ -178,43 +184,52 @@ public static partial class OpsisRecoveryHub
             lock(Sync)
             {
                 var (manifest,parts)=ParsePortablePayload(plain);
-                string originalId=manifest.Id;
-                manifest.Id=DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N")[..10];
-                manifest.Reason="Imported portable backup: "+originalId;
-                // Keep the source backup's recorded time and Windows build.
-                // Neither password authentication nor build text proves
-                // provenance, schema migration or compatibility.
-                var manifestBytes=JsonSerializer.SerializeToUtf8Bytes(manifest);
-                if(manifestBytes.Length>PortableManifestLimit)throw new InvalidDataException("Imported manifest quota exceeded.");
-                var directory=Path.Combine(SnapshotsRoot,manifest.Id);
-                MotionDesk.Containers.NativeMigration.RejectReparsePath(directory);
-                if(Directory.Exists(directory)||File.Exists(directory))throw new IOException("Snapshot identity collision.");
-                Directory.CreateDirectory(directory);
-                for(int n=0;n<parts.Count;n++)
+                return StagePortableSnapshot(manifest,n=>
                 {
-                    var entry=manifest.Files[n];
-                    var destination=Path.Combine(directory,"files",entry.RelativePath.Replace('/',Path.DirectorySeparatorChar));
-                    MotionDesk.Containers.NativeMigration.RejectReparsePath(destination);
-                    Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                     var part=parts[n];
-                    var bytes=plain.AsSpan(part.Offset,part.Length).ToArray();
-                    try
-                    {
-                        AtomicFile.WritePortableBytes(destination,bytes,overwrite:false,
-                            ()=>MotionDesk.Containers.NativeMigration.RejectReparsePath(destination));
-                        if(!Sha(destination).Equals(entry.Sha256,StringComparison.OrdinalIgnoreCase))
-                            throw new IOException("Imported snapshot file readback failed.");
-                    }
-                    finally{CryptographicOperations.ZeroMemory(bytes);}
-                }
-                // Manifest last: incomplete imports are never admitted by List.
-                var target=Path.Combine(directory,"manifest.json");
-                AtomicFile.WritePortableBytes(target,manifestBytes,overwrite:false,
-                    ()=>MotionDesk.Containers.NativeMigration.RejectReparsePath(target));
-                return ReadSnapshotManifest(manifest.Id);
+                    return plain.AsSpan(part.Offset,part.Length).ToArray();
+                },"Imported portable backup: ");
             }
         }
         catch(JsonException ex){throw new InvalidDataException("Invalid portable backup manifest.",ex);}
         finally{CryptographicOperations.ZeroMemory(plain);}
+    }
+
+    // Called only under Sync, after every payload/digest is verified.
+    private static SnapshotManifest StagePortableSnapshot(SnapshotManifest manifest,Func<int,byte[]> readPart,string reasonPrefix)
+    {
+        string originalId=manifest.Id;
+        manifest.Id=DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N")[..10];
+        manifest.Reason=reasonPrefix+originalId;
+        // Keep the source backup's recorded time and Windows build.
+        // Neither password authentication nor build text proves
+        // provenance, schema migration or compatibility.
+        var manifestBytes=JsonSerializer.SerializeToUtf8Bytes(manifest);
+        if(manifestBytes.Length>PortableManifestLimit)throw new InvalidDataException("Imported manifest quota exceeded.");
+        var directory=Path.Combine(SnapshotsRoot,manifest.Id);
+        MotionDesk.Containers.NativeMigration.RejectReparsePath(directory);
+        if(Directory.Exists(directory)||File.Exists(directory))throw new IOException("Snapshot identity collision.");
+        Directory.CreateDirectory(directory);
+        for(int n=0;n<manifest.Files.Count;n++)
+        {
+            var entry=manifest.Files[n];
+            var destination=Path.Combine(directory,"files",entry.RelativePath.Replace('/',Path.DirectorySeparatorChar));
+            MotionDesk.Containers.NativeMigration.RejectReparsePath(destination);
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            var bytes=readPart(n);
+            try
+            {
+                AtomicFile.WritePortableBytes(destination,bytes,overwrite:false,
+                    ()=>MotionDesk.Containers.NativeMigration.RejectReparsePath(destination));
+                if(!Sha(destination).Equals(entry.Sha256,StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Imported snapshot file readback failed.");
+            }
+            finally{CryptographicOperations.ZeroMemory(bytes);}
+        }
+        // Manifest last: incomplete imports are never admitted by List.
+        var target=Path.Combine(directory,"manifest.json");
+        AtomicFile.WritePortableBytes(target,manifestBytes,overwrite:false,
+            ()=>MotionDesk.Containers.NativeMigration.RejectReparsePath(target));
+        return ReadSnapshotManifest(manifest.Id);
     }
 }

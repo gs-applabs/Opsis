@@ -338,6 +338,53 @@ internal static class Program
                 OpsisRecoveryHub.RestoreReviewedSettings(imported.Id,importedReview.Token);
                 Verify(File.ReadAllBytes(named).SequenceEqual(namedBefore)&&File.ReadAllText(lastSession)=="{\"session\":2}",
                     "portable staged snapshot uses existing verified restore and preserves unrelated session");
+                // Differential portable backups depend on one exact full
+                // encrypted base, preserve all original v1 reader tests.
+                File.WriteAllText(named,"{\"workspace\":144}");
+                File.Delete(dockConfig+".bak");
+                var newProfile=Path.Combine(profileDir,"Differential fixture.json");
+                File.WriteAllText(newProfile,"{\"new\":true}");
+                var deltaTarget=OpsisRecoveryHub.SnapshotManualSettings();
+                var deltaFile=Path.Combine(appdata,"fixture.opsisdelta");
+                var deltaResult=OpsisRecoveryHub.ExportDifferentialSnapshot(deltaTarget.Id,archive,deltaFile,backupPassword);
+                Verify(deltaResult.ChangedFiles==2&&deltaResult.ReusedFiles>0&&deltaResult.OmittedBaseFiles==1&&
+                    deltaResult.ChangedFiles+deltaResult.ReusedFiles==deltaTarget.Files.Count,
+                    "differential backup counts changed reused and omitted base files");
+                var deltaBytes=File.ReadAllBytes(deltaFile);
+                var fullTarget=Path.Combine(appdata,"target-full.opsisbackup");
+                OpsisRecoveryHub.ExportEncryptedSnapshot(deltaTarget.Id,fullTarget,backupPassword);
+                Verify(deltaBytes.Length<File.ReadAllBytes(fullTarget).Length&&deltaResult.Bytes==deltaBytes.LongLength,
+                    "differential backup omits unchanged payload bytes");
+                bool deltaOverwrite=false;try{OpsisRecoveryHub.ExportDifferentialSnapshot(deltaTarget.Id,archive,deltaFile,backupPassword);}catch(IOException){deltaOverwrite=true;}
+                Verify(deltaOverwrite&&File.ReadAllBytes(deltaFile).SequenceEqual(deltaBytes),"differential export refuses overwrite");
+                int deltaCount=OpsisRecoveryHub.List().Count;
+                bool RejectDelta(string basePath,string changePath,string password)
+                {
+                    try{OpsisRecoveryHub.ImportDifferentialSnapshot(basePath,changePath,password);return false;}
+                    catch(InvalidDataException){return true;}
+                }
+                Verify(RejectDelta(archive2,deltaFile,backupPassword),"differential rejects re-encrypted equivalent but different exact base");
+                Verify(RejectDelta(archive,deltaFile,"Incorrect fixture passphrase"),"differential rejects wrong passphrase");
+                var tamperedDelta=(byte[])deltaBytes.Clone();tamperedDelta[tamperedDelta.Length/2]^=1;
+                var tamperedDeltaPath=Path.Combine(appdata,"tampered.opsisdelta");File.WriteAllBytes(tamperedDeltaPath,tamperedDelta);
+                Verify(RejectDelta(archive,tamperedDeltaPath,backupPassword),"differential rejects altered authenticated payload");
+                Verify(OpsisRecoveryHub.List().Count==deltaCount,"differential invalid pairs publish no local snapshot");
+                File.WriteAllBytes(named,namedBefore);
+                File.WriteAllText(dockConfig+".bak","{\"IconSize\":29}");
+                File.Delete(newProfile);
+                var deltaImported=OpsisRecoveryHub.ImportDifferentialSnapshot(archive,deltaFile,backupPassword);
+                Verify(deltaImported.Files.SequenceEqual(deltaTarget.Files)&&deltaImported.Id!=deltaTarget.Id&&
+                    File.ReadAllBytes(named).SequenceEqual(namedBefore)&&!File.Exists(newProfile),
+                    "differential reconstruction exactly matches target manifest without live mutation");
+                var deltaReview=OpsisRecoveryHub.ReviewOwnedSettings(deltaImported.Id);
+                Verify(deltaReview.Rows.Any(x=>x.RelativePath=="profiles/Differential fixture.json"&&x.State=="Create")&&
+                    deltaReview.Rows.All(x=>x.RelativePath!="deskstrip/config.json.bak"),
+                    "differential review shows target files and never converts omission into deletion");
+                OpsisRecoveryHub.RestoreReviewedSettings(deltaImported.Id,deltaReview.Token);
+                Verify(File.ReadAllText(named)=="{\"workspace\":144}"&&File.ReadAllText(newProfile)=="{\"new\":true}"&&
+                    File.ReadAllText(dockConfig+".bak")=="{\"IconSize\":29}"&&File.ReadAllText(lastSession)=="{\"session\":2}",
+                    "differential restore uses existing journal and preserves omitted unrelated files");
+                File.WriteAllBytes(named,namedBefore);
                 foreach(var language in new[]{"en","el"})
                 {
                     LocalizationManager.SetLanguage(language);

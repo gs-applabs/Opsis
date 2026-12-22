@@ -3814,6 +3814,40 @@
       "validation": "P139 exact 394 UI and 26 Node PASS. P141 exact 402 PASS lines then failure at retry. Four new actual checks authored; exact P143 pending.",
       "limitations": "Root cause of prior retry is not proven. No new UI certification until exact rerun; no password/path/content logs, physical DPI or external security audit.",
       "assetRights": "Existing first-party native controls."
+    },
+    {
+      "id": "R5-P144-AUTHENTICATED-DIFFERENTIAL",
+      "kind": "nonvisual",
+      "reason": "Backend encrypted differential format and scoped regression only; no shipping UI or visual change.",
+      "target": "Existing RecoveryHub one-base differential portable backup",
+      "paths": [
+        "src/Services/OpsisRecoveryHub.Portable.cs",
+        "src/Services/OpsisRecoveryHub.Differential.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        ".github/workflows/r5-workspace-review.yml",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/6311730ceac34828e8edc04da39569b4f460fbaf/src/Services/OpsisRecoveryHub.Portable.cs",
+          "type": "Existing authenticated full v1 archive and staged snapshot owner",
+          "version": "6311730ceac34828e8edc04da39569b4f460fbaf"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/sql/relational-databases/backup-restore/differential-backups-sql-server?view=sql-server-ver17",
+          "type": "Primary differential backup concept (full base plus changed data), not reused SQL code",
+          "version": "Reviewed 2026-12-22"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.aesgcm.encrypt?view=net-7.0",
+          "type": "AES-GCM nonce uniqueness and associated data contract",
+          "version": "Reviewed 2026-12-22"
+        }
+      ],
+      "decisions": "Separate versioned .opsisdelta envelope reuses exact crypto and local staged snapshot owner, binds exact full encrypted file SHA256, target manifest plus changed bytes and verified base references; no chain, no deletion semantics, same passphrase for pair, bounded target reconstruction, no overwrite. Retain all v1 tests and add ten exact differential assertions.",
+      "validation": "P142 exact 65 native PASS; P139 exact 394 UI and 26 Node. P141 retry failure and P143 correction pending. Ten authored differential tests pending exact CI.",
+      "limitations": "This is differential from one full base, not an arbitrary incremental chain. No UI integration yet, no external crypto audit or cross-version migration certification. Import stages plaintext locally; both exact files and shared passphrase needed.",
+      "assetRights": "Existing first-party settings and .NET cryptography, no new dependency."
     }
   ]
 }
