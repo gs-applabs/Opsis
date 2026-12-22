@@ -4579,6 +4579,39 @@
       "validation": "Real minimal Mesa GLES3.2 compiler rejects float sample and accepts nonreserved identifier. Producer focused 360-case mock passed after correction. Native exact candidate pending.",
       "limitations": "Full corrected shader and real WebView2 render not yet certified. No physical GPU or aesthetic claim.",
       "assetRights": "Existing first-party MIT source unchanged except compatibility/diagnostic changes."
+    },
+    {
+      "id": "R5-MED-SPECTRUM-P65-INSTRUMENTS-20261222",
+      "kind": "design",
+      "target": "Existing shared Circular, Mirror Bars, Dual Wave and Battery remasters",
+      "paths": [
+        "src/Music/suite-visualizers.js",
+        "src/Music/MusicOverlaySettings.cs",
+        "tests/weather-spatial/MusicVisualEvidence.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/commit/9ad6b4ad01970c84562a18485404eabfbe710fab",
+          "type": "Exact shared producer with actual isolated GLES branch render and matching fingerprint",
+          "version": "9ad6b4ad01970c84562a18485404eabfbe710fab"
+        },
+        {
+          "url": "https://www.geisswerks.com/about_milkdrop.html",
+          "type": "Existing first-party shader quality precedent",
+          "version": "MilkDrop 2"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/e39a03d5c03215fd490187efe578ac858275fa6c/src/Music/MusicOverlaySettings.cs",
+          "type": "Current existing factory and custom palette precedence",
+          "version": "e39a03d5c03215fd490187efe578ac858275fa6c"
+        }
+      ],
+      "decisions": "Sync exact bytes; retain 30 stable mode IDs, four factory palettes while stored custom colors win. Radial FFT sectors, mirrored glass capsules, dual-gain observed-waveform (not stereo), segmented LED; all existing fallback/endpoint/privacy preserved. Require actual WebView2 backend for all fifteen shader modes.",
+      "validation": "Prior PASS64 Media packaged actual eleven shader checks passed. Producer focused 360-case mock and actual isolated GLES3.2 1280x720 branches 4/4 passed, branch FNV-1a 474366bb. Full combined program WebView2 and installed acceptance pending.",
+      "limitations": "Not a physical GPU/endpoint test, not aesthetic superiority, no new mode IDs.",
+      "assetRights": "Original first-party mathematical shader and prior MIT source."
     }
   ]
 }

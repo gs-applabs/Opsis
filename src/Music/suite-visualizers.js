@@ -493,7 +493,7 @@ return {
  // R5 quality pass: original fragment programs for three EXISTING modes.
  // One lazily allocated, bounded surface per existing renderer; no scheduler,
  // audio reader, texture download, duplicate mode or new dependency.
- const cinematicModes=Object.freeze(['plasma','tunnel','kaleidoscope','cymaticPlate','spectralPrism','ferrofluid','sonicMechanism','bars','wave','waterfall','frequencyTerrain']);
+ const cinematicModes=Object.freeze(['plasma','tunnel','kaleidoscope','cymaticPlate','spectralPrism','ferrofluid','sonicMechanism','bars','wave','waterfall','frequencyTerrain','circular','mirrorBars','dualWave','battery']);
  const cinematicPalettes=Object.freeze({
   plasma:Object.freeze(['#102448','#146aaf','#3edcde','#ffca75']),
   tunnel:Object.freeze(['#071c32','#176d88','#fa7858','#ffe2b7']),
@@ -505,7 +505,11 @@ return {
   bars:Object.freeze(["#122137","#296f9b","#56dfe3","#f3dfaa"]),
   wave:Object.freeze(["#10283e","#197ca9","#72e5df","#e9fff7"]),
   waterfall:Object.freeze(["#13243c","#247caa","#2bc7d7","#fff0a1"]),
-  frequencyTerrain:Object.freeze(["#12314b","#247ba0","#4ee0db","#e8faff"])
+  frequencyTerrain:Object.freeze(["#12314b","#247ba0","#4ee0db","#e8faff"]),
+  circular:Object.freeze(["#15293d","#257ba9","#70e7dc","#f9e3ac"]),
+  mirrorBars:Object.freeze(["#182638","#4166b1","#6fe9eb","#e4b7f4"]),
+  dualWave:Object.freeze(["#13283a","#2e75a0","#67efc3","#ffd6a0"]),
+  battery:Object.freeze(["#15262d","#35796a","#80dbad","#ffe49a"])
  });
  const shaderVertex='#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.0-1.0,0.0,1.0);}';
  const shaderFragment=`#version 300 es
@@ -717,7 +721,7 @@ void main(){
    float leading=exp(-abs(y-.5)*1.7)*v*(.65+.35*sin(t*4.));
    col=palette[0]*.15+heat*ready*(.10+v*1.35)*textureGrain+palette[3]*leading*.33+palette[1]*grid;
    opacity=panel*clamp(.17+ready*(.15+.65*v)+leading*.16+grid,0.,.96);
- }else{
+ }else if(mode==10){
    // Perspective frequency terrain: actual historical spectrum layers
    // projected into depth, occluding lit ridges and wire contours.
    vec3 terrain=vec3(0);float alpha=0.;
@@ -738,6 +742,79 @@ void main(){
      alpha=max(alpha,body*.82+edge*.24);
    }
    col=terrain;opacity=clamp(alpha,0.,.96);
+ }else if(mode==11){
+   // Radial spectrum: 90 independent frequency sectors, instrument bezel,
+   // directional emissive facets and engraved concentric calibration rings.
+   float r=length(p),angle=fract(atan(p.y,p.x)/(2.*PI)+.25);
+   float sector=angle*90.,idx=floor(sector),u=fract(sector);
+   float value=inputSample((idx+.5)/90.,0),inner=.35,outer=inner+.54*value;
+   float angularGap=min(u-.16,.84-u)*max(r,.25)*.069813;
+   float d=max(-angularGap,max(inner-r,r-outer));
+   float body=1.-smoothstep(-.001,.0035,d);
+   float bevel=clamp(angularGap*230.,0.,1.)*clamp((outer-r)*65.,0.,1.);
+   float tip=exp(-abs(r-outer)*190.)*step(.16,u)*step(u,.84);
+   float face=.68+.32*cos(u*PI),glow=exp(-max(d,0.)*76.);
+   float bezel=(1.-smoothstep(.335,.34,r))*smoothstep(.270,.278,r);
+   float groove=exp(-abs(r-.29)*220.)+exp(-abs(r-.326)*220.);
+   float dial=exp(-abs(r-.58)*220.)+exp(-abs(r-.79)*220.);
+   float ticks=step(.88,fract(angle*90.))*smoothstep(.914,.92,r)*(1.-smoothstep(.95,.96,r));
+   float light=.55+.45*cos(atan(p.y,p.x)-.9);
+   vec3 tint=ramp(clamp(.15+.65*value+.14*idx/89.,0.,1.));
+   col=palette[0]*bezel*(.45+.7*light)+palette[2]*groove*.23+palette[1]*(dial*.15+ticks*.42);
+   col+=tint*(body*(.38+.96*bevel)*face+glow*.23)+palette[3]*tip*(.65+.65*value);
+   opacity=clamp(body*.9+glow*.14+tip*.36+bezel*.88+groove*.18+dial*.14+ticks*.40,0.,.96);
+ }else if(mode==12){
+   // Mirrored spectrum: paired glass capsules centered on a metallic spine.
+   // Both halves intentionally mirror one FFT, not separate stereo channels.
+   float x=clamp((uv.x-.04)/.92,0.,.99999)*48.,idx=floor(x),u=fract(x);
+   float value=inputSample((idx+.5)/48.,0),h=.012+.39*value;
+   float sy=uv.y-.5,y=abs(sy),rad=.005;
+   vec2 q=vec2((u-.5)*.92/48.,y)-vec2(0.,h*.5);
+   vec2 boxQ=abs(q)-vec2(.0064,h*.5)+rad;
+   float d=length(max(boxQ,vec2(0.)))+min(max(boxQ.x,boxQ.y),0.)-rad;
+   float body=1.-smoothstep(-.001,.002,d),halo=exp(-max(d,0.)*105.);
+   float cylinder=sqrt(max(0.,1.-pow(clamp((u-.5)/.35,-1.,1.),2.)));
+   float reflection=exp(-abs(u-.31)*24.)*body;
+   float cap=exp(-abs(y-h)*240.)*step(.16,u)*step(u,.84);
+   float axial=exp(-y*12.),rib=.76+.24*cos(y*128.);
+   float spine=exp(-abs(sy)*420.)+exp(-abs(y-.010)*300.)*.38;
+   vec3 tint=sy>=0.?mix(palette[1],palette[2],.32+.62*value):mix(palette[1],palette[3],.22+.42*value);
+   col=tint*(body*(.26+1.10*cylinder)*rib*(.64+.36*axial)+halo*.20)+palette[3]*(reflection*.4+cap*.65)+palette[2]*spine*.4;
+   opacity=clamp(body*.88+halo*.12+cap*.18+spine*.40,0.,.96)*smoothstep(.015,.04,uv.x)*(1.-smoothstep(.96,.985,uv.x));
+ }else if(mode==13){
+   // Dual gain oscilloscope: two independently scaled views of the SAME
+   // observed waveform, preserving the original non-stereo semantics.
+   float x=clamp((uv.x-.045)/.91,0.,1.),v=inputSample(x,1)-.50196;
+   float y=uv.y,upper=.73+.40*v,lower=.27+.24*v;
+   float d1=abs(y-upper),d2=abs(y-lower);
+   float fine=min(size.y*.85,650.);
+   float beam1=exp(-d1*fine),beam2=exp(-d2*fine),glow1=exp(-d1*65.),glow2=exp(-d2*65.);
+   float xGrid=exp(-abs(fract(x*12.)-.5)*130.);
+   float yGrid=exp(-abs(fract(y*16.)-.5)*140.);
+   float axis=exp(-abs(y-.73)*350.)+exp(-abs(y-.27)*350.);
+   float separator=exp(-abs(y-.5)*310.);
+   float sweep=.72+.28*exp(-abs(fract(x-t*.13+.5)-.5)*12.);
+   float mask=smoothstep(.02,.045,uv.x)*(1.-smoothstep(.955,.98,uv.x))*smoothstep(.015,.04,y)*(1.-smoothstep(.96,.985,y));
+   col=palette[0]*.15+palette[1]*(xGrid+yGrid)*.12+palette[2]*axis*.19+palette[1]*separator*.45;
+   col+=palette[2]*(beam1*1.35+glow1*.36)*sweep+palette[3]*(beam2*1.22+glow2*.32)*sweep;
+   opacity=mask*clamp(.055+(xGrid+yGrid)*.08+axis*.13+separator*.32+(beam1+beam2)*.75+(glow1+glow2)*.44,0.,.96);
+ }else{
+   // Segmented 32 by 12 LED meter: exact frequency-driven quantization,
+   // dark unlit sockets, illuminated lenses, bevels and optical bloom.
+   vec2 cell=vec2(clamp((uv.x-.045)/.91,0.,.99999)*32.,clamp((uv.y-.075)/.85,0.,.99999)*12.);
+   vec2 id=floor(cell),q=fract(cell)-.5;
+   float value=inputSample((id.x+.5)/32.,0),lit=step(id.y+.5,value*12.);
+   vec2 boxQ=abs(q)-vec2(.39,.34)+.09;
+   float d=length(max(boxQ,vec2(0.)))+min(max(boxQ.x,boxQ.y),0.)-.09;
+   float lens=1.-smoothstep(-.018,.025,d),rim=exp(-abs(d)*35.);
+   float bevel=clamp(-d*7.,0.,1.),hot=exp(-dot(q*vec2(3.1,3.8)+vec2(.20,-.44),q*vec2(3.1,3.8)+vec2(.20,-.44)));
+   float halo=exp(-max(d,0.)*16.)*lit;
+   float level=id.y/11.;vec3 tint=ramp(.22+.74*level);
+   float glint=.92+.08*cos(t*3.+id.x*.18);
+   col=palette[0]*(.45+.45*bevel)*lens+palette[1]*rim*.16;
+   col+=tint*lit*(lens*(.52+.95*bevel+hot*.48)*glint+halo*.26)+palette[3]*rim*lit*.38;
+   float mask=smoothstep(.025,.045,uv.x)*(1.-smoothstep(.955,.975,uv.x))*smoothstep(.045,.075,uv.y)*(1.-smoothstep(.925,.955,uv.y));
+   opacity=mask*clamp(lens*(.32+.56*lit)+rim*.14+halo*.18,0.,.96);
  }
  // Soft highlight compression, no clipping to a flat white drawing.
  col=col/(vec3(.70)+col);col=pow(max(col,vec3(0)),vec3(.84));
@@ -793,7 +870,7 @@ void main(){
     gl.viewport(0,0,W,H);gl.useProgram(program);gl.bindVertexArray(vao);gl.uniform2f(uniforms.size,W,H);gl.uniform1f(uniforms.time,phase);
     gl.uniform4fv(uniforms.audio,energy);gl.uniform3fv(uniforms['palette[0]'],Array.from({length:4},(_,i)=>rgb(p[i%p.length])).flat());gl.uniform1i(uniforms.mode,cinematicModes.indexOf(mode));
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,signalTexture);gl.uniform1i(uniforms.signalMap,0);
-    if(mode==='bars'||mode==='wave'||mode==='waterfall'||mode==='frequencyTerrain'){
+    if(['bars','wave','waterfall','frequencyTerrain','circular','mirrorBars','dualWave','battery'].includes(mode)){
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,1024,1,gl.RED,gl.UNSIGNED_BYTE,f);
       gl.texSubImage2D(gl.TEXTURE_2D,0,0,1,1024,1,gl.RED,gl.UNSIGNED_BYTE,t);
       if(mode==='waterfall'||mode==='frequencyTerrain'){
