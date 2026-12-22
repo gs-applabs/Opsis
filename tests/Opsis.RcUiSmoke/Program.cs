@@ -107,6 +107,12 @@ internal static class Program
             }
             if(args.Length==2&&args[1]=="--recovery-review")
             {
+                var compact=RecoverySnapshotReviewDialog.AllocateColumns(557,new[]{36,49,15,0});
+                Verify(compact[3]==0&&compact.Sum()==557&&compact.Take(3).All(x=>x>0),"recovery compact rounding remainder never reopens hidden column");
+                var tiny=RecoverySnapshotReviewDialog.AllocateColumns(1,new[]{36,49,15,0});
+                Verify(tiny.SequenceEqual(new[]{1,1,1,0}),"recovery column allocation retains minimum visible widths");
+                var expanded=RecoverySnapshotReviewDialog.AllocateColumns(793,new[]{23,35,10,32});
+                Verify(expanded.Sum()==793&&expanded.All(x=>x>0),"recovery wide allocation restores all columns");
                 var appdata=Environment.GetEnvironmentVariable("OPSIS_APPDATA")!;
                 Directory.CreateDirectory(appdata);
                 var rules=Path.Combine(appdata,"window-rules.json");
@@ -147,11 +153,14 @@ internal static class Program
                     Verify(list.Columns.Cast<ColumnHeader>().Sum(x=>x.Width)<=list.ClientSize.Width&&
                         rows.Columns.Cast<ColumnHeader>().Sum(x=>x.Width)<=rows.ClientSize.Width,"actual "+language+" recovery columns fit narrow viewport");
                     Verify(restore.Visible&&restore.Enabled&&restore.Bottom<=restore.Parent!.ClientSize.Height,"actual "+language+" recovery action remains visible at narrow size");
+                    Console.WriteLine($"TRACE recovery compact {language}: viewport={list.ClientSize}; columns={string.Join(",",list.Columns.Cast<ColumnHeader>().Select(c=>c.Width))}; selected={list.SelectedItems.Count}; identity={identity.Text}");
                     Verify(list.Columns[3].Width==0&&identity.Text.Contains(snapshot.Id),"actual "+language+" compact catalogue retains selected ID outside hidden redundant column");
                     Verify(list.Items[0].Bounds.Bottom<=list.ClientSize.Height-SystemInformation.HorizontalScrollBarHeight&&
                         rows.Items[rows.Items.Count-1].Bounds.Bottom<=rows.ClientSize.Height-SystemInformation.HorizontalScrollBarHeight,
                         "actual "+language+" narrow recovery displays complete fixture rows");
                     using(var frame=new Bitmap(dialog.Width,dialog.Height)){dialog.DrawToBitmap(frame,new Rectangle(Point.Empty,dialog.Size));frame.Save(Path.Combine(output,$"recovery-review-narrow-{language}.png"));}
+                    dialog.Size=new Size(900,660);Application.DoEvents();
+                    Verify(list.Columns[3].Width>0&&restore.Enabled&&identity.Text.Contains(snapshot.Id),"actual "+language+" recovery widening restores column without losing verified selection");
                     list.Items[0].Selected=false;Application.DoEvents();
                     Verify(!restore.Enabled&&rows.Items.Count==0,"actual "+language+" recovery changing selection invalidates preview");
                     dialog.Close();

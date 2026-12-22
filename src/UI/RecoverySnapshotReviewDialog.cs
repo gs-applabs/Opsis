@@ -8,6 +8,27 @@ internal sealed class RecoverySnapshotReviewDialog : AppDialog
 {
     internal OpsisRecoveryHub.RestoreReview? SelectedReview {get;private set;}
     private static string T(string en,string el)=>MainWindow.StudioText(en,el);
+
+    // Allocate the rounding remainder to the last *visible* column. A
+    // hidden zero-weight column must stay exactly zero, even on odd widths.
+    internal static int[] AllocateColumns(int available,int[] weights)
+    {
+        if(weights.Length==0||weights.Any(w=>w<0)||weights.Sum()!=100)
+            throw new ArgumentException("Expected percentage column weights.");
+        int visible=weights.Count(w=>w>0);
+        int width=Math.Max(visible,available);
+        int remaining=width;
+        int last=Array.FindLastIndex(weights,w=>w>0);
+        var result=new int[weights.Length];
+        for(int n=0;n<weights.Length;n++)
+        {
+            if(weights[n]==0)continue;
+            int reserve=weights.Skip(n+1).Count(w=>w>0);
+            result[n]=n==last?remaining:Math.Clamp((int)((long)width*weights[n]/100),1,remaining-reserve);
+            remaining-=result[n];
+        }
+        return result;
+    }
     internal RecoverySnapshotReviewDialog(IReadOnlyList<OpsisRecoveryHub.SnapshotManifest> snapshots)
     {
         Name="recovery-snapshot-review";
@@ -62,14 +83,10 @@ internal sealed class RecoverySnapshotReviewDialog : AppDialog
         // selected snapshot's separate identity line.
         void FitColumns(ListView table,int[] weights)
         {
-            int width=Math.Max(weights.Length,table.ClientSize.Width-SystemInformation.VerticalScrollBarWidth*2-8);
-            int remaining=width;
-            for(int n=0;n<weights.Length;n++)
-            {
-                int next=n==weights.Length-1?remaining:weights[n]==0?0:Math.Max(1,width*weights[n]/100);
-                if(table.Columns[n].Width!=next)table.Columns[n].Width=next;
-                remaining-=next;
-            }
+            int width=table.ClientSize.Width-SystemInformation.VerticalScrollBarWidth*2-8;
+            var widths=AllocateColumns(width,weights);
+            for(int n=0;n<widths.Length;n++)
+                if(table.Columns[n].Width!=widths[n])table.Columns[n].Width=widths[n];
         }
         void FitTables()
         {

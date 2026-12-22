@@ -3267,6 +3267,37 @@
       "validation": "P124 exact Recovery mode all 24 focused assertions passed, 324 cumulative PASS lines but updater failed same P123 assertion; no overall success. Actual P124 Greek narrow screenshot reviewed. P125 correction pending. Four new actual checks plus updated screenshot evidence authored; exact CI pending.",
       "limitations": "Not a real mixed-DPI acceptance; full fingerprint shown in tooltip/accessibility rather than forcing long wrapping line, recorded build informational. No new restore mutation.",
       "assetRights": "Existing first-party native controls."
+    },
+    {
+      "id": "R5-P127-RECOVERY-COLUMN-ROUNDING",
+      "kind": "design",
+      "target": "Existing Recovery Hub compact catalogue exact zero-width hidden column and reversible resizing",
+      "paths": [
+        "src/UI/RecoverySnapshotReviewDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/50975326818/job/157370326807",
+          "type": "P126 exact failing compact catalogue assertion; updater mode passed",
+          "version": "7c19db0b68ea3df42984d01f5d0f9a3425e9d95b"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/7c19db0b68ea3df42984d01f5d0f9a3425e9d95b/src/UI/RecoverySnapshotReviewDialog.cs",
+          "type": "Existing P126 proportional allocation assigns remainder to final zero-weight column",
+          "version": "7c19db0b68ea3df42984d01f5d0f9a3425e9d95b"
+        },
+        {
+          "url": "https://learn.microsoft.com/en-us/dotnet/desktop/winforms/controls/listview-control-windows-forms",
+          "type": "Existing reviewed native ListView design reference",
+          "version": "2025-05-07"
+        }
+      ],
+      "decisions": "Keep P126 compact layout; assign rounding remainder to last positive-weight column, zero remains zero, reserve minimum visible width. Preserve original exact failing assertion and full fixture-row assertion; capture actual narrow evidence, add re-expansion check and diagnostic trace.",
+      "validation": "P125 exact 329 PASS and 5 Node; P126 exact failed compact catalogue assertion, 316 PASS lines; updater independently passed. Five new assertions authored; exact CI pending.",
+      "limitations": "Native mixed-DPI acceptance remains open. Actual screenshot quality still needs exact new artifact. No restore write changes.",
+      "assetRights": "Existing first-party controls."
     }
   ]
 }
