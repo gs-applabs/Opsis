@@ -13,7 +13,8 @@ internal sealed class WallpaperMusicSurface : IDisposable
         using var reader = new StreamReader(stream);
         using var suite = typeof(WallpaperMusicSurface).Assembly.GetManifestResourceStream("OpsisMusicOverlay.suite-visualizers.js")!;
         using var suiteReader = new StreamReader(suite);
-        return "window.opsisSuiteVisualizer ??= (() => {" + suiteReader.ReadToEnd() + "})();\n" + reader.ReadToEnd();
+        // Exact pinned Media Suite shared module, original producer embedded unchanged.
+        return suiteReader.ReadToEnd() + "\nif (!window.opsisSuiteVisualizer?.drawRegion) window.opsisSuiteVisualizer = window.OpsisSharedVisualizers.create();\n" + reader.ReadToEnd();
     });
     private static readonly string WallpaperFile = JsonSerializer.Serialize(
         new Uri(Path.Combine(AppContext.BaseDirectory, "widgets", "wallpaper", "index.html")).AbsoluteUri);
@@ -36,7 +37,7 @@ internal sealed class WallpaperMusicSurface : IDisposable
     private long nextAttempt;
 
     public async Task RenderAsync(Screen? screen, MusicOverlaySettings settings,
-        MediaSnapshot? snapshot, float[] bands, bool preview, byte[]? frequency, byte[]? waveform)
+        MediaSnapshot? snapshot, float[] bands, bool preview, byte[]? frequency, byte[]? waveform, byte[]? stereoLeft = null, byte[]? stereoRight = null)
     {
         var now = Environment.TickCount64;
         if (screen == null || !CanAcceptFrame) return;
@@ -92,7 +93,7 @@ internal sealed class WallpaperMusicSurface : IDisposable
                 reducedMotion = !MotionDesk.Services.AppSettings.Peek().EnableAnimations || System.Windows.Forms.SystemInformation.HighContrast,
                 duration = settings.HideTrackMetadata ? 0 : snapshot?.Timeline?.Duration.TotalSeconds ?? 0,
                 elapsed = settings.HideTrackMetadata ? 0 : elapsed,
-                bands, preview, frequency, waveform, preset = VisualPresets.ModeOf(settings.Preset),
+                bands, preview, frequency, waveform, stereoLeft, stereoRight, preset = VisualPresets.ModeOf(settings.Preset),
                 updateCover = sendCover,
                 cover = sendCover ? cover : null
             });

@@ -4,7 +4,8 @@ internal enum VisualPreset
 {
     Radial, MirrorBars, AlbumArt, Bars, Oscilloscope, DualWave, Particles, Starfield, Tunnel,
     Spiral, BatteryBars, PlasmaBlobs, Fireworks, Ribbon, Kaleidoscope, Rain, PulseRings,
-    GridWave, Vortex, Sunburst, Bubbles
+    GridWave, Vortex, Sunburst, Bubbles,
+    Waterfall, FrequencyTerrain, StereoConstellation, AuroraRibbons, HarmonicLattice, CinematicOrbit
 }
 
 internal static class VisualPresets
@@ -21,9 +22,26 @@ internal static class VisualPresets
         (VisualPreset.Kaleidoscope, "Kaleidoscope", "kaleidoscope"), (VisualPreset.Rain, "Rain", "rain"),
         (VisualPreset.PulseRings, "Pulse Rings", "pulseRings"), (VisualPreset.GridWave, "Grid Wave", "gridWave"),
         (VisualPreset.Vortex, "Vortex", "vortex"), (VisualPreset.Sunburst, "Sunburst", "sunburst"),
-        (VisualPreset.Bubbles, "Bubbles", "bubbles")
+        (VisualPreset.Bubbles, "Bubbles", "bubbles"),
+        (VisualPreset.Waterfall, "Spectrum Waterfall", "waterfall"),
+        (VisualPreset.FrequencyTerrain, "Frequency Terrain", "frequencyTerrain"),
+        (VisualPreset.StereoConstellation, "Stereo Phase Constellation", "stereoConstellation"),
+        (VisualPreset.AuroraRibbons, "Aurora Ribbons", "auroraRibbons"),
+        (VisualPreset.HarmonicLattice, "Harmonic Lattice", "harmonicLattice"),
+        (VisualPreset.CinematicOrbit, "Cinematic Orbit", "cinematicOrbit")
     ];
     public static string ModeOf(VisualPreset preset) => All.FirstOrDefault(item => item.Preset == preset).Mode ?? "circular";
+    // Generated from the canonical shared renderer creativeAssets (version 1).
+    internal static string[]? CreativePalette(VisualPreset preset) => preset switch
+    {
+        VisualPreset.Waterfall => ["#13243c", "#247caa", "#2bc7d7", "#fff0a1"],
+        VisualPreset.FrequencyTerrain => ["#12314b", "#247ba0", "#4ee0db", "#e8faff"],
+        VisualPreset.StereoConstellation => ["#202d52", "#7e9bf9", "#78f7c7", "#e8fff8"],
+        VisualPreset.AuroraRibbons => ["#103b45", "#21b7a3", "#a0f4bd", "#a98cfa"],
+        VisualPreset.HarmonicLattice => ["#22345c", "#6788f2", "#bd94ff", "#f6e8ff"],
+        VisualPreset.CinematicOrbit => ["#172744", "#487bcf", "#ffb65c", "#fff2d6"],
+        _ => null
+    };
 }
 
 // Portable visual styling only: never transports microphone consent, monitor identity or enabled/privacy state.
@@ -88,7 +106,7 @@ internal sealed record MusicOverlaySettings(
         VisualPreset.Radial => RadialColors,
         VisualPreset.MirrorBars => MirrorColors,
         _ => PresetColors?.GetValueOrDefault(Preset)
-    }) ?? DefaultColors;
+    }) ?? VisualPresets.CreativePalette(Preset) ?? DefaultColors;
 
     public MusicOverlaySettings WithPalette(string[]? colors)
     {

@@ -1,3 +1,11 @@
+/* Shared OPSIS Spectrum renderer; pinned producer 2e47dbdbfa82fe1ed072d25542c643d420039c85, blob 9e05523fc42bddfa35515481f5a53f6d66ff5637.
+ * The producer body below is unmodified. Static adapter: no runtime eval.
+ */
+(function(root,factory){
+ const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.OpsisSharedVisualizers=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ function createProducer(){
 // Canvas visualizers adapted from the MIT-licensed Opsis Media Suite renderer (see OPSIS-MEDIA-SUITE-MIT.txt).
 return (() => {
 let vctx, canvas, freqData, timeData, palette;
@@ -387,3 +395,121 @@ return {
   reset() { previous = null; particles = []; }
 };
 })();
+
+ }
+ const modes=Object.freeze(["bars","wave","circular","mirrorBars","dualWave","particles","starfield","tunnel","spiral","battery","plasma","fireworks","ribbon","kaleidoscope","rain","pulseRings","gridWave","vortex","sunburst","bubbles"]);
+
+ // R5 original procedural recipes. No capture, scheduler, clock or network.
+ // Hosts supply their existing audio samples and frame cadence.
+ const creativeAssets=Object.freeze([{"id":"waterfall","label":"Spectrum Waterfall","icon":"M3 3H21M3 8H21M3 13H21M3 18H21M7 3V21M13 3V21M19 3V21","palette":["#13243c","#247caa","#2bc7d7","#fff0a1"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"frequency-waveform"},{"id":"frequencyTerrain","label":"Frequency Terrain","icon":"M2 19L7 9L11 14L16 4L22 19M2 22H22","palette":["#12314b","#247ba0","#4ee0db","#e8faff"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"frequency-waveform"},{"id":"stereoConstellation","label":"Stereo Phase Constellation","icon":"M12 2V22M2 12H22M5 19L19 5M6 17L9 16L11 10L16 8L18 5","palette":["#202d52","#7e9bf9","#78f7c7","#e8fff8"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"stereo"},{"id":"auroraRibbons","label":"Aurora Ribbons","icon":"M2 18C7 3 12 23 22 5M2 13C7 -2 12 18 22 2M2 22C7 8 12 28 22 10","palette":["#103b45","#21b7a3","#a0f4bd","#a98cfa"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"frequency-waveform"},{"id":"harmonicLattice","label":"Harmonic Lattice","icon":"M4 5L12 3L20 5V19L12 21L4 19ZM4 5L20 19M20 5L4 19M12 3V21M4 12H20","palette":["#22345c","#6788f2","#bd94ff","#f6e8ff"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"frequency-waveform"},{"id":"cinematicOrbit","label":"Cinematic Orbit","icon":"M12 8A4 4 0 1 1 11.99 8M2 12A10 5 0 1 1 1.99 12M5 4L19 20","palette":["#172744","#487bcf","#ffb65c","#fff2d6"],"version":1,"source":"GS App Labs original procedural geometry","license":"MIT","input":"frequency-waveform"}].map(x=>Object.freeze({...x,palette:Object.freeze(x.palette)})));
+ const creativeIds=creativeAssets.map(x=>x.id);
+ const rgba=(hex,alpha)=>{const n=parseInt(hex.slice(1),16);return 'rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+Math.max(0,Math.min(1,alpha))+')';};
+ function createCreative(){
+  const bands=64,depth=32,history=new Uint8Array(bands*depth);let head=0,count=0,previous=null,phase=0;
+  function reset(){history.fill(0);head=0;count=0;phase=0;previous=null;}
+  const level=(f,i,n)=>{const start=Math.floor(i*f.length/n),end=Math.max(start+1,Math.floor((i+1)*f.length/n));let sum=0;for(let j=start;j<end;j++)sum+=f[j]||0;return sum/((end-start)*255);};
+  function draw(mode,c,w,h,f,t,p,stereo){
+   if(mode!==previous){reset();previous=mode;}phase=(phase+.026)%(2*Math.PI);
+   const cx=w/2,cy=h/2,base=Math.min(w,h),bass=level(f,0,20);
+   const line=(points,color,width=1)=>{c.strokeStyle=color;c.lineWidth=width;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();};
+   if(mode==='waterfall'){
+    for(let i=0;i<bands;i++)history[head*bands+i]=Math.round(255*level(f,i,bands));
+    head=(head+1)%depth;count=Math.min(depth,count+1);
+    const cw=w/bands,rh=h/depth;
+    for(let row=0;row<count;row++){const offset=((head-1-row+depth)%depth)*bands;
+     for(let i=0;i<bands;i++){const a=history[offset+i]/255;if(a<.018)continue;c.fillStyle=rgba(p[Math.min(3,Math.floor(a*4))%p.length],(.12+.88*a)*(1-row/depth*.55));c.fillRect(i*cw,row*rh,Math.ceil(cw),Math.ceil(rh));}
+    }return;
+   }
+   if(mode==='frequencyTerrain'){
+    for(let z=11;z>=0;z--){const d=z/11,y=h*(.89-.64*d),span=w*(1-.63*d),points=[];
+     for(let x=0;x<=48;x++){const i=Math.min(63,Math.floor(x/48*64)),a=level(f,(i+z*3)%64,64);points.push([cx-span/2+x/48*span,y-a*h*(.18+.15*(1-d))]);}
+     c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.lineTo(cx+span/2,y+2);c.lineTo(cx-span/2,y+2);c.closePath();c.fillStyle=rgba(p[z%p.length],.035+.08*(1-d));c.fill();line(points,rgba(p[(z+1)%p.length],.18+.65*(1-d)),Math.max(.7,base/350));
+    }return;
+   }
+   if(mode==='stereoConstellation'){
+    // Missing stereo capability: axes only, never infer L/R from mono.
+    const r=base*.43;
+    line([[cx-r,cy],[cx+r,cy]],rgba(p[0],.55));line([[cx,cy-r],[cx,cy+r]],rgba(p[0],.55));
+    line([[cx-r*.707,cy+r*.707],[cx+r*.707,cy-r*.707]],rgba(p[1%p.length],.28));
+    if(!Array.isArray(stereo)||stereo.length!==2||!stereo.every(a=>a instanceof Uint8Array&&a.length>0))return;
+    const n=Math.min(384,stereo[0].length,stereo[1].length),points=[];
+    for(let i=0;i<n;i++){const j=Math.floor(i*stereo[0].length/n),k=Math.floor(i*stereo[1].length/n),l=(stereo[0][j]-128)/128,rh=(stereo[1][k]-128)/128;points.push([cx+(l-rh)*r*.5,cy-(l+rh)*r*.5]);}
+    line(points,rgba(p[2%p.length],.55),Math.max(.8,base/300));c.fillStyle=rgba(p[3%p.length],.9);
+    for(let i=0;i<points.length;i+=4)c.fillRect(points[i][0]-1,points[i][1]-1,2,2);
+    return;
+   }
+   if(mode==='auroraRibbons'){
+    for(let k=0;k<6;k++){const a=level(f,k,6),points=[],lower=[];
+     for(let i=0;i<=72;i++){const x=w*i/72,v=Math.sin(i/72*6.28+phase+k*.48),y=h*(.23+k*.105)+v*h*(.055+.16*a)+Math.sin(i/72*14-phase*2)*h*.035;points.push([x,y]);lower.unshift([x,y+h*(.035+.12*a)]);}
+     c.beginPath();[...points,...lower].forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();
+     const g=c.createLinearGradient(0,h*.1,w,h*.9);g.addColorStop(0,rgba(p[k%p.length],.04));g.addColorStop(.5,rgba(p[(k+1)%p.length],.16+.38*a));g.addColorStop(1,rgba(p[(k+2)%p.length],.05));c.fillStyle=g;c.fill();
+     line(points,rgba(p[(k+1)%p.length],.18+.65*a),Math.max(.65,base/320));
+    }return;
+   }
+   if(mode==='harmonicLattice'){
+    const cols=12,rows=7,points=[];
+    for(let y=0;y<rows;y++){points[y]=[];for(let x=0;x<cols;x++){const a=level(f,(x+y*5)%48,48),xx=w*(.06+.88*x/(cols-1)),yy=h*(.1+.8*y/(rows-1))+(Math.sin(x*.65+y*.8+phase)*h*.065*a);points[y][x]=[xx,yy,a];}}
+    for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const [xx,yy,a]=points[y][x];for(const [dx,dy] of [[1,0],[0,1],[1,1]]){const q=points[y+dy]?.[x+dx];if(q)line([[xx,yy],[q[0],q[1]]],rgba(p[(x+y)%p.length],.10+.55*Math.max(a,q[2])));}
+     c.fillStyle=rgba(p[(x+y+2)%p.length],.22+.78*a);c.beginPath();c.arc(xx,yy,Math.max(.5,base*(.003+.012*a)),0,Math.PI*2);c.fill();
+    }return;
+   }
+   if(mode==='cinematicOrbit'){
+    for(let k=0;k<6;k++){const a=level(f,k,6),radius=base*(.12+k*.062),tilt=-.48+k*.19,points=[];
+     const pos=theta=>{const x=Math.cos(theta)*radius,y=Math.sin(theta)*radius*(.36+k*.035);return [cx+x*Math.cos(tilt)-y*Math.sin(tilt),cy+x*Math.sin(tilt)+y*Math.cos(tilt)];};
+     for(let i=0;i<=64;i++)points.push(pos(i/64*Math.PI*2));
+     line(points,rgba(p[k%p.length],.22+.58*a),Math.max(.6,base/420));
+     const [x,y]=pos(phase*(k%2?1:-1)*(1+k*.11)+k*1.1);c.fillStyle=rgba(p[(k+2)%p.length],.55+.45*a);c.beginPath();c.arc(x,y,Math.max(.8,base*(.006+.012*a)),0,Math.PI*2);c.fill();
+    }
+    const r=base*(.035+.065*bass),g=c.createRadialGradient(cx,cy,0,cx,cy,r*2);g.addColorStop(0,rgba(p[3%p.length],.95));g.addColorStop(.4,rgba(p[2%p.length],.5));g.addColorStop(1,rgba(p[0],0));c.fillStyle=g;c.fillRect(cx-r*2,cy-r*2,r*4,r*4);
+   }
+  }
+  return {draw,reset};
+ }
+
+ const allModes=Object.freeze([...modes,...creativeIds]);
+ const defaultPalette=Object.freeze(['#6366f1','#c084fc','#a78bfa','#e9d5ff']);
+ function create(){
+  const engine=createProducer(),creative=createCreative();let previousMode=null;
+  const f=new Uint8Array(1024),t=new Uint8Array(1024);
+  function samples(input,target,neutral){
+   if(!(input instanceof Uint8Array)||!input.length){target.fill(neutral);return target;}
+   if(input.length===target.length)return input;
+   for(let i=0;i<target.length;i++)target[i]=input[Math.min(input.length-1,Math.floor(i*input.length/target.length))];
+   return target;
+  }
+  function drawRegion(mode,ctx,x,y,width,height,frequency,waveform,colors=defaultPalette,stereo=null){
+   if(!allModes.includes(mode)||!ctx||![x,y,width,height].every(Number.isFinite)||width<8||height<8)return false;
+   const palette=Array.isArray(colors)&&colors.length&&colors.length<=32&&colors.every(s=>typeof s==='string'&&/^#[0-9a-f]{6}$/i.test(s))?colors:defaultPalette;
+   if(previousMode!==mode){engine.reset();creative.reset();previousMode=mode;}
+   if(creativeIds.includes(mode)){
+    ctx.save();try{
+     ctx.beginPath();ctx.rect(x,y,width,height);ctx.clip();ctx.translate(x,y);
+     creative.draw(mode,ctx,width,height,samples(frequency,f,0),samples(waveform,t,128),palette===defaultPalette?creativeAssets.find(a=>a.id===mode).palette:palette,stereo);
+    }finally{ctx.restore();}
+   }else{
+    // Native desktop host keeps its original frequency/waveform resolution.
+    const ff=frequency instanceof Uint8Array&&frequency.length>=64&&frequency.length<=4096?frequency:samples(frequency,f,0);
+    const tt=waveform instanceof Uint8Array&&waveform.length>=16&&waveform.length<=4096?waveform:samples(waveform,t,128);
+    engine.draw(mode,ctx,x,y,width,height,ff,tt,palette);
+   }
+   return true;
+  }
+  return Object.freeze({
+   drawRegion,
+   draw(mode,ctx,w,h,frequency,waveform,colors=defaultPalette,dpr=1,stereo=null){
+    if(!allModes.includes(mode)||!ctx||!Number.isFinite(w)||!Number.isFinite(h)||w<1||h<1)return false;
+    const scale=Number.isFinite(dpr)?Math.max(1,Math.min(4,dpr)):1;
+    const width=w/scale,height=h/scale;
+    ctx.clearRect(0,0,w,h);
+    if(width<8||height<8)return false;
+    ctx.save();
+    try{
+     ctx.scale(scale,scale);
+     return drawRegion(mode,ctx,0,0,width,height,samples(frequency,f,0),samples(waveform,t,128),colors,stereo);
+    }finally{ctx.restore();}
+   },
+   reset(){engine.reset();creative.reset();previousMode=null;}
+  });
+ }
+ return Object.freeze({modes:allModes,baselineModes:modes,creativeAssets,defaultPalette,create});
+});

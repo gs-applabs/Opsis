@@ -16,6 +16,8 @@ internal static class SharedLoopbackCapture
     public const int RingLength = 1024;
     private static readonly object Sync = new();
     private static readonly float[] Ring = new float[RingLength];
+    private static readonly float[] LeftRing = new float[RingLength], RightRing = new float[RingLength];
+    private static bool _stereoReady;
     private static int _ringPos;
     private static long _lastDataTick;
     private static long _lastSignalTick;
@@ -90,20 +92,39 @@ internal static class SharedLoopbackCapture
 
     // Αντιγράφει τα τελευταία RingLength δείγματα (παλαιότερο → νεότερο) στο dest. Σε σιωπή (καθόλου
     // δεδομένα >250ms — το loopback δεν στέλνει τίποτα όταν δεν παίζει ήχος) γεμίζει μηδενικά.
-    public static bool CopyLatest(float[] dest)
+    public static bool CopyLatest(float[] dest) => CopyLatest(dest, null, null, out _);
+
+    // One captured frame under one lock, only default-output two-channel stereo.
+    internal static bool CopyLatest(float[] dest, float[]? left, float[]? right, out bool stereoReady)
     {
+        if (dest.Length != RingLength || (left == null) != (right == null) ||
+            left != null && (left.Length != RingLength || right!.Length != RingLength))
+            throw new ArgumentException("Unexpected audio ring buffer size.");
         lock (Sync)
         {
+            stereoReady = false;
             if (RuntimeSessionPolicy.IsTerminating || _refCount == 0 || _capture == null || _lastDataTick == 0 || Environment.TickCount64 - _lastDataTick > 250)
             {
                 Array.Clear(dest);
+                if (left != null) { Array.Clear(left); Array.Clear(right!); }
                 return false;
             }
-            int tail = RingLength - _ringPos;
-            Array.Copy(Ring, _ringPos, dest, 0, tail);
-            Array.Copy(Ring, 0, dest, tail, _ringPos);
+            CopyRing(Ring, dest);
+            if (left != null)
+            {
+                stereoReady = _stereoReady && _inputDeviceId == null;
+                if (stereoReady) { CopyRing(LeftRing, left); CopyRing(RightRing, right!); }
+                else { Array.Clear(left); Array.Clear(right!); }
+            }
             return true;
         }
+    }
+
+    private static void CopyRing(float[] ring, float[] destination)
+    {
+        int tail = RingLength - _ringPos;
+        Array.Copy(ring, _ringPos, destination, 0, tail);
+        Array.Copy(ring, 0, destination, tail, _ringPos);
     }
 
     private static void StartLocked()
@@ -145,6 +166,7 @@ internal static class SharedLoopbackCapture
     {
         _restartTimer?.Dispose(); _restartTimer = null;
         _lastSignalTick = _lastDataTick = 0;
+        _stereoReady = false; Array.Clear(Ring); Array.Clear(LeftRing); Array.Clear(RightRing); _ringPos = 0;
         var c = _capture; _capture = null;
         if (c == null) return null;
         Interlocked.Increment(ref _retiring);
@@ -247,9 +269,11 @@ internal static class SharedLoopbackCapture
             if (!ReferenceEquals(capture, _capture)) return;
             _lastDataTick = Environment.TickCount64;
             double energy = 0;
+            bool stereoCapture = channels == 2 && _inputDeviceId == null;
+            if (!stereoCapture && _stereoReady) { Array.Clear(LeftRing); Array.Clear(RightRing); _stereoReady = false; }
             for (int i = 0; i < frames; i++)
             {
-                float mono = 0;
+                float mono = 0, left = 0, right = 0;
                 for (int c = 0; c < channels; c++)
                 {
                     var data = e.Buffer.AsSpan(i * frameSize + c * bytesPerSample);
@@ -263,10 +287,13 @@ internal static class SharedLoopbackCapture
                     if (!float.IsFinite(sample)) continue;
                     mono += sample;
                     energy += sample * sample;
+                    if (stereoCapture) { if (c == 0) left = sample; else right = sample; }
                 }
                 Ring[_ringPos] = mono / channels;
+                if (stereoCapture) { LeftRing[_ringPos] = left; RightRing[_ringPos] = right; }
                 _ringPos = (_ringPos + 1) % RingLength;
             }
+            if (frames > 0 && stereoCapture) _stereoReady = true;
             if (frames > 0 && energy / (frames * channels) > 0.0000025) _lastSignalTick = _lastDataTick;
         }
     }

@@ -1722,6 +1722,71 @@
       "validation": "52G run 50580688056 failed required decisions; 52H run 50580788800 failed append-only validation. New immediate and aggregate checks required.",
       "limitations": "This is documentation of a prior metadata process error, not retroactive certification or a change to the original run results.",
       "assetRights": "No new assets."
+    },
+    {
+      "id": "R5-MED-SPECTRUM-CANONICAL-VISUALIZER-PIN-20261222",
+      "kind": "design",
+      "target": "Existing desktop music overlay and effect gallery, six new shared procedural visualizations; 26 animated modes plus Album Art",
+      "paths": [
+        "src/Music/suite-visualizers.js",
+        "src/Music/WallpaperMusicSurface.cs",
+        "src/Music/wallpaper-music.js",
+        "src/Music/MusicOverlaySettings.cs",
+        "src/Services/SharedLoopbackCapture.cs",
+        "src/Services/AudioSpectrumService.cs",
+        "src/Music/DesktopMusicController.cs",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "tests/Session4.test.cjs"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/blob/b49092b8a8c27a6a9327d66f2612dffcc2b47aab/renderer/shared-visualizers.js",
+          "type": "canonical original renderer source",
+          "version": "R5 creativeAssets v1; Git blob f513b9d3de57f4cbbe08273cbd1e7b9bec793215"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/04816965d52e71d4f79da5208412cbb9ae0b2448/src/Music/suite-visualizers.js",
+          "type": "protected existing producer",
+          "version": "blob 9e05523fc42bddfa35515481f5a53f6d66ff5637"
+        },
+        {
+          "url": "https://github.com/gs-applabs/gs-applabs/blob/main/docs/roadmap/R5.0/HARDWARE-MUSIC-INTEGRATION.md",
+          "type": "owner design requirements",
+          "version": "R5.0"
+        }
+      ],
+      "decisions": "Exact byte-identical Media Suite canonical shared module replaces old embedded resource, preserves original producer inside it and desktop drawRegion dimensions/sample resolution. Append enum IDs, canonical generated palettes, existing gallery, one shared loopback and optional synchronized two-channel samples only for default output, no private microphone stereo. Explicit preview alone uses synthetic samples. No new capture/DSP or public release.",
+      "validation": "Source checks and smoke cases authored. Media predecessor 131e4e2 actual Windows CI 746/746; Spectrum candidate .NET build, WebView2 actual captures and installed acceptance not yet verified.",
+      "limitations": "Separate integration branch only; no merge into develop/main, no physical stereo phase certification or performance credit. Stereo axes only when unsupported/private microphone or no two-channel capture. Existing Spectrum locale scope and reduced-motion behavior retained.",
+      "assetRights": "Original GS App Labs procedural geometry, MIT; original pinned producer attribution retained.",
+      "continuity": {
+        "id": "R5-MED-SPECTRUM-CANONICAL-VISUALIZER-PIN-20261222",
+        "baseline": "04816965d52e71d4f79da5208412cbb9ae0b2448",
+        "requirements": [
+          "R45-MED-05",
+          "UX-09",
+          "OPS-03",
+          "OPS-04"
+        ],
+        "existing": "Protected 20 animated modes and one existing WASAPI/FFT owner",
+        "delta": "Pin shared 26 mode renderer and optional true L/R input",
+        "preserve": [
+          "Original producer, enum values, privacy, existing gallery/capture ownership and default branch"
+        ],
+        "paths": [
+          "src/Music/suite-visualizers.js",
+          "src/Music/WallpaperMusicSurface.cs",
+          "src/Music/wallpaper-music.js",
+          "src/Music/MusicOverlaySettings.cs",
+          "src/Services/SharedLoopbackCapture.cs",
+          "src/Services/AudioSpectrumService.cs",
+          "src/Music/DesktopMusicController.cs",
+          "tests/Opsis.ExperienceSmoke/Program.cs",
+          "tests/Session4.test.cjs"
+        ],
+        "tests": "Static source and authored native smoke tests only",
+        "limitations": "Exact native both-host acceptance pending"
+      }
     }
   ]
 }

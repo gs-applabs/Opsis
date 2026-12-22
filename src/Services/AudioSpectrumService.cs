@@ -17,6 +17,8 @@ namespace MotionDesk.Services
         private readonly int _m = (int)Math.Log(FftLength, 2.0);
 
         private readonly float[] _samples = new float[FftLength];
+        private float[]? _leftSamples, _rightSamples;
+        private bool _stereoReady;
         private bool _acquired;
         private bool _disposed;
         // A manually selected microphone is PRIVATE to this spectrum consumer.
@@ -91,7 +93,9 @@ namespace MotionDesk.Services
         // Επιστρέφει BandCount τιμές 0..1 (dB-scaled). Αν το loopback capture απέτυχε να
         // αρχικοποιηθεί (π.χ. καμία συσκευή ήχου), επιστρέφει όλα μηδέν αντί να πετάξει exception
         // — ο caller απλά βλέπει επίπεδες μπάρες, όχι crash.
-        public float[] GetBands()
+        public float[] GetBands() => GetBands(false);
+
+        internal float[] GetBands(bool stereoRequested)
         {
             if (_disposed || !_acquired || RuntimeSessionPolicy.IsTerminating) { ClearFrame(); return _bands; }
 
@@ -103,7 +107,15 @@ namespace MotionDesk.Services
                 _captureGeneration = generation;
                 _resumeFade = 0f;
             }
-            if (!(_privateInput?.CopyLatest(_samples) ?? SharedLoopbackCapture.CopyLatest(_samples)))
+            _stereoReady = false;
+            if (stereoRequested && _privateInput == null)
+            {
+                _leftSamples ??= new float[FftLength]; _rightSamples ??= new float[FftLength];
+            }
+            else { if (_leftSamples != null) Array.Clear(_leftSamples); if (_rightSamples != null) Array.Clear(_rightSamples); }
+            bool captured = _privateInput != null ? _privateInput.CopyLatest(_samples) :
+                SharedLoopbackCapture.CopyLatest(_samples, stereoRequested ? _leftSamples : null, stereoRequested ? _rightSamples : null, out _stereoReady);
+            if (!captured)
             {
                 ClearFrame();
                 return _bands;
@@ -149,6 +161,9 @@ namespace MotionDesk.Services
             Array.Clear(_bands);
             Array.Clear(_samples);
             Array.Clear(_fftBuffer);
+            _stereoReady = false;
+            if (_leftSamples != null) Array.Clear(_leftSamples);
+            if (_rightSamples != null) Array.Clear(_rightSamples);
         }
 
         // Read after GetBands(), so the canvas spectrum and oscilloscope use the same captured samples.
@@ -183,6 +198,23 @@ namespace MotionDesk.Services
             }
             for (int i = 0; i < waveform.Length; i++)
                 waveform[i] = (byte)Math.Clamp(Math.Round(128 * (1 + _samples[i * FftLength / waveform.Length])), 0, 255);
+        }
+
+        internal bool CopyStereoVisualizerFrame(byte[] left, byte[] right)
+        {
+            if (left.Length != VisualizerWaveformLength || right.Length != VisualizerWaveformLength)
+                throw new ArgumentException("Unexpected stereo visualizer buffer size.");
+            if (_disposed || !_acquired || RuntimeSessionPolicy.IsTerminating || !_stereoReady || _privateInput != null || _leftSamples == null || _rightSamples == null)
+            {
+                Array.Fill(left, (byte)128); Array.Fill(right, (byte)128); return false;
+            }
+            for (int i = 0; i < left.Length; i++)
+            {
+                int index = i * FftLength / left.Length;
+                left[i] = (byte)Math.Clamp(Math.Round(128 * (1 + _leftSamples[index])), 0, 255);
+                right[i] = (byte)Math.Clamp(Math.Round(128 * (1 + _rightSamples[index])), 0, 255);
+            }
+            return true;
         }
 
         // Υπολογίζει την καμπύλη κέρδους ανά ζώνη για ένα preset — οι χαμηλές ζώνες (index 0) =

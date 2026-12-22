@@ -87,3 +87,12 @@ test('#99 upgrade side by side and uninstall are explicit Windows QA gates',()=>
   assert.match(w,/windows-2025/);
   assert.match(w,/if: success\(\)/);
 });
+
+test('canonical music renderer pin, 26 modes, existing capture owner and stereo privacy',()=>{
+ const crypto=require('node:crypto'),source=read('src/Music/suite-visualizers.js'),bytes=Buffer.from(source);
+ assert.equal(crypto.createHash('sha1').update('blob '+bytes.length+String.fromCharCode(0)).update(bytes).digest('hex'),'f513b9d3de57f4cbbe08273cbd1e7b9bec793215');
+ const S=require('../src/Music/suite-visualizers.js');assert.equal(S.modes.length,26);assert.equal(S.baselineModes.length,20);assert.equal(S.creativeAssets.length,6);
+ const settings=read('src/Music/MusicOverlaySettings.cs');for(const mode of S.modes)assert.ok(settings.includes('"'+mode+'"'),mode);
+ const loop=read('src/Services/SharedLoopbackCapture.cs'),audio=read('src/Services/AudioSpectrumService.cs'),controller=read('src/Music/DesktopMusicController.cs'),wall=read('src/Music/wallpaper-music.js');
+ assert.ok(loop.includes('channels == 2 && _inputDeviceId == null'));assert.ok(loop.includes('CopyRing(LeftRing, left); CopyRing(RightRing, right!)'));assert.ok(audio.includes('_privateInput != null || _leftSamples == null'));assert.ok(controller.includes('settings.InputDeviceId == null'));assert.ok(wall.includes('suite.drawRegion('));assert.ok(wall.includes('if (frame.preview) stereo ='));
+});

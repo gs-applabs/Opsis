@@ -17,6 +17,7 @@ internal sealed class DesktopMusicController : IDisposable
     private static readonly float[] Silence = new float[BandCount];
     private readonly byte[] frequency = new byte[AudioSpectrumService.VisualizerFrequencyLength];
     private readonly byte[] waveform = new byte[AudioSpectrumService.VisualizerWaveformLength];
+    private readonly byte[] stereoLeft = new byte[AudioSpectrumService.VisualizerWaveformLength], stereoRight = new byte[AudioSpectrumService.VisualizerWaveformLength];
     private MusicOverlaySettings settings = ReadSettings();
     private AudioSpectrumService? spectrum;
     private MediaSnapshot? snapshot;
@@ -183,10 +184,13 @@ internal sealed class DesktopMusicController : IDisposable
                 }
                 else
                 {
-                    var bands = spectrum?.GetBands() ?? Silence;
+                    bool stereoWanted = settings.Preset == VisualPreset.StereoConstellation && settings.InputDeviceId == null;
+                    var bands = spectrum?.GetBands(stereoWanted) ?? Silence;
                     spectrum?.CopyVisualizerFrame(frequency, waveform);
+                    bool hasStereo = stereoWanted && spectrum?.CopyStereoVisualizerFrame(stereoLeft, stereoRight) == true;
                     _ = surface.RenderAsync(display, settings, snapshot, bands, preview && !audible && snapshot == null,
-                        spectrum == null ? null : frequency, spectrum == null ? null : waveform);
+                        spectrum == null ? null : frequency, spectrum == null ? null : waveform,
+                        hasStereo ? stereoLeft : null, hasStereo ? stereoRight : null);
                 }
             }
         }

@@ -2817,6 +2817,8 @@ try
         "R63 music cadence throttles idle, backpressure and suspension while preserving active rendering");
     var audioGallerySaved = new OpsisMusicOverlay.MusicOverlaySettings(Preset: OpsisMusicOverlay.VisualPreset.Radial,
         Enabled: false, HideTrackMetadata: false, InputDeviceId: "explicit-device");
+    Check(OpsisMusicOverlay.VisualPresets.All.Length == 27 && OpsisMusicOverlay.VisualPresets.All.Select(x=>x.Mode).Distinct(StringComparer.Ordinal).Count() == 27,
+        "Shared music visualizer library contains 26 animated modes and Album Art");
     foreach(var item in OpsisMusicOverlay.VisualPresets.All)
     {
         var sample=OpsisMusicOverlay.DesktopMusicController.PresetPreviewSettings(audioGallerySaved,item.Preset);
@@ -6565,6 +6567,10 @@ try
     Check(!SharedLoopbackCapture.CopyLatest(sharedTerminalSamples) && sharedTerminalSamples.All(v=>v==0) &&
         !SharedLoopbackCapture.IsAvailable && !SharedLoopbackCapture.HasRecentSignal,
         "shared audio terminal reads are silent before owner drain");
+    var terminalStereoLeftSamples = Enumerable.Repeat(1f, SharedLoopbackCapture.RingLength).ToArray();
+    var terminalStereoRightSamples = Enumerable.Repeat(1f, SharedLoopbackCapture.RingLength).ToArray();
+    Check(!SharedLoopbackCapture.CopyLatest(sharedTerminalSamples,terminalStereoLeftSamples,terminalStereoRightSamples,out bool terminalStereo) && !terminalStereo && terminalStereoLeftSamples.All(v=>v==0) && terminalStereoRightSamples.All(v=>v==0),
+        "terminal shared stereo audio data is cleared without reopening capture");
     var terminalVolume = SystemControlService.GetVolumeSnapshot();
     Check(!terminalVolume.Available && SystemControlService.GetPowerPlans().Count==0,
         "terminal Quick Settings cannot admit endpoint or power-plan reads");
@@ -6578,6 +6584,8 @@ try
         var silentFrame = terminalSpectrum.GetVisualizerFrame();
         Check(silentFrame.Frequency.All(v=>v==0) && silentFrame.Waveform.All(v=>v==128),
             "terminal canvas spectrum and waveform are silent");
+        var terminalStereoLeftBytes = new byte[AudioSpectrumService.VisualizerWaveformLength]; var terminalStereoRightBytes = new byte[AudioSpectrumService.VisualizerWaveformLength];
+        Check(!terminalSpectrum.CopyStereoVisualizerFrame(terminalStereoLeftBytes,terminalStereoRightBytes) && terminalStereoLeftBytes.All(v=>v==128) && terminalStereoRightBytes.All(v=>v==128), "terminal stereo phase data is unavailable and neutral");
         terminalSpectrum.SetActive(true);
         terminalSpectrum.Dispose();
         silentFrame = terminalSpectrum.GetVisualizerFrame();
