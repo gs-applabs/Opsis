@@ -466,10 +466,135 @@ return {
   return {draw,reset};
  }
 
+ // R5 quality pass: original fragment programs for three EXISTING modes.
+ // One lazily allocated, bounded surface per existing renderer; no scheduler,
+ // audio reader, texture download, duplicate mode or new dependency.
+ const cinematicModes=Object.freeze(['plasma','tunnel','kaleidoscope']);
+ const shaderVertex='#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.0-1.0,0.0,1.0);}';
+ const shaderFragment=`#version 300 es
+precision highp float;
+uniform vec2 size;
+uniform float time;
+uniform vec4 audio;
+uniform vec3 palette[4];
+uniform int mode;
+out vec4 outColor;
+const float PI=3.14159265359;
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=rot(.61)*p*2.03+vec2(5.1,1.7);a*=.5;}return v;}
+vec3 ramp(float t){t=clamp(t,0.,1.);return t<.34?mix(palette[0]*.15,palette[1],t/.34):t<.67?mix(palette[1],palette[2],(t-.34)/.33):mix(palette[2],mix(palette[3],vec3(1),.6),(t-.67)/.33);}
+void main(){
+ vec2 uv=gl_FragCoord.xy/size,p=(2.*gl_FragCoord.xy-size)/min(size.x,size.y);
+ float bass=audio.x,mid=audio.y,high=audio.z,wave=audio.w;
+ float t=time;vec3 col=vec3(0);float opacity=0.;
+ if(mode==0){
+   // Continuous advected, multi-octave ionized field with fine filaments.
+   vec2 q=p*(2.15+.6*bass);q+=vec2(.2*t,-.14*t);
+   vec2 d=vec2(fbm(q+vec2(1.7,.32*t)),fbm(q+vec2(8.3,-.25*t)));
+   vec2 r=vec2(fbm(q+3.5*d+vec2(0,4.2)),fbm(q+3.*d+vec2(6.7,1.5)));
+   float n=fbm(q+4.*r);float fold=abs(sin(11.*n+2.*r.x+1.4*wave));
+   float filament=exp(-fold*(6.+8.*high)),core=pow(clamp(n*1.25,0.,1.),2.5);
+   float fall=exp(-.30*dot(p,p)),energy=.32+.68*bass;
+   col=ramp(clamp(.18+.7*n+.2*mid,0.,1.))*(.21+1.2*core);
+   col+=ramp(.82+.16*high)*filament*(.27+.82*energy);
+   opacity=clamp((.14+core*.9+filament*.42)*fall,0.,.94);
+ }else if(mode==1){
+   // Perspective flight through a continuous faceted corridor. The
+   // cylindrical UV is sampled in inverse depth, not drawn as flat rings.
+   vec2 v=p-vec2(.12*sin(t*.4),.09*cos(t*.57));
+   float radius=max(.075,length(v)),theta=atan(v.y,v.x);
+   float z=1./radius;float travel=z*1.5+t*(.85+.9*bass);
+   float sector=theta/PI*8.+.18*sin(z*.9+t*.5);
+   vec2 cell=vec2(sector,travel);vec2 f=fract(cell),id=floor(cell);
+   float edge=min(min(f.x,1.-f.x),min(f.y,1.-f.y));
+   float wire=exp(-edge*(28.+20.*high));
+   float bevel=smoothstep(.02,.18,edge)*(1.-smoothstep(.2,.48,edge));
+   float light=.25+.75*pow(max(0.,cos(theta-1.2+sin(t*.3))),2.);
+   float pulse=.35+.65*pow(.5+.5*cos(travel*1.05-2.*t),4.);
+   float nearMask=smoothstep(.09,.28,radius),farLight=exp(-z*.27);
+   vec3 material=ramp(.21+.48*hash(id)+.12*mid);
+   col=material*(.17+.58*bevel*light)+ramp(.86)*wire*pulse*(.35+.8*bass);
+   col*=farLight*(.65+.35*light);
+   float vanishing=exp(-radius*radius*85.)*(.25+.75*wave);
+   col+=palette[3]*vanishing;
+   opacity=clamp((.24+.52*wire+.45*bevel)*nearMask*farLight+vanishing,0.,.97);
+ }else{
+   // Mirrored crystalline facets: triangular cells, colored refraction
+   // and anisotropic edge reflections, not a second tunnel or plasma.
+   float r=length(p),a=atan(p.y,p.x)+t*.22;
+   float wedge=PI/6.;a=abs(mod(a+wedge,2.*wedge)-wedge);
+   vec2 q=vec2(cos(a),sin(a))*r*(5.2+1.8*mid);
+   q=rot(.15*sin(t*.7))*q; q+=vec2(.13*sin(t),.13*cos(t));
+   vec2 lattice=vec2(q.x+q.y*.57735,q.y*1.1547),cell=floor(lattice),f=fract(lattice);
+   float diag=abs(1.-f.x-f.y),edge=min(min(f.x,1.-f.x),min(min(f.y,1.-f.y),diag*.707));
+   float facet=step(1.,f.x+f.y);float rnd=hash(cell+facet*vec2(13.7,4.3));
+   float ray=pow(max(0.,cos(a*12.+t*.55+r*2.)),8.);
+   float spec=pow(max(0.,cos((f.x-f.y)*2.8+3.*rnd+t*.4)),12.);
+   float outline=exp(-edge*(34.+18.*high));
+   col=ramp(fract(.63*rnd+.29*r+.13*sin(t*.5)+.2*bass))*(.18+.75*spec+.48*ray);
+   col+=ramp(.92)*outline*(.35+.6*high);
+   float aperture=1.-smoothstep(.83,1.45,r);
+   opacity=clamp(aperture*(.28+.5*spec+.35*outline+.2*ray),0.,.96);
+ }
+ // Soft highlight compression, no clipping to a flat white drawing.
+ col=col/(vec3(.70)+col);col=pow(max(col,vec3(0)),vec3(.84));
+ outColor=vec4(col,opacity);
+}`;
+ function createCinematic(allowSoftware){
+  let surface=null,gl=null,program=null,vao=null,uniforms=null,failed=false,phase=0,status='legacy-canvas';
+  const rgb=hex=>{const n=parseInt(hex.slice(1),16);return [(n>>16)/255,((n>>8)&255)/255,(n&255)/255];};
+  function release(){
+   if(gl){try{if(vao)gl.deleteVertexArray(vao);if(program)gl.deleteProgram(program);gl.getExtension('WEBGL_lose_context')?.loseContext();}catch{}}
+   if(surface){surface.width=surface.height=0;}
+   surface=gl=program=vao=uniforms=null;phase=0;status='legacy-canvas';
+  }
+  function init(){
+   if(failed)return false;
+   if(gl)return !gl.isContextLost();
+   if(typeof document==='undefined'||typeof document.createElement!=='function')return false;
+   try{
+    surface=document.createElement('canvas');surface.width=surface.height=16;
+    gl=surface.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:true,failIfMajorPerformanceCaveat:!allowSoftware});
+    if(!gl)throw Error('WebGL2 unavailable');
+    const compile=(type,source)=>{const s=gl.createShader(type);if(!s)throw Error('shader');gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const e=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error(e||'shader compilation');}return s;};
+    let vs=null,fs=null;
+    try{vs=compile(gl.VERTEX_SHADER,shaderVertex);fs=compile(gl.FRAGMENT_SHADER,shaderFragment);program=gl.createProgram();if(!program)throw Error('program');gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'shader link');}
+    finally{if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);}
+    vao=gl.createVertexArray();if(!vao)throw Error('vertex array');
+    uniforms=Object.fromEntries(['size','time','audio','palette[0]','mode'].map(k=>[k,gl.getUniformLocation(program,k)]));
+    if(Object.values(uniforms).some(v=>v===null))throw Error('uniform');
+    return true;
+   }catch{release();failed=true;return false;}
+  }
+  function draw(mode,ctx,x,y,w,h,f,t,p){
+   if(!cinematicModes.includes(mode))return false;
+   if(!init()){if(gl?.isContextLost()){release();failed=true;}return false;}
+   try{
+    // At most 0.92 MP irrespective of fullscreen / DPI; no unbounded GPU allocation.
+    const m=ctx.getTransform?.(),d=Math.max(1,Math.min(2.5,Math.abs(m?.a||1),Math.abs(m?.d||1)));
+    const scale=Math.min(d,1280/w,720/h),W=Math.max(1,Math.round(w*scale)),H=Math.max(1,Math.round(h*scale));
+    if(surface.width!==W||surface.height!==H){surface.width=W;surface.height=H;}
+    const band=(lo,hi)=>{let sum=0,n=0;for(let i=Math.floor(f.length*lo);i<Math.max(Math.floor(f.length*lo)+1,Math.floor(f.length*hi));i++){sum+=f[i]||0;n++;}return sum/(n*255);};
+    let rms=0;for(let i=0;i<t.length;i++){const a=(t[i]-128)/128;rms+=a*a;}
+    const energy=[band(0,.06),band(.06,.32),band(.32,1),Math.min(1,Math.sqrt(rms/Math.max(1,t.length))*2)];
+    phase=(phase+.026)%4096;
+    gl.viewport(0,0,W,H);gl.useProgram(program);gl.bindVertexArray(vao);gl.uniform2f(uniforms.size,W,H);gl.uniform1f(uniforms.time,phase);
+    gl.uniform4fv(uniforms.audio,energy);gl.uniform3fv(uniforms['palette[0]'],Array.from({length:4},(_,i)=>rgb(p[i%p.length])).flat());gl.uniform1i(uniforms.mode,cinematicModes.indexOf(mode));
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL render');
+    ctx.save();try{ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.translate(x,y);ctx.drawImage(surface,0,0,w,h);}finally{ctx.restore();}
+    status='webgl2';return true;
+   }catch{release();failed=true;return false;}
+  }
+  return {draw,release,status:()=>status,resetPhase:()=>{phase=0;status='legacy-canvas';}};
+ }
+
  const allModes=Object.freeze([...modes,...creativeIds]);
  const defaultPalette=Object.freeze(['#6366f1','#c084fc','#a78bfa','#e9d5ff']);
- function create(){
-  const engine=createProducer(),creative=createCreative();let previousMode=null;
+ function create(options={}){
+  const engine=createProducer(),creative=createCreative(),cinematic=createCinematic(options?.allowSoftware===true);let previousMode=null,backend='legacy-canvas';
   const f=new Uint8Array(1024),t=new Uint8Array(1024);
   function samples(input,target,neutral){
    if(!(input instanceof Uint8Array)||!input.length){target.fill(neutral);return target;}
@@ -480,7 +605,9 @@ return {
   function drawRegion(mode,ctx,x,y,width,height,frequency,waveform,colors=defaultPalette,stereo=null){
    if(!allModes.includes(mode)||!ctx||![x,y,width,height].every(Number.isFinite)||width<8||height<8)return false;
    const palette=Array.isArray(colors)&&colors.length&&colors.length<=32&&colors.every(s=>typeof s==='string'&&/^#[0-9a-f]{6}$/i.test(s))?colors:defaultPalette;
-   if(previousMode!==mode){engine.reset();creative.reset();previousMode=mode;}
+   if(previousMode!==mode){engine.reset();creative.reset();if(!cinematicModes.includes(mode))cinematic.release();else cinematic.resetPhase();previousMode=mode;}
+   backend='legacy-canvas';
+   if(cinematic.draw(mode,ctx,x,y,width,height,samples(frequency,f,0),samples(waveform,t,128),palette)){backend=cinematic.status();return true;}
    if(creativeIds.includes(mode)){
     ctx.save();try{
      ctx.beginPath();ctx.rect(x,y,width,height);ctx.clip();ctx.translate(x,y);
@@ -508,8 +635,9 @@ return {
      return drawRegion(mode,ctx,0,0,width,height,samples(frequency,f,0),samples(waveform,t,128),colors,stereo);
     }finally{ctx.restore();}
    },
-   reset(){engine.reset();creative.reset();previousMode=null;}
+   status(){return Object.freeze({mode:previousMode,backend});},
+   reset(){engine.reset();creative.reset();cinematic.release();previousMode=null;backend='legacy-canvas';}
   });
  }
- return Object.freeze({modes:allModes,baselineModes:modes,creativeAssets,defaultPalette,create});
+ return Object.freeze({modes:allModes,baselineModes:modes,creativeAssets,cinematicModes,defaultPalette,create});
 });

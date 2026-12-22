@@ -4376,6 +4376,44 @@
       "validation": "Source inspected: Media Suite has LF pin, Spectrum had no .gitattributes; existing ILW calls the same smoke harness with production profile. Earlier new WebView smoke compile succeeded at observation and product build was in progress; exact corrected run pending.",
       "limitations": "No new actual visual, compile or hardware acceptance verdict. No alteration to shipping JS.",
       "assetRights": "Existing first-party MIT source unchanged."
+    },
+    {
+      "id": "R5-MED-SPECTRUM-CINEMATIC-PARITY-P59-20261222",
+      "kind": "design",
+      "target": "Existing shared plasma, tunnel and kaleidoscope modes on Spectrum desktop overlay",
+      "paths": [
+        "src/Music/suite-visualizers.js",
+        "src/Music/WallpaperMusicSurface.cs",
+        "tests/weather-spatial/MusicVisualEvidence.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/commit/5150cc658d143ee16380727cadbc87781f74d5f1",
+          "type": "Exact original first-party producer remaster, no new mode IDs",
+          "version": "5150cc658d143ee16380727cadbc87781f74d5f1"
+        },
+        {
+          "url": "https://www.geisswerks.com/about_milkdrop.html",
+          "type": "Original Winamp MilkDrop author's pixel-shader quality precedent",
+          "version": "MilkDrop 2 / 2007 shader evolution"
+        },
+        {
+          "url": "https://sites.google.com/view/wmpgoodies/visualizations",
+          "type": "Archived Windows Media Player visualizer families; secondary reference",
+          "version": "Windows Media Player XP-era Alchemy/Battery"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51116797823",
+          "type": "Previous actual both-OS WebView test failure",
+          "version": "e5a04fa7321e227195434e5e0a10b7d411ad395c"
+        }
+      ],
+      "decisions": "Copy exact new producer bytes and keep all IDs, factory settings and capture owner. Existing three modes now use distinct original fragment programs; retain CPU fallback and alpha overlay. Repair test comparing serialized string with array literal (always unequal); real array equality by serialization. Record backend on actual region; hosted test allows software WebGL only, product rejects major performance caveat. No duplicated preset or independent renderer.",
+      "validation": "PASS56 Media Suite all four workflows passed; previous Spectrum nine successful workflows, both Weather jobs failed at test setup false. Exact shared blob verified by Git API; new actual 26-mode and three WebGL render tests pending.",
+      "limitations": "No comparative artistic superiority, native UHD, physical GPU/audio or installed desktop quality claim. Preserve independent physical gates and explicit fallback.",
+      "assetRights": "Original first-party shader math, MIT shared module, no downloaded preset or external asset."
     }
   ]
 }

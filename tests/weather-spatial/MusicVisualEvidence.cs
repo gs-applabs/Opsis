@@ -9,7 +9,7 @@ internal static class MusicVisualEvidence
     // Test only. The production overlay uses the guarded WallpaperMusicSurface
     // path; this harness executes its actual embedded installer in a disposable
     // WebView2 with the published wallpaper document, never a second renderer.
-    private const string ProducerBlob = "f513b9d3de57f4cbbe08273cbd1e7b9bec793215";
+    private const string ProducerBlob = "0a1066bad97377ae652f3944522fdfb4c8f421df";
     private static readonly string[] Modes = [
         "bars","wave","circular","mirrorBars","dualWave","particles","starfield","tunnel","spiral","battery",
         "plasma","fireworks","ribbon","kaleidoscope","rain","pulseRings","gridWave","vortex","sunburst","bubbles",
@@ -47,12 +47,21 @@ internal static class MusicVisualEvidence
         // The real product Guard enforces file URI / exact local page. This CI
         // uses the existing virtual-host mapping; it intentionally does not claim
         // native Guard, session, physical audio or installed Explorer acceptance.
+        // Hosted CI deliberately allows the existing shared shader to exercise
+        // SwiftShader. The actual product keeps its major-performance-caveat
+        // rejection and intact Canvas fallback. No production flag is changed.
+        await core.ExecuteScriptAsync("""
+            (()=>{const original=HTMLCanvasElement.prototype.getContext;
+              HTMLCanvasElement.prototype.getContext=function(type,options){
+                return type==='webgl2'?original.call(this,type,{...options,failIfMajorPerformanceCaveat:false}):original.call(this,type,options);
+              };return true;})()
+            """);
         var initialized=await core.ExecuteScriptAsync("(()=>{"+installer+"})()").WaitAsync(TimeSpan.FromSeconds(20));
         if(initialized!="true")throw new InvalidOperationException("Actual embedded overlay installer returned "+initialized);
         var expected=JsonSerializer.Serialize(Modes);
         var setup=await core.ExecuteScriptAsync("""
             (() => {
-              if(JSON.stringify(OpsisSharedVisualizers.modes)!==EXPECTED || !window.opsisMusicPainter || document.querySelectorAll('#opsisMusicVisualizer').length!==1)return false;
+              if(JSON.stringify(OpsisSharedVisualizers.modes)!==JSON.stringify(EXPECTED) || !window.opsisMusicPainter || document.querySelectorAll('#opsisMusicVisualizer').length!==1)return {modes:OpsisSharedVisualizers.modes,painter:!!window.opsisMusicPainter,canvasCount:document.querySelectorAll('#opsisMusicVisualizer').length};
               cfg.mode='Waves';isPaused=false;
               const wx=document.getElementById('wxInfo');if(wx)wx.style.display='none';
               const encode=a=>btoa(String.fromCharCode(...a));
@@ -68,7 +77,7 @@ internal static class MusicVisualEvidence
                 if(right<=left||bottom<=top){sample={mode,result,visible:0,stereo:false};return result;}
                 const pixels=ctx.getImageData(left,top,right-left,bottom-top).data;let visible=0,hash=2166136261;
                 for(let i=0;i<pixels.length;i+=4){if(pixels[i+3])visible++;for(let j=0;j<4;j++)hash=Math.imul(hash^pixels[i+j],16777619)>>>0;}
-                sample={mode,result,visible,hash,stereo:Array.isArray(stereo)&&stereo.length===2,region:[left,top,right,bottom]};
+                sample={mode,result,visible,hash,backend:suite.status().backend,stereo:Array.isArray(stereo)&&stereo.length===2,region:[left,top,right,bottom]};
                 return result;
               };
               window.opsisMusicEvidence={
@@ -96,6 +105,7 @@ internal static class MusicVisualEvidence
             if(!root.GetProperty("result").GetBoolean()||!root.GetProperty("visible").GetBoolean()||
                 !root.GetProperty("pointerTransparent").GetBoolean()||sample.GetProperty("mode").GetString()!=mode||
                 !sample.GetProperty("result").GetBoolean()||sample.GetProperty("visible").GetInt32()<=0||
+                (new[]{"plasma","tunnel","kaleidoscope"}.Contains(mode)&&sample.GetProperty("backend").GetString()!="webgl2")||
                 (mode=="stereoConstellation"&&!sample.GetProperty("stereo").GetBoolean()))
                 throw new InvalidOperationException("Actual overlay region did not render "+mode+": "+json);
             var encoded=JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync("document.getElementById('opsisMusicVisualizer').toDataURL('image/png').split(',')[1]"));
@@ -127,7 +137,7 @@ internal static class MusicVisualEvidence
         if(results.Count!=26||results.Select(x=>JsonSerializer.Serialize(x)).Distinct().Count()!=26)throw new InvalidOperationException("Incomplete mode evidence");
         File.WriteAllText(Path.Combine(output,"music-visual-evidence.json"),JsonSerializer.Serialize(new {
             commit=Environment.GetEnvironmentVariable("GITHUB_SHA"),producerBlob=blob,producerSha256=Sha256(jsBytes),
-            scope="Published embedded renderer in real WebView2, synthetic independent sample vectors; not native guard, installed Explorer or physical audio certification",
+            scope="Published embedded renderer in real WebView2, synthetic independent sample vectors and CI software WebGL2; not native guard, installed Explorer, physical GPU/audio or comparative aesthetic certification",
             modes=results,stereo=stereoDoc.RootElement.Clone()
         },new JsonSerializerOptions{WriteIndented=true}));
         Console.WriteLine("PASS actual embedded shared renderer 26/26, paired versus mono fallback, preview and teardown.");
