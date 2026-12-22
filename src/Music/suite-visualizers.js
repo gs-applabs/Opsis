@@ -726,15 +726,15 @@ void main(){
      float x=(uv.x-.5)/span+.5;
      if(x<0.||x>1.)continue;
      int age=layer*2;float ready=age<historyCount?1.:0.;
-     float sample=historySample(x,age);float left=historySample(max(0.,x-.014),age),right=historySample(min(1.,x+.014),age);
-     float h=baseY+sample*mix(.36,.14,z);float floorY=baseY-.022;
+     float spectralLevel=historySample(x,age);float left=historySample(max(0.,x-.014),age),right=historySample(min(1.,x+.014),age);
+     float h=baseY+spectralLevel*mix(.36,.14,z);float floorY=baseY-.022;
      float body=step(floorY,uv.y)*(1.-smoothstep(h-.004,h+.004,uv.y))*ready;
      float edge=exp(-abs(uv.y-h)*180.)*ready;
      float light=clamp(.65+(left-right)*1.5,.18,1.);
      float vertical=exp(-abs(fract(x*24.)-.5)*65.);
      vec3 material=mix(palette[0],palette[1],1.-z)*(.42+.65*light)+palette[2]*vertical*.10;
-     material+=ramp(.42+.5*sample)*pow(clamp((uv.y-floorY)/max(.02,h-floorY),0.,1.),2.)*.40;
-     terrain=mix(terrain,material,body*.94);terrain+=palette[3]*edge*(.38+.52*sample)*(.83+.17*cos(t*3.-z*5.));
+     material+=ramp(.42+.5*spectralLevel)*pow(clamp((uv.y-floorY)/max(.02,h-floorY),0.,1.),2.)*.40;
+     terrain=mix(terrain,material,body*.94);terrain+=palette[3]*edge*(.38+.52*spectralLevel)*(.83+.17*cos(t*3.-z*5.));
      alpha=max(alpha,body*.82+edge*.24);
    }
    col=terrain;opacity=clamp(alpha,0.,.96);
@@ -744,7 +744,7 @@ void main(){
  outColor=vec4(col,opacity);
 }`;
  function createCinematic(allowSoftware){
-  let surface=null,gl=null,program=null,vao=null,uniforms=null,signalTexture=null,failed=false,phase=0,status='legacy-canvas';
+  let surface=null,gl=null,program=null,vao=null,uniforms=null,signalTexture=null,failed=false,phase=0,status='legacy-canvas',failureReason=null;
   let historyHead=0,historyCount=0;const spectrumRow=new Uint8Array(128);
   function clearHistory(){historyHead=historyCount=0;spectrumRow.fill(0);}
   const rgb=hex=>{const n=parseInt(hex.slice(1),16);return [(n>>16)/255,((n>>8)&255)/255,(n&255)/255];};
@@ -776,11 +776,11 @@ void main(){
     gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texStorage2D(gl.TEXTURE_2D,1,gl.R8,1024,34);
     if(gl.getError()!==gl.NO_ERROR)throw Error('signal texture allocation');
     return true;
-   }catch{release();failed=true;return false;}
+   }catch(error){failureReason=String(error?.message||error).slice(0,2048);release();failed=true;return false;}
   }
   function draw(mode,ctx,x,y,w,h,f,t,p){
    if(!cinematicModes.includes(mode))return false;
-   if(!init()){if(gl?.isContextLost()){release();failed=true;}return false;}
+   if(!init()){if(gl?.isContextLost()){failureReason='WebGL context lost';release();failed=true;}return false;}
    try{
     // At most 0.92 MP irrespective of fullscreen / DPI; no unbounded GPU allocation.
     const m=ctx.getTransform?.(),d=Math.max(1,Math.min(2.5,Math.abs(m?.a||1),Math.abs(m?.d||1)));
@@ -807,9 +807,9 @@ void main(){
     if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL render');
     ctx.save();try{ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.translate(x,y);ctx.drawImage(surface,0,0,w,h);}finally{ctx.restore();}
     status='webgl2';return true;
-   }catch{release();failed=true;return false;}
+   }catch(error){failureReason=String(error?.message||error).slice(0,2048);release();failed=true;return false;}
   }
-  return {draw,release,status:()=>status,resetPhase:()=>{phase=0;clearHistory();status='legacy-canvas';}};
+  return {draw,release,status:()=>status,failureReason:()=>failureReason,resetPhase:()=>{phase=0;clearHistory();status='legacy-canvas';}};
  }
 
  const allModes=Object.freeze([...modes,...creativeIds]);
@@ -857,6 +857,7 @@ void main(){
     }finally{ctx.restore();}
    },
    status(){return Object.freeze({mode:previousMode,backend});},
+   diagnostics(){return Object.freeze({backend,reason:cinematic.failureReason()});},
    reset(){engine.reset();creative.reset();cinematic.release();previousMode=null;backend='legacy-canvas';}
   });
  }

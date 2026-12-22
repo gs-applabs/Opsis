@@ -9,7 +9,7 @@ internal static class MusicVisualEvidence
     // Test only. The production overlay uses the guarded WallpaperMusicSurface
     // path; this harness executes its actual embedded installer in a disposable
     // WebView2 with the published wallpaper document, never a second renderer.
-    private const string ProducerBlob = "8de05edda95af56e7298704c5c3da1cf7411b04c";
+    private const string ProducerBlob = "14df1954aa5a6feeae1e739309efd657c4bf91ea";
     private static readonly string[] Modes = [
         "bars","wave","circular","mirrorBars","dualWave","particles","starfield","tunnel","spiral","battery",
         "plasma","fireworks","ribbon","kaleidoscope","rain","pulseRings","gridWave","vortex","sunburst","bubbles",
@@ -77,7 +77,7 @@ internal static class MusicVisualEvidence
                 if(right<=left||bottom<=top){sample={mode,result,visible:0,stereo:false};return result;}
                 const pixels=ctx.getImageData(left,top,right-left,bottom-top).data;let visible=0,hash=2166136261;
                 for(let i=0;i<pixels.length;i+=4){if(pixels[i+3])visible++;for(let j=0;j<4;j++)hash=Math.imul(hash^pixels[i+j],16777619)>>>0;}
-                sample={mode,result,visible,hash,backend:suite.status().backend,stereo:Array.isArray(stereo)&&stereo.length===2,region:[left,top,right,bottom]};
+                sample={mode,result,visible,hash,backend:suite.status().backend,reason:suite.diagnostics().reason,stereo:Array.isArray(stereo)&&stereo.length===2,region:[left,top,right,bottom]};
                 return result;
               };
               window.opsisMusicEvidence={

@@ -4546,6 +4546,39 @@
       "validation": "Prior exact PASS62 Media native 756/756 and all four workflows passed; Spectrum WebView2 and installer passed. Producer focused 360-case mock passed; actual new native screenshots and locality tests pending.",
       "limitations": "No new actual installed or physical GPU/endpoint certification. No aesthetic superiority inferred.",
       "assetRights": "Original first-party mathematical shader and prior MIT source."
+    },
+    {
+      "id": "R5-MED-SPECTRUM-P64-GLSL-PORTABILITY-20261222",
+      "kind": "nonvisual",
+      "reason": "Correct actual failed shared shader compilation and expose diagnostic for the existing native test; no scene, palette, composition, preset ID or product UI redesign.",
+      "target": "Published shared visualizer WebView2 renderer",
+      "paths": [
+        "src/Music/suite-visualizers.js",
+        "tests/weather-spatial/MusicVisualEvidence.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/commit/cea6d786e9154b87ccd6624b0ef4bc3c25b63a94",
+          "type": "Exact corrected shared producer and real Mesa identifier reproduction",
+          "version": "cea6d786e9154b87ccd6624b0ef4bc3c25b63a94"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51148859985",
+          "type": "PASS63 actual Windows 2022 and 2025 WebView2 failures, Bars fallback",
+          "version": "f2e3a4b460ac7138d45e447062c407820d6f9e8d"
+        },
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/actions/runs/51148680666",
+          "type": "PASS63 actual native shader capture failure on Plasma",
+          "version": "cb6689049c4536b020db45fc782b7f20877f530d"
+        }
+      ],
+      "decisions": "Sync exact bytes; rename reserved GLSL identifier only, keep eleven required WebGL modes, preserve CPU fallback and its actual failure reason for tests. Extend current WebView evidence sample with failure reason; no weakened gate.",
+      "validation": "Real minimal Mesa GLES3.2 compiler rejects float sample and accepts nonreserved identifier. Producer focused 360-case mock passed after correction. Native exact candidate pending.",
+      "limitations": "Full corrected shader and real WebView2 render not yet certified. No physical GPU or aesthetic claim.",
+      "assetRights": "Existing first-party MIT source unchanged except compatibility/diagnostic changes."
     }
   ]
 }
