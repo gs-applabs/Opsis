@@ -1544,6 +1544,11 @@ try
     Check(MotionDesk.Widgets.FamilyApp.AutoPinCandidates(new[]{previewFixture}, new HashSet<string>(), a=>MotionDesk.Widgets.FamilyApp.SelectExecutablePath(a.Paths,p=>p=="Preview.exe")).Count==0, "Preview-only installation is not auto-pinned by stable family discovery");
     var recoveredFamily = MotionDesk.Widgets.FamilyApp.Parse("""{"owner":"gs-applabs","apps":[null,{"id":7,"name":"bad"},{"id":"stable","name":"Stable","paths":[7,"Stable.exe",null],"tagline":{"en":42}},{"id":"STABLE","name":"Duplicate"},{"id":"next","name":"Next"}]}""", "en");
     Check(recoveredFamily.Count==2 && recoveredFamily[0].Paths.SequenceEqual(new[]{"Stable.exe"}) && recoveredFamily[1].Id=="next", "Malformed and duplicate catalogue rows do not hide later valid apps");
+    Check(PluginHost.NormalizeCrawlerWeatherWarnings(null).Length==0 &&
+        PluginHost.NormalizeCrawlerWeatherWarnings(new[]{"", "wind\r\nwarning", "windwarning"}).SequenceEqual(new[]{"windwarning"}),
+        "Optional native weather warning bridge handles absent, duplicate and control-character content");
+    Check(PluginHost.NormalizeCrawlerWeatherWarnings(Enumerable.Repeat(new string('x', 500), 8).ToArray()).Single().Length==280,
+        "Optional native weather warning bridge bounds plugin text");
     Check(PluginHost.WidgetProviderRank("calendar","CHRONIKOLOGIO") < PluginHost.WidgetProviderRank("calendar","other") &&
           PluginHost.WidgetProviderRank("clock","chronikologio")==PluginHost.WidgetProviderRank("clock","other"), "Calendar prefers active Chronikologio only for calendar");
     Check(!WorkspaceProfileService.MayRestoreSession(true, true, true) &&

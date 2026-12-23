@@ -1069,6 +1069,29 @@ namespace MotionDesk.Services
                 PushCrawlerP0Environment(entry.Plugin);
         }
 
+        // Optional read-only augmentation of the native Weather widget. No ABI
+        // changes, no network fetch, no new widget or activation of a stopped plugin.
+        internal string[] ReadCrawlerWeatherWarnings(double latitude, double longitude)
+        {
+            if (!WeatherCoord.Plausible(latitude, longitude)) return Array.Empty<string>();
+            var owner = Snap().FirstOrDefault(p => SamePluginId(p.Plugin.Id, CurrentCrawlerId) && CanDispatch(p));
+            if (owner == null || !IsCurrentCrawlerProduct(owner.Plugin.Version)) return Array.Empty<string>();
+            try
+            {
+                var method = owner.Plugin.GetType().GetMethod("ReadSharedWeatherWarnings",
+                    BindingFlags.Instance | BindingFlags.Public, binder: null,
+                    types: new[] { typeof(double), typeof(double) }, modifiers: null);
+                if (method?.ReturnType != typeof(string[]) || !CanDispatch(owner)) return Array.Empty<string>();
+                return NormalizeCrawlerWeatherWarnings(method.Invoke(owner.Plugin, new object[] { latitude, longitude }) as string[]);
+            }
+            catch (Exception) { return Array.Empty<string>(); }
+        }
+
+        internal static string[] NormalizeCrawlerWeatherWarnings(string[]? warnings) =>
+            (warnings ?? Array.Empty<string>()).Take(6).Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => string.Concat(s.Where(c => !char.IsControl(c)).Take(280)).Trim())
+                .Where(s => s.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
+
         private static readonly Func<double, double, System.Threading.Tasks.Task<string>> SharedCrawlerWeather =
             (latitude, longitude) => WeatherService.GetWallpaperWeatherJsonAsync(latitude, longitude);
 

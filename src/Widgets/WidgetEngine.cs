@@ -1798,8 +1798,29 @@ namespace MotionDesk.Widgets
             values.Text = LocalizationManager.T("WidgetText.Loading");
 
             var icon = new WeatherIconControl { Dock = DockStyle.Fill, HasObservation = false };
+            var warningLabel = new GlassLabel
+            {
+                Dock = DockStyle.Bottom, Height = 32, Visible = false, AutoEllipsis = true,
+                TextAlign = ContentAlignment.MiddleCenter, Font = WidgetFont("Segoe UI", 9, FontStyle.Bold),
+                ForeColor = UiTheme.TextPrimary, BackColor = Color.Transparent
+            };
+            var warningTip = new ToolTip();
+            panel.Disposed += (_, _) => warningTip.Dispose();
+            panel.Controls.Add(warningLabel);
             panel.Controls.Add(icon);
             icon.BringToFront();
+
+            void RefreshCrawlerWarning(double lat, double lon)
+            {
+                if (OwnerClosed) return;
+                var warnings = PluginHost.Instance.ReadCrawlerWeatherWarnings(lat, lon);
+                var message = string.Join(Environment.NewLine, warnings);
+                warningLabel.Text = warnings.FirstOrDefault() ?? "";
+                warningLabel.AccessibleDescription = message;
+                warningLabel.ForeColor = UiTheme.TextPrimary;
+                warningTip.SetToolTip(warningLabel, message);
+                warningLabel.Visible = warnings.Length > 0;
+            }
 
             _weatherAnimation = new System.Windows.Forms.Timer { Interval = 60 };
             _weatherAnimation.Tick += (_, _) => icon.AdvancePhase();
@@ -1818,6 +1839,7 @@ namespace MotionDesk.Widgets
                     double lat = shared.WeatherLat, lon = shared.WeatherLon;
                     if (_titleLabelRef != null) _titleLabelRef.Text = SharedName();
                     var place=(lat,lon);
+                    RefreshCrawlerWarning(lat, lon);
                     if(displayedPlace!=place)
                     {
                         displayedPlace=place;icon.HasObservation=false;icon.Invalidate();
@@ -1871,6 +1893,19 @@ namespace MotionDesk.Widgets
                 try { BeginInvoke(new Action(Update)); } catch (InvalidOperationException) { }
             };
             WallpaperHostEngine.WeatherLocationChanged += _weatherLocationSubscription;
+            // Reuse the existing host change subscription and its disposal path;
+            // disabling/unloading Crawler removes the cached warning immediately.
+            _additionalWidgetChanged = () =>
+            {
+                if (OwnerClosed || !IsHandleCreated) return;
+                try { BeginInvoke(new Action(() =>
+                {
+                    if (OwnerClosed) return;
+                    var place = WallpaperSettings.Load();
+                    RefreshCrawlerWarning(place.WeatherLat, place.WeatherLon);
+                })); } catch (InvalidOperationException) { }
+            };
+            PluginHost.Instance.Changed += _additionalWidgetChanged;
             _nativeMonitorTimer = MonitorTimer(900000);
             _nativeMonitorTimer.Tick += (_, _) => { Update(); };
             Update();
