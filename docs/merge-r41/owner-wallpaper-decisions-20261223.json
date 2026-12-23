@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "authority": "Owner explicit decisions in current OPSIS Spectrum conversation after review of exact recovered videos",
+  "ownerStatements": {
+    "rejection": "TO ΑΝΨΕΙΝΤ ΡΟΜΕ ΕΙΝΑΙ ΓΙΦ ΕΛΕΟΣ ΤΙ ΝΑ ΘΕΛΩ ΑΠΟ ΑΥΤΟ?",
+    "acceptance": "ΤΟ SANTO DOMINGO OK OPVS KAI TO INOX"
+  },
+  "sourceEvidence": "https://github.com/gs-applabs/Opsis/blob/8ea29aec1c57e52278816f844613eb5522ddbfbb/docs/merge-r41/cinematic-recovery-verified-20261223.json",
+  "decisions": [
+    {
+      "id": "opsis-spectrum-inox-rails",
+      "revision": "V4",
+      "sha256": "30fb363c0a9635fbcefcacd127a92ef9753851fa655ca7e04d46cdf15d12bc16",
+      "bytes": 66811834,
+      "decision": "accepted for direct core candidate integration",
+      "category": "Tech"
+    },
+    {
+      "id": "opsis-review-cyberpunk-07-santo-domingo",
+      "revision": "P02",
+      "sha256": "51f620950f02a87e47deb7fecfadb7487f3fdf554cb314519b5e81019e283dd5",
+      "bytes": 42675972,
+      "decision": "accepted for direct core candidate integration",
+      "category": "Gaming"
+    },
+    {
+      "id": "opsis-review-ancient-rome-v15",
+      "revision": "V15",
+      "sha256": "d27048a62900c16dc0ed04dcbb3624cc1fc29b89bdb52bd55dc83746a42b93a1",
+      "bytes": 28232590,
+      "decision": "rejected: GIF-like limited motion, not acceptable cinematic wallpaper; preserve archival copy only; do not admit or display historical V15"
+    }
+  ],
+  "policy": "Accepted exact bytes go to existing core Gallery and main installer candidate; no re-encoding, extra add-on, duplicate ID or inferred approval for later changes. Any genuinely new Rome artwork needs separate review. Approval is visual/product acceptance only, not a third-party license or permission for public release.",
+  "rights": "Unknown production sources and external rights remain pending; public redistribution must not be certified from these decisions."
+}

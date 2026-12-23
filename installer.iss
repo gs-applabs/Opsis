@@ -35,6 +35,21 @@
   #error Publish with --self-contained true: the installer no longer installs .NET
 #endif
 #ifdef RequireCoreVideoPack
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-spectrum-inox-rails\wallpaper.webm")
+  #error Missing required approved Inox Rails V4 video.
+#endif
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-spectrum-inox-rails\attribution.txt")
+  #error Missing required approved Inox Rails V4 provenance record.
+#endif
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-review-cyberpunk-07-santo-domingo\wallpaper.webm")
+  #error Missing required approved Santo Domingo P02 video.
+#endif
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-review-cyberpunk-07-santo-domingo\attribution.txt")
+  #error Missing required approved Santo Domingo P02 provenance record.
+#endif
+#if FileExists(PublishDir + "\wallpapers\builtin-video\opsis-review-ancient-rome-v15\wallpaper.webm")
+  #error Owner-rejected Ancient Rome V15 must not enter the core installer.
+#endif
 #if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-volos-lantern-spectrum\wallpaper.webm")
   #error Missing required approved Volos Lantern Spectrum V7 video.
 #endif

@@ -96,6 +96,9 @@ public static class WallpaperGalleryCatalog
                             !string.Equals(manifest.Collection, "OPSIS 100 3D Wallpapers", StringComparison.OrdinalIgnoreCase) ||
                             !ValidId.IsMatch(manifest.WallpaperId ?? "")) continue;
                         string id = (manifest.WallpaperId ?? "").ToLowerInvariant();
+                        // Owner rejected this particular historical draft, not all Ancient Rome scenes.
+                        // Preserve any installed legacy bytes; do not surface V15 in the Gallery.
+                        if (id == "opsis-review-ancient-rome-v15") continue;
                         if (builtInVideo && (!string.Equals(Path.GetFileName(directory), id, StringComparison.OrdinalIgnoreCase) ||
                             !SafeExisting(Path.Combine(directory, "wallpaper.webm"), false) ||
                             new FileInfo(Path.Combine(directory, "wallpaper.webm")).Length <= 0)) continue;

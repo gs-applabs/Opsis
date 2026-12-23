@@ -28,3 +28,8 @@ Every admitted end-user feature must have a complete useful factory configuratio
 ## Owner amendment — wallpaper recovery first (2026-12-23)
 
 First recover and reconcile the entire existing approved wallpaper inventory and available editable production sources. Suspend new visual refinements/rebuilds until the recovery phase has been completed and the complete recovered/missing/excluded inventory is reported. Preserve exact historical bytes, stable IDs, approval distinctions, rights checks and explicit exclusions (including Cyberpunk Heywood and the excluded Event Horizon–Christmas Spectrum range). No automatic admission of review-only material; after recovery, correct and improve the scenes using the existing owners, then integrate the approved final wallpapers into the single core installer and perform actual installed visual/playback certification. Recovery success is not aesthetic acceptance.
+
+
+## Owner amendment — incremental wallpaper acceptance (2026-12-23)
+
+Do not wait for all collections before integrating an exact recovered or newly approved improved wallpaper. Use the existing core Gallery and main installer candidate immediately after explicit approval, preserving stable IDs and exact approved bytes, with distribution rights and installed Windows validation separate. The owner accepted Inox Rails V4 and Santo Domingo P02 and rejected Ancient Rome V15 (GIF-like motion); see [exact decisions and media pins](docs/merge-r41/owner-wallpaper-decisions-20261223.json). Preserve rejected archive bytes for history but do not expose that version in Gallery or build it into the core installer. New Rome artwork needs separate approval. This supersedes any conflicting sequencing-only instruction above, not existing exclusions or rights gates.

@@ -8,13 +8,13 @@ if (args.Length == 2 && args[0] == "--verify-builtin-video-gallery")
 {
     string installRoot = Path.GetFullPath(args[1]);
     string videoRoot = Path.Combine(installRoot,"wallpapers","builtin-video");
-    var expected = new[]{"autumn","carnival","easter","spring","summer","winter"}.Select(x=>"opsis-review-reconstructed-"+x+"-spectrum").Append("opsis-100-066").Append("opsis-cinematic-mechanical-time").Append("opsis-volos-lantern-spectrum").ToArray();
+    var expected = new[]{"autumn","carnival","easter","spring","summer","winter"}.Select(x=>"opsis-review-reconstructed-"+x+"-spectrum").Append("opsis-100-066").Append("opsis-cinematic-mechanical-time").Append("opsis-volos-lantern-spectrum").Append("opsis-spectrum-inox-rails").Append("opsis-review-cyberpunk-07-santo-domingo").ToArray();
     var report = WallpaperGalleryCatalog.Inspect(installRoot);
     if (report.BuiltInVideoScenes != expected.Length) throw new InvalidOperationException("Built-in video scene count differs.");
     foreach(string id in expected)
     {
         var entry=report.Entries.Single(x=>x.Id==id);
-        if (entry.Category!=(id=="opsis-100-066"?"Weather":id=="opsis-cinematic-mechanical-time"?"Cinematic":id=="opsis-volos-lantern-spectrum"?"Fantasy":"Seasonal") || !string.Equals(entry.IndexPath,Path.Combine(videoRoot,id,"index.html"),StringComparison.OrdinalIgnoreCase) ||
+        if (entry.Category!=(id=="opsis-100-066"?"Weather":id=="opsis-cinematic-mechanical-time"?"Cinematic":id=="opsis-volos-lantern-spectrum"?"Fantasy":id=="opsis-spectrum-inox-rails"?"Tech":id=="opsis-review-cyberpunk-07-santo-domingo"?"Gaming":"Seasonal") || !string.Equals(entry.IndexPath,Path.Combine(videoRoot,id,"index.html"),StringComparison.OrdinalIgnoreCase) ||
             !File.Exists(Path.Combine(videoRoot,id,"wallpaper.webm")) || !File.Exists(entry.PosterPath))
             throw new InvalidOperationException("Missing installed core video "+id);
     }
@@ -28,7 +28,16 @@ if (args.Length == 2 && args[0] == "--verify-builtin-video-gallery")
         if (!Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).Equals("01a9aa5e757a148b9f5d9865a4b5b87df98682bb50dbe39b4ec72aa997f6b775",StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Installed Volos Lantern V7 digest mismatch");
     if (!File.Exists(Path.Combine(volos,"attribution.txt"))) throw new InvalidOperationException("Volos Lantern provenance record missing");
-    Console.WriteLine("PASS 9/9 built-in video gallery entries, stable IDs and local files");
+    foreach (var (id, digest) in new[] { ("opsis-spectrum-inox-rails", "30fb363c0a9635fbcefcacd127a92ef9753851fa655ca7e04d46cdf15d12bc16"), ("opsis-review-cyberpunk-07-santo-domingo", "51f620950f02a87e47deb7fecfadb7487f3fdf554cb314519b5e81019e283dd5") })
+    {
+        string folder = Path.Combine(videoRoot,id);
+        using var stream = File.OpenRead(Path.Combine(folder,"wallpaper.webm"));
+        if (!Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).Equals(digest,StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Installed approved video digest mismatch: "+id);
+        if (!File.Exists(Path.Combine(folder,"attribution.txt"))) throw new InvalidOperationException("Missing provenance: "+id);
+    }
+    if (report.Entries.Any(x=>x.Id=="opsis-review-ancient-rome-v15")) throw new InvalidOperationException("Owner-rejected Ancient Rome V15 discovered");
+    Console.WriteLine("PASS 11/11 built-in video gallery entries, stable IDs and local files");
     return;
 }
 
@@ -3542,6 +3551,10 @@ try
     CreateCatalogFixture("wallpapers/packs/opsis-100/opsis-glass-signature", "opsis-glass-signature");
     CreateCatalogFixture("wallpapers/packs/opsis-100/animated-one", "animated-one");
     CreateCatalogFixture("wallpapers/packs/opsis-100/ancient-athens", "ancient-athens");
+    CreateCatalogFixture("wallpapers/packs/opsis-100/opsis-review-ancient-rome-v15", "opsis-review-ancient-rome-v15");
+    Check(WallpaperGalleryCatalog.Discover(catalogRoot).All(x=>x.Id!="opsis-review-ancient-rome-v15") &&
+        File.Exists(Path.Combine(catalogRoot,"wallpapers","packs","opsis-100","opsis-review-ancient-rome-v15","index.html")),
+        "Owner-rejected Rome V15 is hidden without deleting historical content");
     var gallery = WallpaperGalleryCatalog.Discover(catalogRoot);
     Check(gallery.Count == 2 && gallery.Count(x => x.Id == "opsis-glass-signature") == 1,
         "web wallpaper catalog discovers addon scenes, deduplicates Signature and excludes Ancient Athens");

@@ -8,7 +8,8 @@ import shutil
 import subprocess
 from fractions import Fraction
 
-HELD = {'opsis-100-004', *[f'opsis-100-{i:03d}' for i in range(32,41)]}
+HELD = {'opsis-review-ancient-rome-v15', 'opsis-100-004', *[f'opsis-100-{i:03d}' for i in range(32,41)]}
+REJECTED_VIDEO_SHA256 = {'d27048a62900c16dc0ed04dcbb3624cc1fc29b89bdb52bd55dc83746a42b93a1'}
 CATEGORIES = {'Seasonal','Weather','Gaming','Cinematic','Tech','Nature','Abstract','Space','Fantasy','Neon','City / Night','Minimal','Greek Landmarks','Historical Cities'}
 # Preserve the exact historically approved 30 FPS version; never silently interpolate it.
 LEGACY_30 = {('opsis-volos-lantern-spectrum','V7','01a9aa5e757a148b9f5d9865a4b5b87df98682bb50dbe39b4ec72aa997f6b775',22720794,1920,1080,30,900)}
@@ -33,6 +34,8 @@ def load(path):
             raise ValueError('Unsafe, held or duplicate ID')
         if any(s in (key+' '+row['name']).casefold() for s in ('heywood','event-horizon','christmas')):
             raise ValueError('Excluded scene')
+        if row['sha256'] in REJECTED_VIDEO_SHA256:
+            raise ValueError('Owner-rejected video digest')
         if row['ownerApproved'] is not True or not re.fullmatch('[0-9a-f]{64}',row['sha256']) or not 0<row['bytes']<=1024**3:
             raise ValueError('Missing exact approval')
         if row['category'] not in CATEGORIES or not all(isinstance(row[k],str) and row[k].strip() for k in ('revision','name','nameEl','author','provenance','description','descriptionEl','sourceRelease')):

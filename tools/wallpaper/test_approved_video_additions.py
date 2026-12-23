@@ -28,6 +28,16 @@ class ApprovedAdditionsTests(unittest.TestCase):
         for delta in [dict(ownerApproved=False),dict(id='opsis-100-032'),dict(name='Heywood'),dict(name='Christmas Spectrum')]:
             with self.subTest(delta=delta),self.assertRaises(ValueError):
                 row=fixture();row.update(delta);self.load(row)
+    def test_rejected_rome_id_cannot_be_admitted(self):
+        row=fixture();row.update(id='opsis-review-ancient-rome-v15',fps=60,frames=1800)
+        with self.assertRaises(ValueError): self.load(row)
+    def test_rejected_rome_bytes_cannot_be_relabelled(self):
+        row=fixture();row.update(id='opsis-other',fps=60,frames=1800,sha256='d27048a62900c16dc0ed04dcbb3624cc1fc29b89bdb52bd55dc83746a42b93a1')
+        with self.assertRaises(ValueError): self.load(row)
+    def test_approved_inox_and_santo_keep_stable_ids(self):
+        a=fixture();a.update(id='opsis-spectrum-inox-rails',revision='V4',fps=60,seconds=60,frames=3600,sha256='30fb363c0a9635fbcefcacd127a92ef9753851fa655ca7e04d46cdf15d12bc16',bytes=66811834,category='Tech')
+        b=fixture();b.update(id='opsis-review-cyberpunk-07-santo-domingo',revision='P02',fps=60,seconds=36,frames=2160,sha256='51f620950f02a87e47deb7fecfadb7487f3fdf554cb314519b5e81019e283dd5',bytes=42675972,category='Gaming')
+        self.assertEqual(self.load(a,b),{a['id']:a,b['id']:b})
     def test_duplicate_rejected(self):
         with self.assertRaises(ValueError): self.load(fixture(),fixture())
 
