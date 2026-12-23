@@ -304,6 +304,12 @@ function paint(frame) {
         promotionalBrand = new Image();
         promotionalBrand.src = opsisSpectrumBrandUri;
     }
+    // Never present a partially loaded or substituted promotional composition.
+    // The host's next admitted frame will retry painting after local decoding.
+    if (promotional && (!promotionalBrand?.complete || !promotionalBrand.naturalWidth || !promotionalBrand.naturalHeight)) {
+        canvas.style.visibility = 'hidden';
+        return true;
+    }
     const round = !promotional && (suite ? frame.preset === 'circular' || frame.preset === 'none' : !frame.bars);
     const logicalWidth = !round || hasDetails ? baseWidth : baseHeight;
     const logicalHeight = round && hasDetails ? baseHeight + 94 : suite ? baseHeight + 52 : baseHeight;

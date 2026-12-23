@@ -6001,6 +6001,38 @@
       "decisions": "Add the explicit type alias consistent with the two existing wallpaper aliases. Retain all assertions.",
       "validation": "12/12 focused source checks on d99e78f passed; explicit import inspected and corrected; Windows compile pending.",
       "limitations": "Source check does not execute Windows behavior or establish successful compilation."
+    },
+    {
+      "id": "R5-OPS-PROMOTIONAL-PUBLISHED-EVIDENCE-20261223",
+      "kind": "design",
+      "target": "Spectrum Promotional existing overlay and real WebView2 evidence",
+      "paths": [
+        "tests/weather-spatial/MusicVisualEvidence.cs",
+        "src/Music/wallpaper-music.js",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/bb8c0fd1ffebd3fb19f6f325760ae459bcb88ba6/src/Music/wallpaper-music.js",
+          "type": "Existing production promotional composition",
+          "version": "bb8c0fd1ffebd3fb19f6f325760ae459bcb88ba6"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/bb8c0fd1ffebd3fb19f6f325760ae459bcb88ba6/src/Music/WallpaperMusicSurface.cs",
+          "type": "Existing embedded resource and actual installer",
+          "version": "bb8c0fd1ffebd3fb19f6f325760ae459bcb88ba6"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/bb8c0fd1ffebd3fb19f6f325760ae459bcb88ba6/tests/weather-spatial/MusicVisualEvidence.cs",
+          "type": "Existing 30-mode actual WebView2 evidence owner",
+          "version": "bb8c0fd1ffebd3fb19f6f325760ae459bcb88ba6"
+        }
+      ],
+      "decisions": "Keep original composition and 30 producer modes. Hide incomplete promotional frame until authentic emblem has decoded, no substituted graphic. Extend actual embedded painter evidence with fixed-time frequency response, reduced-motion repeatability, exact published emblem URI and dimensions, pointer transparency and PNG capture. Count promotional separately.",
+      "validation": "New native WebView2 capture and sample assertions authored; existing workflow already uploads PNGs and music evidence JSON. Source-only review now; actual run pending.",
+      "limitations": "No new screenshots yet; synthetic audio in disposable CI only; physical audio/GPU, full artistic acceptance and failure-recovery review pending.",
+      "assetRights": "Existing exact embedded Spectrum emblem and original renderer, no new sources."
     }
   ]
 }

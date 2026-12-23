@@ -58,6 +58,12 @@ internal static class MusicVisualEvidence
             """);
         var initialized=await core.ExecuteScriptAsync("(()=>{"+installer+"})()").WaitAsync(TimeSpan.FromSeconds(20));
         if(initialized!="true")throw new InvalidOperationException("Actual embedded overlay installer returned "+initialized);
+        using var brandResource=assembly.GetManifestResourceStream("opsis-spectrum-glass.png")
+            ?? throw new InvalidOperationException("Published Spectrum emblem missing");
+        using var brandStream=new MemoryStream();brandResource.CopyTo(brandStream);
+        var brandBytes=brandStream.ToArray();
+        if(brandBytes.Length==0)throw new InvalidOperationException("Published Spectrum emblem empty");
+        var expectedBrand="data:image/png;base64,"+Convert.ToBase64String(brandBytes);
         var expected=JsonSerializer.Serialize(Modes);
         var setup=await core.ExecuteScriptAsync("""
             (() => {
@@ -87,6 +93,33 @@ internal static class MusicVisualEvidence
                   for(let i=0;i<36;i++){sample=null;result=opsisMusicPainter.paint(input);if(i>=9&&sample?.visible>0)break;}
                   const c=document.getElementById('opsisMusicVisualizer');
                   return {mode,result,sample,width:c.width,height:c.height,visible:c.style.visibility==='visible',pointerTransparent:getComputedStyle(c).pointerEvents==='none'};
+                },
+                promotional(expectedBrand,kind){
+                  const c=document.getElementById('opsisMusicVisualizer'),ctx=c.getContext('2d'),original=ctx.drawImage;
+                  const now=Object.getOwnPropertyDescriptor(performance,'now');
+                  let emblem=null, result=false;
+                  // Fix time in this test only, isolating the frequency response.
+                  Object.defineProperty(performance,'now',{configurable:true,value:()=>12000});
+                  ctx.drawImage=function(image,...args){
+                    if(image instanceof HTMLImageElement && image.src===expectedBrand)
+                      emblem={width:image.naturalWidth,height:image.naturalHeight,rect:args};
+                    return original.call(this,image,...args);
+                  };
+                  try{
+                    const input={...frame,trackKey:'promotional-evidence',preset:'spectrumPromotional',
+                      colors:['#173c78','#35cbf9','#c651ed','#dfefff'],
+                      reducedMotion:kind==='still',frequency:encode(new Uint8Array(512).fill(kind==='loud'?230:0))};
+                    for(let i=0;i<36;i++){sample=null;result=opsisMusicPainter.paint(input);}
+                    const data=ctx.getImageData(0,0,c.width,c.height).data;
+                    let visible=0,hash=2166136261;
+                    for(let i=0;i<data.length;i+=4){if(data[i+3])visible++;for(let k=0;k<4;k++)hash=Math.imul(hash^data[i+k],16777619)>>>0;}
+                    return {result,emblem,visible,hash,shown:c.style.visibility==='visible',
+                      pointerTransparent:getComputedStyle(c).pointerEvents==='none',sharedDraw:sample!==null,
+                      width:c.width,height:c.height};
+                  }finally{
+                    ctx.drawImage=original;
+                    if(now)Object.defineProperty(performance,'now',now);else delete performance.now;
+                  }
                 },
                 stop(){suite.draw=draw;opsisMusicPainter.remove();return !document.getElementById('opsisMusicVisualizer')&&!window.opsisMusicPainter;},
                 hidden(mode){cfg.mode=mode;const c=document.getElementById('opsisMusicVisualizer');const result=opsisMusicPainter.paint({...frame,preset:'bars'});cfg.mode='Waves';return result&&c.style.visibility==='hidden';},
@@ -124,6 +157,36 @@ internal static class MusicVisualEvidence
             results.Add(new {mode,file=name,sha256=Sha256(png),width=root.GetProperty("width").GetInt32(),height=root.GetProperty("height").GetInt32(),sample=sample.Clone()});
             Console.WriteLine("PASS actual published WebView2 music overlay: "+mode);
         }
+        // Separate native-branded preset, never counted in the 30 producer modes.
+        string promoCall="opsisMusicEvidence.promotional("+JsonSerializer.Serialize(expectedBrand)+",";
+        string promotionalJson="";
+        for(int i=0;i<30;i++){
+            promotionalJson=await core.ExecuteScriptAsync(promoCall+"\"still\")").WaitAsync(TimeSpan.FromSeconds(20));
+            using var probe=JsonDocument.Parse(promotionalJson);
+            if(probe.RootElement.GetProperty("emblem").ValueKind==JsonValueKind.Object)break;
+            await Task.Delay(100);
+        }
+        var promo=await core.ExecuteScriptAsync("""
+            (() => {
+              const run=kind=>opsisMusicEvidence.promotional(BRAND,kind);
+              const still=run('still'),again=run('still'),quiet=run('quiet'),loud=run('loud');
+              const all=[still,again,quiet,loud];
+              const pass=all.every(x=>x.result&&x.shown&&x.pointerTransparent&&!x.sharedDraw&&x.emblem?.width>0&&x.emblem?.height>0&&x.visible>0)&&
+                still.hash===again.hash&&quiet.hash!==loud.hash&&loud.visible>quiet.visible&&
+                all.every(x=>JSON.stringify(x.emblem)===JSON.stringify(still.emblem));
+              return {still,again,quiet,loud,pass};
+            })()
+            """.Replace("BRAND",JsonSerializer.Serialize(expectedBrand))).WaitAsync(TimeSpan.FromSeconds(30));
+        using var promoDoc=JsonDocument.Parse(promo);
+        if(!promoDoc.RootElement.GetProperty("pass").GetBoolean())throw new InvalidOperationException("Spectrum Promotional: "+promo);
+        var promoEncoded=JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync("document.getElementById('opsisMusicVisualizer').toDataURL('image/png').split(',')[1]"));
+        if(string.IsNullOrEmpty(promoEncoded)||promoEncoded.Length>12*1024*1024)throw new InvalidOperationException("Invalid promotional PNG");
+        var promoPng=Convert.FromBase64String(promoEncoded);
+        File.WriteAllBytes(Path.Combine(output,"music-overlay-spectrumPromotional.png"),promoPng);
+        await Task.Delay(100);
+        using(var screenshot=File.Create(Path.Combine(output,"music-wallpaper-spectrumPromotional.png")))
+            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,screenshot);
+        Console.WriteLine("PASS actual published Spectrum Promotional: exact embedded emblem, stationary reduced-motion composition and frequency response.");
         var stereo=await core.ExecuteScriptAsync("""
             (() => {
               const paired=opsisMusicEvidence.run('stereoConstellation','paired'),mono=opsisMusicEvidence.run('stereoConstellation','mono'),preview=opsisMusicEvidence.run('stereoConstellation','preview');
@@ -140,8 +203,9 @@ internal static class MusicVisualEvidence
         File.WriteAllText(Path.Combine(output,"music-visual-evidence.json"),JsonSerializer.Serialize(new {
             commit=Environment.GetEnvironmentVariable("GITHUB_SHA"),producerBlob=blob,producerSha256=Sha256(jsBytes),
             scope="Published embedded renderer in real WebView2, synthetic independent sample vectors and CI software WebGL2; not native guard, installed Explorer, physical GPU/audio or comparative aesthetic certification",
-            modes=results,stereo=stereoDoc.RootElement.Clone()
+            modes=results,stereo=stereoDoc.RootElement.Clone(),
+            promotional=new {mode="spectrumPromotional",emblemSha256=Sha256(brandBytes),file="music-overlay-spectrumPromotional.png",sha256=Sha256(promoPng),samples=promoDoc.RootElement.Clone()}
         },new JsonSerializerOptions{WriteIndented=true}));
-        Console.WriteLine("PASS actual embedded shared renderer 30/30, paired versus mono fallback, preview and teardown.");
+        Console.WriteLine("PASS actual embedded shared renderer 30/30 plus separate Spectrum Promotional, paired versus mono fallback, preview and teardown.");
     }
 }
