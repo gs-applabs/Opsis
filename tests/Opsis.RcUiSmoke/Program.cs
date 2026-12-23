@@ -1977,6 +1977,44 @@ internal static class Program
                     Application.DoEvents();
                     var saveTheme = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "personalization-save-current-theme");
                     Verify(CaptionFits(saveTheme), "U102 Personalization save current theme caption fits: " + locale);
+                    themeFixture.NavigateTo("Widgets");
+                    Application.DoEvents();
+                    var widgetList = AllControls(themeFixture).OfType<ListBox>().Single(x => x.Name == "widget-catalog-list");
+                    var widgetSearch = AllControls(themeFixture).OfType<TextBox>().Single(x => x.Name == "widget-catalog-search");
+                    var widgetOpen = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "widget-catalog-open");
+                    var widgetRemove = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "widget-catalog-remove");
+                    Verify(widgetList.DrawMode == DrawMode.OwnerDrawFixed && widgetList.ItemHeight >= 32, "R5 native widget metadata rows: " + locale);
+                    widgetSearch.Text = "__opsis_no_matching_widget_20261223__";
+                    Application.DoEvents();
+                    Verify(widgetList.Items.Count == 0 && !widgetOpen.Enabled && !widgetRemove.Enabled, "R5 widget empty selection disables actions: " + locale);
+                    widgetSearch.Clear();
+                    Application.DoEvents();
+                    themeFixture.NavigateTo("Personalization");
+                    Application.DoEvents();
+                    AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "personalization-tab-ecosystem").PerformClick();
+                    Application.DoEvents();
+                    var moduleGallery = AllControls(themeFixture).OfType<FlowLayoutPanel>().Single(x => x.Name == "opsis-module-tiles");
+                    var moduleVisual = AllControls(themeFixture).Single(x => x.Name == "opsis-module-visual");
+                    var moduleSearch = AllControls(themeFixture).OfType<TextBox>().Single(x => x.Name == "opsis-module-search");
+                    foreach (int width in new[] { 1280, 980, 840, 1280 })
+                    {
+                        themeFixture.Size = new Size(width, 800);
+                        Application.DoEvents();
+                        Verify(moduleGallery.AutoScroll && !moduleGallery.AutoSize && moduleGallery.Height > 100 &&
+                            moduleGallery.Width <= moduleGallery.Parent!.ClientSize.Width && moduleVisual.Width <= moduleVisual.Parent!.ClientSize.Width,
+                            "R5 bounded module gallery and visual width " + width + ": " + locale);
+                        Verify(moduleGallery.Controls.OfType<Button>().All(x => x.Width + x.Margin.Horizontal <= moduleGallery.ClientSize.Width),
+                            "R5 module cards fit viewport " + width + ": " + locale);
+                    }
+                    moduleSearch.Text = "__opsis_no_matching_module_20261223__";
+                    Application.DoEvents();
+                    Verify(moduleGallery.Controls.Count == 0 &&
+                        AllControls(themeFixture).OfType<Button>().Where(x => x.Name is "opsis-module-toggle" or "opsis-module-settings" or "opsis-module-compatibility").All(x => !x.Enabled),
+                        "R5 module empty state disables actions: " + locale);
+                    moduleSearch.Clear();
+                    Application.DoEvents();
+                    Verify(moduleGallery.Controls.Count == OpsisModCore.Catalog.Count, "R5 module search restores complete inventory: " + locale);
+
                     themeFixture.Close();
                 }
             }

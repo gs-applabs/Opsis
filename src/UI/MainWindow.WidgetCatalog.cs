@@ -11,7 +11,7 @@ public sealed partial class MainWindow
         var catalog = AddCardSection(panel, StudioText("Widget add-on catalog", "Κατάλογος πρόσθετων widgets"));
         var list = new ListBox { Name = "widget-catalog-list", Width = 680, Height = 176, IntegralHeight = false, BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary, DrawMode = DrawMode.OwnerDrawFixed, AccessibleName = StudioText("Available widgets", "Διαθέσιμα widgets") };
         var details = new Label { Name = "widget-catalog-details", AutoSize = true, MaximumSize = new Size(680, 0), ForeColor = UiTheme.TextSecondary, UseMnemonic = false };
-        var filter = new TextBox { Width = 260, MaxLength = 120, PlaceholderText = StudioText("Search widgets", "Αναζήτηση widgets"), AccessibleName = StudioText("Search widgets", "Αναζήτηση widgets") };
+        var filter = new TextBox { Name = "widget-catalog-search", Width = 260, MaxLength = 120, PlaceholderText = StudioText("Search widgets", "Αναζήτηση widgets"), AccessibleName = StudioText("Search widgets", "Αναζήτηση widgets") };
         var source = new ComboBox { Width = 150, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = StudioText("Widget source", "Προέλευση widget") };
         source.Items.AddRange(new object[] { StudioText("All", "Όλα"), StudioText("Bundled", "Ενσωματωμένα"), StudioText("Installed", "Εγκατεστημένα") });
         source.SelectedIndex = 0;
@@ -82,6 +82,7 @@ public sealed partial class MainWindow
             var area = Screen.FromControl(this).WorkingArea;
             WidgetHostEngine.Instance.RequestWidget(package.Key, area.Left + 40, area.Top + 60, package.Manifest.Width, package.Manifest.Height);
         }, 165, true);
+        openButton.Name = "widget-catalog-open";
         actions.Controls.Add(openButton);
         actions.Controls.Add(StudioButton(StudioText("Install ZIP…", "Εγκατάσταση ZIP…"), () =>
         {
@@ -101,6 +102,7 @@ public sealed partial class MainWindow
                 Reload();
             });
         }, 165);
+        removeButton.Name = "widget-catalog-remove";
         actions.Controls.Add(removeButton);
         actions.Controls.Add(StudioButton(StudioText("SDK guide", "Οδηγός SDK"), () =>
         {

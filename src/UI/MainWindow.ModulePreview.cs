@@ -12,9 +12,9 @@ namespace MotionDesk.UI
         {
             var groups = OpsisModCore.Catalog.Select(x => x.Group).Distinct().OrderBy(x => x).ToArray();
             var filters = new FlowLayoutPanel { Width = 720, AutoSize = true, WrapContents = true };
-            var search = new TextBox { Width = 300, PlaceholderText = StudioText("Search modules", "Αναζήτηση mods"), MaxLength = 100,
+            var search = new TextBox { Name = "opsis-module-search", Width = 300, PlaceholderText = StudioText("Search modules", "Αναζήτηση mods"), MaxLength = 100,
                 AccessibleName = StudioText("Search modules", "Αναζήτηση mods") };
-            var group = new ComboBox { Width = 200, DropDownStyle = ComboBoxStyle.DropDownList,
+            var group = new ComboBox { Name = "opsis-module-category", Width = 200, DropDownStyle = ComboBoxStyle.DropDownList,
                 AccessibleName = StudioText("Category", "Κατηγορία") };
             group.Items.Add(StudioText("All categories", "Όλες οι κατηγορίες"));
             group.Items.AddRange(groups.Cast<object>().ToArray()); group.SelectedIndex = 0;
@@ -29,9 +29,9 @@ namespace MotionDesk.UI
                 AccessibleName = StudioText("Illustrative preview, not live Windows state", "Ενδεικτική προεπισκόπηση, όχι ζωντανή κατάσταση Windows") };
             var actions = new FlowLayoutPanel { Width = 720, AutoSize = true, WrapContents = true };
             var countLabel = new Label { Name = "opsis-module-count", AutoSize = true, ForeColor = UiTheme.TextSecondary, UseMnemonic = false };
-            var toggle = new Button { AutoSize = true, Enabled = false };
-            var settings = new Button { AutoSize = true, Text = StudioText("Open settings category", "Άνοιγμα κατηγορίας ρυθμίσεων") };
-            var check = new Button { AutoSize = true, Text = StudioText("Check compatibility", "Έλεγχος συμβατότητας") };
+            var toggle = new Button { Name = "opsis-module-toggle", AutoSize = true, Enabled = false };
+            var settings = new Button { Name = "opsis-module-settings", AutoSize = true, Text = StudioText("Open settings category", "Άνοιγμα κατηγορίας ρυθμίσεων") };
+            var check = new Button { Name = "opsis-module-compatibility", AutoSize = true, Text = StudioText("Check compatibility", "Έλεγχος συμβατότητας") };
             actions.Controls.AddRange([toggle, settings, check]);
             OpsisModCore.ModuleDefinition? selected = null;
             bool el = LocalizationManager.CurrentLanguage == "el";

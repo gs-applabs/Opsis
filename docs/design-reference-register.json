@@ -5648,6 +5648,21 @@
       "validation": "Targeted Windows build and native UI smoke; verify one/two/three columns, scroll and selection, no match state, widget metadata and action availability, resize and DPI.",
       "limitations": "No new screenshots or installed certification yet. Module diagrams remain explicitly illustrative, not live OS screenshots. Full visual audit remains open.",
       "assetRights": "Original existing UI controls, source metadata and exact existing brand artwork; no third-party art imported."
+    },
+    {
+      "id": "R5-OPS-RESPONSIVE-NATIVE-VISUAL-SMOKE-20261223",
+      "kind": "nonvisual",
+      "target": "Native UI smoke for actual module and widget catalog",
+      "paths": [
+        "src/UI/MainWindow.ModulePreview.cs",
+        "src/UI/MainWindow.WidgetCatalog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "reason": "Assign stable control identities and extend existing native smoke; no design changes beyond previously recorded implementation.",
+      "validation": "English/Greek widget empty state and actual module viewport at four sizes, restore full inventory; pending Windows execution.",
+      "limitations": "Does not establish photographic fidelity or actual mixed-DPI acceptance."
     }
   ]
 }
