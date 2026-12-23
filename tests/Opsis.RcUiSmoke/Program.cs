@@ -1983,6 +1983,17 @@ internal static class Program
                     themeFixture.Show();
                     themeFixture.NavigateTo("Theme");
                     Application.DoEvents();
+                    var palette = AllControls(themeFixture).Single(x=>x.Name=="theme-palette-effective");
+                    string themeBefore = AppSettings.Peek().ThemeMode;
+                    var actual = ThemeManager.Current.Background;
+                    Verify(palette.AccessibleDescription.Contains($"#{actual.R:X2}{actual.G:X2}{actual.B:X2}"),
+                        "R5 theme preview reads the actual effective palette: "+locale);
+                    using(var paletteFrame=new Bitmap(palette.Width,palette.Height))
+                    {
+                        palette.DrawToBitmap(paletteFrame,new Rectangle(Point.Empty,paletteFrame.Size));
+                        paletteFrame.Save(Path.Combine(output,$"theme-effective-palette-{locale}.png"));
+                    }
+                    Verify(AppSettings.Peek().ThemeMode==themeBefore,"R5 palette preview makes no settings writes: "+locale);
                     var rtl = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "theme-rtl-preview");
                     var readability = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "theme-readability-preview");
                     Verify(rtl.Text == (locale == "el" ? "Προεπισκόπηση αραβικών (δεξιά προς αριστερά)…" : "Preview Arabic right-to-left layout…") &&

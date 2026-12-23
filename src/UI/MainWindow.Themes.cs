@@ -66,6 +66,109 @@ namespace MotionDesk.UI
             }
         }
 
+        // Read-only actual palette tokens; no competing theme selector or simulated
+        // live shell. Family variants are the exact catalog base colors.
+        private sealed class ThemePaletteStrip : Panel
+        {
+            private readonly Func<UiPalette> _getPalette;
+            internal ThemePaletteStrip(string name,string caption,Func<UiPalette> getPalette)
+            {
+                Name=name;
+                AccessibleName=caption;
+                AccessibleRole=AccessibleRole.Graphic;
+                _getPalette=getPalette;
+                Size=new Size(680,100);
+                Margin=new Padding(0,2,0,10);
+                DoubleBuffered=true;
+                SetStyle(ControlStyles.ResizeRedraw,true);
+                RefreshDescription();
+            }
+
+            internal void RefreshDescription()
+            {
+                var p=_getPalette();
+                AccessibleDescription=StudioText("Background","Φόντο")+" "+Hex(p.Background)+" · "+
+                    StudioText("Surface","Επιφάνεια")+" "+Hex(p.Surface)+" · "+
+                    StudioText("Accent","Έμφαση")+" "+Hex(p.AccentCyan)+" · "+
+                    StudioText("Text","Κείμενο")+" "+Hex(p.TextPrimary);
+            }
+
+            internal static string Hex(Color color)=>$"#{color.R:X2}{color.G:X2}{color.B:X2}";
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                base.OnPaint(e);
+                if(Width<60||Height<70)return;
+                var p=_getPalette();
+                var g=e.Graphics;
+                g.Clear(UiTheme.Surface);
+                int pad=LogicalToDeviceUnits(8),titleHeight=LogicalToDeviceUnits(25);
+                TextRenderer.DrawText(g,AccessibleName,UiTheme.FontBody,new Rectangle(pad,0,Width-2*pad,titleHeight),
+                    UiTheme.TextPrimary,TextFormatFlags.NoPrefix|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
+                var swatches=new[]{
+                    (StudioText("Background","Φόντο"),p.Background),
+                    (StudioText("Sidebar","Πλευρική"),p.Sidebar),
+                    (StudioText("Surface","Επιφάνεια"),p.Surface),
+                    (StudioText("Hover","Hover"),p.SurfaceHover),
+                    (StudioText("Accent","Έμφαση"),p.AccentCyan),
+                    (StudioText("Text","Κείμενο"),p.TextPrimary)};
+                int cols=Width>=LogicalToDeviceUnits(480)?6:3;
+                int rows=(swatches.Length+cols-1)/cols;
+                int bottom=Math.Max(1,Height-titleHeight-pad);
+                int span=Math.Max(1,(Width-2*pad)/cols);
+                for(int i=0;i<swatches.Length;i++)
+                {
+                    var (label,color)=swatches[i];
+                    var rect=new Rectangle(pad+(i%cols)*span,titleHeight+(i/cols)*bottom/rows,
+                        Math.Max(1,span-4),Math.Max(1,bottom/rows-3));
+                    using var fill=new SolidBrush(color);
+                    using var edge=new Pen(TextContrast.Readable(p.Border,color,3.0));
+                    g.FillRectangle(fill,rect);g.DrawRectangle(edge,rect);
+                    Color ink=TextContrast.Readable(p.TextPrimary,color);
+                    int half=Math.Max(1,rect.Height/2);
+                    var flags=TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis;
+                    TextRenderer.DrawText(g,label,UiTheme.FontBody,new Rectangle(rect.X+1,rect.Y,Math.Max(1,rect.Width-2),half),ink,flags);
+                    TextRenderer.DrawText(g,Hex(color),UiTheme.FontBody,new Rectangle(rect.X+1,rect.Y+half,Math.Max(1,rect.Width-2),Math.Max(1,rect.Height-half)),ink,flags);
+                }
+            }
+        }
+
+        private void BuildThemePaletteReadout(Control card)
+        {
+            AddSection(card,StudioText("Actual palette","Πραγματική παλέτα"));
+            AddText(card,StudioText("Read-only colours from the active theme and the selected family's base variants.",
+                "Χρώματα μόνο για ανάγνωση από το ενεργό θέμα και τις βασικές παραλλαγές της επιλεγμένης οικογένειας."));
+            var strips=new List<ThemePaletteStrip>{
+                new("theme-palette-effective",StudioText("Active palette","Ενεργή παλέτα"),()=>ThemeManager.Current)
+            };
+            var family=OpsisThemeCatalog.Find(AppSettings.Peek().ThemeMode);
+            if(family!=null)
+            {
+                strips.Add(new("theme-palette-dark",StudioText("Family base · Dark","Βασική οικογένεια · Dark"),()=>family.Dark()));
+                strips.Add(new("theme-palette-light",StudioText("Family base · Light","Βασική οικογένεια · Light"),()=>family.Light()));
+            }
+            bool fitting=false;
+            void Fit()
+            {
+                if(fitting||card.IsDisposed)return;
+                fitting=true;
+                try
+                {
+                    foreach(var strip in strips)
+                    {
+                        if(strip.IsDisposed)continue;
+                        strip.Width=Math.Max(1,card.ClientSize.Width-card.Padding.Horizontal-strip.Margin.Horizontal);
+                        strip.Height=strip.LogicalToDeviceUnits(strip.Width>=strip.LogicalToDeviceUnits(480)?102:158);
+                        strip.RefreshDescription();strip.Invalidate();
+                    }
+                }
+                finally{fitting=false;}
+            }
+            card.ClientSizeChanged+=(_,_)=>Fit();
+            foreach(var strip in strips)card.Controls.Add(strip);
+            Fit();
+        }
+
         private string? _queuedThemeSelection;
         private bool _themeSelectionQueued;
 

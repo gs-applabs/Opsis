@@ -4774,7 +4774,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         finally { fitting = false; }
                     }
                     iconCard.ClientSizeChanged += (_,_)=>FitSlot();
-                    row.Disposed += (_,_)=> { var image=preview.Image; preview.Image=null; image?.Dispose(); };
+                    preview.Disposed += (_,_)=> { var image=preview.Image; preview.Image=null; image?.Dispose(); };
                     RefreshPreview();
                     FitSlot();
                     return row;
@@ -5219,6 +5219,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             AddText(card, StudioText("Current theme: ", "Τρέχον θέμα: ") +
                 (OpsisThemeCatalog.Find(selected)?.Name ?? LocalizationManager.T("Settings.ThemeFollow")));
             BuildUnifiedThemeChoices(card);
+            BuildThemePaletteReadout(card);
             AddText(card, StudioText("Apply a coordinated glass appearance to desktop widgets, DeskStrip and containers. Individual material settings remain available in their respective pages.",
                 "Εφάρμοσε ενιαία εμφάνιση glass σε widgets, DeskStrip και containers. Οι επιμέρους ρυθμίσεις υλικών παραμένουν στις αντίστοιχες καρτέλες."));
             var signature = AddButton(card, StudioText("Apply Signature Glass to desktop", "Signature Glass στην επιφάνεια"), (_, _) =>
