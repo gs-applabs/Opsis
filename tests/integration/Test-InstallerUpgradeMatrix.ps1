@@ -223,7 +223,7 @@ try {
         if ($after[$name] -ne $payload[$name]) { throw "Upgraded file differs from the candidate publish output: $name" }
     }
     if ($RequireCoreVideos) {
-        python tools/wallpaper/stage-core-videos.py --publish $target --ledger 'docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json' --weather-ledger 'addons/opsis-100/authoring/weather-2026-12-08/approved-videos.json'
+        python tools/wallpaper/stage-core-videos.py --publish $target --ledger 'docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json' --weather-ledger 'addons/opsis-100/authoring/weather-2026-12-08/approved-videos.json' --additions-ledger 'tools/wallpaper/approved-core-additions.json'
         if ($LASTEXITCODE -ne 0) { throw 'Upgraded core video bytes differ from approved media' }
         dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --verify-builtin-video-gallery $target
         if ($LASTEXITCODE -ne 0) { throw 'Upgraded gallery cannot discover core videos' }
@@ -272,7 +272,7 @@ try {
         if (Test-Path -LiteralPath $target) { throw 'Fresh candidate target already exists' }
         $null = Invoke-Setup $CandidateSetup '04-fresh-core-install' '/TASKS=""' $true
         if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne $version) { throw 'Fresh candidate identity mismatch' }
-        python tools/wallpaper/stage-core-videos.py --publish $target --ledger 'docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json' --weather-ledger 'addons/opsis-100/authoring/weather-2026-12-08/approved-videos.json'
+        python tools/wallpaper/stage-core-videos.py --publish $target --ledger 'docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json' --weather-ledger 'addons/opsis-100/authoring/weather-2026-12-08/approved-videos.json' --additions-ledger 'tools/wallpaper/approved-core-additions.json'
         if ($LASTEXITCODE -ne 0) { throw 'Fresh installation lacks exact built-in video payload' }
         dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --verify-builtin-video-gallery $target
         if ($LASTEXITCODE -ne 0) { throw 'Fresh installation gallery cannot discover core videos' }

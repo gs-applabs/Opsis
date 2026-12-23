@@ -78,4 +78,13 @@ class StageTests(unittest.TestCase):
         self.assertNotIn('https://',html)
         self.assertNotIn('<script',html)
 
+class CallerContract(unittest.TestCase):
+    def test_every_payload_check_names_the_additions_ledger(self):
+        # Serial run 51386374255: the upgrade matrix verified 11 staged videos against the 9 it had asked for.
+        repo=Path(__file__).resolve().parents[2]
+        for name in ('tests/integration/Test-InstallerUpgradeMatrix.ps1','installer/build.ps1','.github/workflows/3750-installer-upgrade.yml'):
+            calls=[l for l in (repo/name).read_text(encoding='utf-8-sig').splitlines() if 'stage-core-videos.py' in l and '--publish' in l]
+            self.assertTrue(calls,name)
+            for line in calls: self.assertIn('--additions-ledger',line,name)
+
 if __name__=='__main__': unittest.main()
