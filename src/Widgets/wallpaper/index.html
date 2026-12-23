@@ -951,8 +951,32 @@ function stopWaves() {
 // "Image" (GIF/PNG/JPG) and "Page" (website / YouTube / local html) modes. While paused nothing is loaded: the source is dropped and re-applied on resume.
 const mediaImg = document.getElementById('mediaImg');
 const mediaFrame = document.getElementById('mediaFrame');
-let mediaSrc = '';
+let mediaSrc = '', mediaGeneration = 0, imageDecodeCancel = null;
+function cancelPendingMediaImage() {
+    mediaGeneration++;
+    imageDecodeCancel?.();
+    imageDecodeCancel = null;
+}
+function decodeMediaImage() {
+    return new Promise(resolve => {
+        let settled = false;
+        const finish = ready => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            if (imageDecodeCancel === cancel) imageDecodeCancel = null;
+            resolve(ready);
+        };
+        const cancel = () => finish(false);
+        const timer = setTimeout(cancel, 1500);
+        imageDecodeCancel = cancel;
+        Promise.resolve().then(() => mediaImg.decode()).then(
+            () => finish(mediaImg.naturalWidth > 0 && mediaImg.naturalHeight > 0),
+            cancel);
+    });
+}
 function hideMedia() {
+    cancelPendingMediaImage();
     resetSignatureFrame();
     mediaImg.style.display = 'none'; mediaImg.removeAttribute('src');
     mediaFrame.style.display = 'none'; mediaFrame.removeAttribute('src');
@@ -960,12 +984,17 @@ function hideMedia() {
 }
 async function startMedia() {
     videoRecovery?.reset();
+    cancelPendingMediaImage();
+    const generation = mediaGeneration;
     stopWaves();
-    setDeskVisible(false);
+    // Image and Page use the same static desktop backdrop as Video.
+    // Failed or suspended media must not replace the desktop with empty pixels.
+    applyDesk(cfg.desk || { color: '#101418' });
+    setDeskVisible(true);
     videoLayers.forEach(v => { v.classList.add('videoHidden'); v.classList.remove('active'); v.pause(); });
     const isImg = cfg.mode === 'Image';
     const src = isImg ? cfg.imageUri : cfg.pageUri;
-    if (!src) { startWaves(); return; }
+    if (!src) { hideMedia(); return; }
     if (isPaused) {
         if (isImg && mediaSrc === src) return;
         if (isSignatureFrame() && signatureReady && mediaSrc === src) return;
@@ -990,7 +1019,18 @@ async function startMedia() {
             mediaImg.style.width = '100vw'; mediaImg.style.height = '100vh';
             mediaImg.style.left = '0'; mediaImg.style.top = '0';
         }
-        if (mediaSrc !== src) { mediaImg.src = src; mediaSrc = src; try { await mediaImg.decode(); } catch (e) { /* shown anyway */ } }
+        if (mediaSrc !== src || mediaImg.style.display !== 'block' || !mediaImg.naturalWidth) {
+            mediaImg.style.display = 'none';
+            mediaImg.src = src;
+            mediaSrc = src;
+            const decoded = await decodeMediaImage();
+            if (generation !== mediaGeneration || cfg.mode !== 'Image' || cfg.imageUri !== src) return;
+            if (!decoded) {
+                mediaImg.removeAttribute('src');
+                mediaSrc = '';
+                return;
+            }
+        }
         mediaImg.style.display = 'block';
     } else {
         mediaImg.style.display = 'none'; mediaImg.removeAttribute('src');
@@ -1178,9 +1218,11 @@ async function signalReady() {
 // drawn explicitly here (the page is then already painted when the window is revealed) and the signal is sent from a timer, not from rAF.
 async function prepareFirstFrame() {
     if (['Waves', 'Particles'].includes(cfg.mode) || isWeatherMode(cfg.mode) || OpsisStudioScenes.has(cfg.mode)) {
-        try { renderFrame(0.016); } catch (e) { /* keep the next frame available */ }
+        try { renderFrame(0.016); }
+        catch (e) { console.warn('Wallpaper first frame', e); return false; }
     }
     await new Promise(res => setTimeout(res, 80));
+    return true;
 }
 
 // Refreshes are queued: overlapping runs (several settings changes in a row) interleaved their steps and made the scene flicker
@@ -1269,7 +1311,7 @@ async function doRefresh() {
     }
     startPolling();
     if (window.opsisApplyElements) window.opsisApplyElements(cfg);
-    if (!readySent) { await prepareFirstFrame(); await signalReady(); }
+    if (!readySent && await prepareFirstFrame()) await signalReady();
 };
 
 function stopPollingIntervals() {
@@ -1331,7 +1373,7 @@ window.motionDeskSetPaused = (paused) => {
     }
 };
 
-window.addEventListener("pagehide", () => { cancelWaveLoop(); studioPointer?.reset(); clearStudioMotion(); videoRecovery?.reset(); OpsisStudioScenes.release?.(); });
+window.addEventListener("pagehide", () => { cancelPendingMediaImage(); cancelWaveLoop(); studioPointer?.reset(); clearStudioMotion(); videoRecovery?.reset(); OpsisStudioScenes.release?.(); });
 window.motionDeskRefresh();
 </script>
 </body>

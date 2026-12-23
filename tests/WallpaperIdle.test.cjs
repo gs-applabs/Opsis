@@ -186,3 +186,33 @@ test('video with reduced motion or pause still establishes a static backdrop', a
     assert.equal(run('backdropCalls'), 1);
     assert.equal(run('refreshCalls'), 1);
 });
+
+test('image decode rejects failed or missing pixels and cancels its timeout', async () => {
+    const { run, pending } = fixture();
+    await run("mediaImg.decode=()=>Promise.reject(Error('broken')); decodeMediaImage()");
+    assert.equal(pending.size,0);
+    run("mediaImg.decode=()=>Promise.resolve(); mediaImg.naturalWidth=0; mediaImg.naturalHeight=0");
+    assert.equal(await run('decodeMediaImage()'),false);
+    run("mediaImg.naturalWidth=100; mediaImg.naturalHeight=50");
+    assert.equal(await run('decodeMediaImage()'),true);
+    assert.equal(pending.size,0);
+});
+test('image decode timeout and cancellation do not leave a timer or admit late pixels', async () => {
+    const { run, pending } = fixture();
+    let work=run("mediaImg.decode=()=>new Promise(()=>{}); decodeMediaImage()");
+    assert.equal(pending.size,1);
+    [...pending.values()][0]();
+    assert.equal(await work,false);
+    assert.equal(pending.size,0);
+    work=run("let finishImage; mediaImg.decode=()=>new Promise(r=>finishImage=r); decodeMediaImage()");
+    await Promise.resolve();
+    run('cancelPendingMediaImage()');
+    assert.equal(await work,false);
+    assert.equal(pending.size,0);
+    run('finishImage()');
+});
+test('failed canvas first frame cannot send readiness', async () => {
+    const { run, pending } = fixture();
+    assert.equal(await run("cfg.mode='Waves'; renderFrame=()=>{throw Error('fixture')}; prepareFirstFrame()"),false);
+    assert.equal(pending.size,0);
+});

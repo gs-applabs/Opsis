@@ -42,5 +42,13 @@ test('static desktop backdrop sits behind both video layers, including during fa
     assert.match(script, /fallback: \(\) => \{ if \(cfg.mode === 'Video'\) showVideoBackdrop\(\); \}/);
     assert.match(script, /show: \(\) => \{ if \(cfg.mode !== 'Video'\) return; showVideoBackdrop\(\); applyAudioConfig\(\); \}/);
     const nativeHost=fs.readFileSync(require.resolve('../src/Widgets/WallpaperWindow.cs'),'utf8');
-    assert.match(nativeHost,/desk = effectiveMode is "Desktop" or "Video" \? DeskInfo\(\) : null/);
+    assert.match(nativeHost,/desk = effectiveMode is "Desktop" or "Video" or "Image" or "Page" \? DeskInfo\(\) : null/);
+});
+
+test('image and page backdrop remains behind the media, and stale image decode cannot reveal',()=>{
+    assert.ok(html.indexOf('<div id="desk"></div>')<html.indexOf('<img id="mediaImg"'));
+    assert.ok(html.indexOf('<div id="desk"></div>')<html.indexOf('<iframe id="mediaFrame"'));
+    assert.match(script,/const decoded = await decodeMediaImage\(\);\s*if \(generation !== mediaGeneration \|\| cfg.mode !== 'Image' \|\| cfg.imageUri !== src\) return;/);
+    assert.match(script,/if \(!decoded\) \{\s*mediaImg.removeAttribute\('src'\);\s*mediaSrc = '';/);
+    assert.match(script,/if \(!readySent && await prepareFirstFrame\(\)\) await signalReady\(\)/);
 });

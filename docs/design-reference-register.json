@@ -5076,6 +5076,40 @@
       "validation": "Source contract authored; JS syntax validated. Native compact and theme capture/scroll assertions pending.",
       "limitations": "No real physical DPI or visual approval, no screenshot until workflow runs. No new controls or dependencies.",
       "assetRights": "Original first-party UI only."
+    },
+    {
+      "id": "R5-OPS-MEDIA-FIRST-FRAME-20261223",
+      "kind": "design",
+      "target": "Existing wallpaper Image/Page fallback and canvas first-frame readiness",
+      "paths": [
+        "src/Widgets/wallpaper/index.html",
+        "src/Widgets/WallpaperWindow.cs",
+        "tests/WallpaperIdle.test.cjs",
+        "tests/WallpaperVideoRecoveryHost.test.cjs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/8f5607285a3f52b79e716a7c0fa8d8c6f544b202/src/Widgets/wallpaper/index.html",
+          "type": "Current decoder failure and first-frame reveal",
+          "version": "8f5607285a3f52b79e716a7c0fa8d8c6f544b202"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/8f5607285a3f52b79e716a7c0fa8d8c6f544b202/src/Widgets/WallpaperWindow.cs",
+          "type": "Existing native desktop backdrop metadata",
+          "version": "8f5607285a3f52b79e716a7c0fa8d8c6f544b202"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/8f5607285a3f52b79e716a7c0fa8d8c6f544b202/docs/WALLPAPER_API.md",
+          "type": "Existing owner and pause policy",
+          "version": "8f5607285a3f52b79e716a7c0fa8d8c6f544b202"
+        }
+      ],
+      "decisions": "Reuse static native wallpaper backdrop for Image/Page, keep media hidden until successful bounded image decode, cancel stale result on media generation changes or page retirement; retain safe paused/reduced-motion Page behavior; failed canvas render no longer acknowledges first-frame readiness. No new renderer or bridge privileges.",
+      "validation": "Three behavioral fixture tests and one host source contract authored; JS syntax validated, native CI pending.",
+      "limitations": "Iframe navigation error contents and actual compositor pixels are not certified; image decode proof is not native GPU acceptance.",
+      "assetRights": "Original first-party runtime, existing user-local backdrop only."
     }
   ]
 }
