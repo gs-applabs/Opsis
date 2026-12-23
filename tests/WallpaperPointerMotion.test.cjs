@@ -37,7 +37,9 @@ test('native built-in routing stays separate from local iframe API (source contr
 test('three authored scenes use independent depth and local response instead of generic warp',()=>{
  const {fragment}=require('../src/Widgets/wallpaper/studio-scenes.js');
  for(const id of ['Studio Canyon','Studio Snowfall','Studio Fireflies']){
-  const source=fragment(id);assert.match(source,/float weight=0\./);assert.match(source,/pointerDepth\(\.20\+\.1[78]\*k\)/);
+  const source=fragment(id);assert.match(source,/float weight=0\./);
+  if(id==='Studio Canyon') { assert.match(source,/float layerX=x, layerY=u\.y;/); assert.match(source,/farX=x\+pointerDepth\(\.09\)\.x/); }
+  else assert.match(source,/pointerDepth\(\.20\+\.1[78]\*k\)/);
  }
  assert.match(fragment('Studio Canyon'),/float wake=pointerMotion.z/);
  assert.match(fragment('Studio Snowfall'),/float breeze=pointerMotion.z/);
@@ -94,4 +96,40 @@ test('Photo plates keep fixed geometry and confine lake refraction to safe textu
    assert.match(source,name==='Alpine'?/const float waterLimit=\.225/:/const float waterLimit=\.185/);
   }else assert.match(source,/vec3 c=samplePlate\(uv,vec2\(0\.\)\)/);
  }
+});
+
+
+test('all thirty Studio modes have an explicit geometry-safe pointer policy',()=>{
+ const {fragment,ids,plate}=require('../src/Widgets/wallpaper/studio-scenes.js');
+ const fluid=new Set(['Studio Prism','Studio Ink','Studio Silk']);
+ const layered=new Set(['Studio Canyon','Studio Snowfall','Studio Fireflies','Studio Aurora','Studio Dunes','Studio Tide','Studio Caldera']);
+ assert.equal(ids.length,30);
+ assert.equal(new Set(ids).size,30);
+ let photo=0,local=0;
+ for(const id of ids){
+  const source=fragment(id),main=source.slice(source.lastIndexOf('void main(){'));
+  assert.doesNotMatch(main,/\(focus-\.5\)\*\(\.050\*weight\)/,id);
+  assert.match(main,/float border=smoothstep\(0\.,\.12,/,id);
+  assert.match(main,/uv=uv-delta\*\(\.075\*influence\*weight\*border\);/,id);
+  if(fluid.has(id))assert.match(main,/float weight=pointerMotion\.z;/,id);
+  else assert.match(main,/float weight=0\.;/,id);
+  if(plate(id))photo++;
+  if(!fluid.has(id)&&!layered.has(id)&&!plate(id)){
+   local++;assert.match(main,/float localLight=pointerMotion\.z\*influence;/,id);
+  }else assert.match(main,/float localLight=0\.;/,id);
+ }
+ assert.equal(photo,6);assert.equal(local,14);
+});
+test('solid dune geometry, obsidian material, canyon banks and atoll coast remain anchored',()=>{
+ const {fragment}=require('../src/Widgets/wallpaper/studio-scenes.js');
+ const dunes=fragment('Studio Dunes'),rock=fragment('Studio Obsidian'),canyon=fragment('Studio Canyon'),atoll=fragment('Studio Atoll');
+ for(const line of dunes.split('\n').filter(x=>/float (crest|silk)=/.test(x)))assert.doesNotMatch(line,/\bt\b/);
+ assert.match(dunes,/float sandWake=pointerMotion\.z/);
+ assert.match(rock,/float drift=fb\(q\*3\.4\);/);
+ assert.match(rock,/\.27\*sin\(t\*\.31\)/);
+ assert.match(canyon,/float layerX=x, layerY=u\.y;/);
+ assert.doesNotMatch(canyon,/float layerX=x\+shift\.x/);
+ assert.match(canyon,/float wake=pointerMotion\.z/);
+ assert.match(atoll,/float coast=q\.y\+\.18\*warp/);
+ assert.match(atoll,/\(1\.-smoothstep\(-\.045,-\.012,coast\)\)/);
 });

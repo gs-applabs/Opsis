@@ -121,11 +121,11 @@ vec3 scene(vec2 p,vec2 u,float t){
  c+=vec3(.4,.19,.12)*haze*band(u.y-.46,.12)*.32;
  for(int i=0;i<4;i++){
   float k=float(i),x=p.x+.19*k+pointerDepth(.18+.22*k).x;
-  float crest=.61-.123*k+.064*sin(x*(3.3+k*.62)+k*1.75+t*.063)+.039*fb(vec2(x*4.+k,3.2));
+  float crest=.61-.123*k+.064*sin(x*(3.3+k*.62)+k*1.75)+.039*fb(vec2(x*4.+k,3.2));
   float shade=smoothstep(-.16,.068,x+.22*sin(u.y*7.+k));
   vec3 low=ramp(vec3(.26,.095,.13),vec3(.66,.25,.115),k*.23);
   vec3 high=ramp(vec3(.85,.33,.17),vec3(1.,.61,.24),k*.25);
-  float silk=sin((u.y-crest)*267.+sin(x*19.)*1.6+fb(vec2(x*16.,u.y*33.))*5.+t*.17)*.024;
+  float silk=sin((u.y-crest)*267.+sin(x*19.)*1.6+fb(vec2(x*16.,u.y*33.))*5.)*.024;
   vec3 sand=mix(low,high,shade)+silk+vec3(.25,.14,.06)*band(u.y-crest,.027);
   // Only sand receives a shallow local wind streak; the solar disc is fixed.
   vec2 sandDelta=p-pointerWorld();
@@ -370,22 +370,28 @@ vec3 photoScene(vec2 p,vec2 uv,float t){
     }
 
     const layeredPointerScenes = new Set(['Studio Canyon','Studio Snowfall','Studio Fireflies','Studio Aurora','Studio Dunes','Studio Tide','Studio Caldera']);
+    const fluidPointerScenes = new Set(['Studio Prism','Studio Ink','Studio Silk']);
     function fragment(id) {
         const photo = plateFragment(plates[id]);
         const color = photo ? 'photoReady > .5 ? photoScene(p,uv,time) : scene(p,uv,time)' : 'scene(p,uv,time)';
         return common + landscapes.optics + shaders[id] + photo + `
 void main(){
  vec2 uv=gl_FragCoord.xy/resolution;
- // Bounded camera drift and local optical displacement. This is screen-space
- // interaction, not geometry/depth reconstruction. Neutral weight is exact.
+ // No whole-frame camera warp. Only explicitly fluid abstract materials can
+ // deform; other scenes retain authored depth or local illumination response.
  vec2 focus=pointerMotion.xy;
- float weight=${layeredPointerScenes.has(id) || plates[id] ? '0.' : 'pointerMotion.z'};
+ float weight=${fluidPointerScenes.has(id) ? 'pointerMotion.z' : '0.'};
  vec2 delta=uv-focus;
  float influence=exp(-dot(delta,delta)*24.);
- uv=clamp(uv+(focus-.5)*(.050*weight)-delta*(.075*influence*weight),vec2(0.),vec2(1.));
+ float border=smoothstep(0.,.12,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)));
+ uv=uv-delta*(.075*influence*weight*border);
  vec2 p=(uv*resolution-resolution*.5)/resolution.y;
  p.x*=min(1.,2.35/(resolution.x/resolution.y));
- gl_FragColor=vec4(finish(${color},uv),1.);
+ vec3 c=${color};
+ // Local light changes color only; coordinates of solid objects are unchanged.
+ float localLight=${!fluidPointerScenes.has(id) && !layeredPointerScenes.has(id) && !plates[id] ? 'pointerMotion.z*influence' : '0.'};
+ c*=1.+.055*localLight;
+ gl_FragColor=vec4(finish(c,uv),1.);
 }
 `;
     }

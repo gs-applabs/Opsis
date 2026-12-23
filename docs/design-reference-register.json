@@ -5299,6 +5299,40 @@
       "validation": "Previous candidate compiled in workspace workflow; startup visual and Explorer restart passed. Previous recovery resize and two structural gates failed. Current source change and diagnostic authored; exact new Windows acceptance pending.",
       "limitations": "Root-cause layout change is a candidate until actual WinForms resize succeeds. Warning visibility depends on running same-location Crawler forecast; no all-clear. Physical DPI/GPU acceptance remains pending.",
       "assetRights": "Original existing product controls; no new assets."
+    },
+    {
+      "id": "R5-OPS-ALL-STUDIO-MOTION-AUDIT-20261223",
+      "kind": "design",
+      "target": "All 30 native Studio wallpapers; static geometry, material motion and bounded pointer interaction",
+      "paths": [
+        "src/Widgets/wallpaper/studio-scenes.js",
+        "src/Widgets/wallpaper/studio-landscapes.js",
+        "tests/WallpaperPointerMotion.test.cjs",
+        "tests/weather-spatial/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/0d781cb2bf1078d150544113ac5a9cb79b43eefc/src/Widgets/wallpaper/studio-scenes.js",
+          "type": "Exact Studio shared scene and pointer baseline",
+          "version": "95bbf932a88c93e4c8c803e267620bb2016df2a0"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/0d781cb2bf1078d150544113ac5a9cb79b43eefc/src/Widgets/wallpaper/studio-landscapes.js",
+          "type": "Exact landscape material and water geometry baseline",
+          "version": "a219521dca9c0716e026fd4244691eb163160060"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51259684025",
+          "type": "Previously successful Windows published source and texture inventory",
+          "version": "350d4defa7def25a4666ab73005ed3178f4e8c4d"
+        }
+      ],
+      "decisions": "Replace default whole-frame warp with explicit localized fluid-only response for Prism, Ink and Silk; retain authored seven layered scene responses and six fixed photo plates. Other fourteen receive bounded local illumination only. Remove temporal dune crest and sand-pattern deformation and Obsidian vein drift; keep Atoll foam on water side; Canyon banks use the river's fixed coordinates. Retain all scene IDs, posters, prior owner rejection and existing renderer.",
+      "validation": "Local Mesa EGL actual shader fragments: 30/30 at 960x540 and 30/30 at 1920x1080; neutral recenter exact; 27/30 neutral initial frames byte-identical to baseline at each size; all six photo and fallback paths pointer-invariant. Sampled Dunes foreground and Meteor hill temporally unchanged, all scenes time-varying. Candidate source blobs 3669c3e829adcabe726a51cabc5d8ecd90b36ca6 and 9b0c0935ed1aa2460742980fa5485dd8641ae19d. Added source contracts and all-30 published WebView fixed-time sweep; exact new CI pending.",
+      "limitations": "Sampled tests are not full-duration optical-flow, physical GPU, aesthetic acceptance, ultrawide/portrait or 4K. Other wallpaper engines and all weather locations require distinct runtime sweeps. Canyon/Fireflies photorealistic replacement still unapproved. No release/main promotion.",
+      "assetRights": "Existing admitted assets only; no external imports or new artwork."
     }
   ]
 }

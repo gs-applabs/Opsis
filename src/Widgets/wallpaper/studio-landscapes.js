@@ -254,7 +254,9 @@ vec3 scene(vec2 p,vec2 u,float t){
  vec3 c=mix(vec3(.018,.20,.33),vec3(.055,.68,.63),clamp(shallows*.86+warp*.13,0.,1.));
  float caustic=band(sin(q.x*38.+sin(q.y*34.+t*.36))+sin(q.y*39.+sin(q.x*31.-t*.4)),.13);
  c+=vec3(.39,.52,.33)*caustic*pow(shallows,.55)*.33;
- float foam=band(q.y+.18*warp+.2*sin(q.x*3.)-.22+.020*sin(t*1.1-q.x*7.),.014)*(.52+.48*noise(q*113.+t));
+ float coast=q.y+.18*warp+.2*sin(q.x*3.)-.22;
+ // Foam travels on the water side; it cannot wash over the solid beach texture.
+ float foam=band(coast+.020*sin(t*1.1-q.x*7.),.014)*(.52+.48*noise(q*113.+t))*(1.-smoothstep(-.045,-.012,coast));
  c=mix(c,vec3(.86,.75,.55)+vec3(.16,.10,.032)*noise(q*285.),sand);
  c=mix(c,vec3(.83,.96,.94),foam*.85);
  return c;
@@ -379,7 +381,8 @@ vec3 scene(vec2 p,vec2 u,float t){
         'Studio Obsidian': `
 vec3 scene(vec2 p,vec2 u,float t){
  vec2 q=rotate(.45)*p;
- float drift=fb(q*3.4+vec2(t*.036,-t*.033));
+ // Solid mineral veins and chips stay fixed; the existing specular sweep moves.
+ float drift=fb(q*3.4);
  float stone=fb(q*11.+drift*2.4);
  float ridges=sin(14.*(q.y+stone*.3)+drift*5.);
  float gold=band(ridges-.46,.045)*smoothstep(.3,.7,drift);
@@ -439,8 +442,8 @@ vec3 scene(vec2 p,vec2 u,float t){
  c=mix(c,vec3(.64,.42,.36), (1.-smoothstep(farTop-.003,farTop+.003,u.y))*.79);
  for(int i=0;i<5;i++){
   float k=float(i);
-  vec2 shift=pointerDepth(.20+.17*k);
-  float layerX=x+shift.x, layerY=u.y+shift.y;
+  // River-adjacent banks use the same fixed coordinates as the water mask.
+  float layerX=x, layerY=u.y;
   float relief=dryRidge(layerX*(3.4+k*.95)+k*9.,19.+k*3.);
   float spurs=canyonSpur(layerX*(6.+k*1.6)+k*5.,24.+k);
   float top=.77-.071*k+.135*relief+.075*spurs;

@@ -221,6 +221,35 @@ internal static class Program
                 using(var evidence=JsonDocument.Parse(depthResult))
                     if(!evidence.RootElement.GetProperty("pass").GetBoolean())
                         throw new Exception("Layered Studio pointer comparison failed: "+depthResult);
+                // All native Studio modes: execute the real published renderer at two
+                // times and three fixed-time pointer states. Synchronous draws exercise
+                // procedural fallback for photo plates; decoded-photo evidence is separate.
+                var allStudio=await core.ExecuteScriptAsync("""
+                    (() => {
+                      const ids=['Aurora','Nebula','Tide','Dunes','Prism','Ink','Neon','Forest','Eclipse','Abyss',
+                        'Alpine','Cedar','Caldera','Fjord','Lightning','Kelp','Atoll','Medusa','Reef','Lunar',
+                        'Saturn','Meteor','Corona','Opal','Obsidian','Silk','Petals','Canyon','Snowfall','Fireflies'];
+                      const photos=new Set(['Neon','Forest','Alpine','Cedar','Fjord','Reef']);
+                      const c=document.getElementById('test-frame');c.width=480;c.height=270;
+                      const ctx=c.getContext('2d',{willReadFrequently:true});
+                      const results=[];
+                      function changed(a,b){let n=0;for(let i=0;i<a.length;i+=4)
+                        if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])n++;return n;}
+                      for(const name of ids){
+                        const id='Studio '+name;
+                        const frame=(t,x,y,weight)=>{OpsisStudioScenes.draw(ctx,id,c.width,c.height,t,{x,y,weight});
+                          return ctx.getImageData(0,0,c.width,c.height).data;};
+                        const a=frame(1,.5,.5,0),b=frame(9,.5,.5,0),p=frame(1,.22,.23,.85),q=frame(1,.92,.9,.9),n=frame(1,.22,.23,0);
+                        const render=OpsisStudioScenes.status(),temporal=changed(a,b),pointer=changed(a,p),corner=changed(a,q),neutral=changed(a,n);
+                        results.push({id,render,temporal,pointer,corner,neutral,pass:OpsisStudioScenes.has(id)&&render.mode==='webgl'&&render.scene===id&&temporal>0&&neutral===0&&(!photos.has(name)||pointer===0&&corner===0)});
+                      }
+                      return {scope:'Published Studio WebGL; synchronous photo fallback, synthetic input',results,pass:results.length===30&&results.every(r=>r.pass)};
+                    })()
+                    """).WaitAsync(TimeSpan.FromSeconds(120));
+                File.WriteAllText(Path.Combine(results.FullName,"studio-all-motion-evidence.json"),allStudio);
+                using(var allEvidence=JsonDocument.Parse(allStudio))
+                    if(!allEvidence.RootElement.GetProperty("pass").GetBoolean())
+                        throw new Exception("Full Studio motion sweep failed: "+allStudio);
                 // Original generated test texture: a short WebM recorded locally
                 // in the actual WebView. This is diagnostic media, not approved art.
                 var productionProfile = args.Length > 2 ? args[2] : null;
