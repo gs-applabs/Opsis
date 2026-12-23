@@ -472,6 +472,7 @@ internal static class Program
                             export.Size=new Size(width,520);Application.DoEvents();
                             int needed=TextRenderer.MeasureText(status.Text,status.Font,new Size(Math.Max(1,status.Width-status.Padding.Horizontal),32767),
                                 TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height+status.Padding.Vertical;
+                            Console.WriteLine($"TRACE portable resize {language} {width}: status={status.Bounds}, required={needed}, footer={footer.Bounds}, action={action.Bounds}, parent={status.Parent!.ClientSize}");
                             Verify(status.Width>=status.Parent!.ClientSize.Width-status.Parent.Padding.Horizontal-4&&
                                 status.Height>=needed&&status.Bottom<=footer.Top&&footer.ClientRectangle.Contains(action.Bounds),
                                 "actual "+language+" portable completed result survives resize "+width);

@@ -5264,6 +5264,41 @@
       "validation": "Local related published-source EGL 960x540 before/after comparison on six scenes: 0 changed pixels with pointer-only variation after fix; Alpine and Fjord water >99% changed pixels between sample times, mountain region max 1 channel value. Original logo SHA-256 verified; standalone Chromium actual same drawing composition with synthetic FFT input, stable opaque logo region, reduced-motion equality and audio response passed. Exact branch source tests authored; Windows native build and actual integrated WebView2 tests pending.",
       "limitations": "Conservative water mask is not per-object segmentation; lighting/fish can still change pixel colors. No physical GPU/audio certification or universal wallpaper claim. Promotional host integration not yet runtime-verified; no release/main promotion. V5 archived trailer is unchanged.",
       "assetRights": "Original existing product emblem and previously admitted plate assets only; no new external assets."
+    },
+    {
+      "id": "R5-OPS-CRAWLER-WEATHER-RECOVERY-20261223",
+      "kind": "design",
+      "target": "Native Spectrum weather warning and portable backup terminal layout",
+      "paths": [
+        "src/UI/PortableSettingsBackupDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "src/Widgets/WidgetEngine.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md",
+        "src/Services/PluginHost.cs",
+        "tests/Opsis.ExperienceSmoke/Program.cs"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/350d4defa7def25a4666ab73005ed3178f4e8c4d/src/Widgets/WidgetEngine.cs",
+          "type": "Existing native weather widget",
+          "version": "350d4defa7def25a4666ab73005ed3178f4e8c4d"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51261806939",
+          "type": "Actual Windows resize failure evidence",
+          "version": "07b133418a83d3b89e0ad01a14c08493461ad187"
+        },
+        {
+          "url": "https://github.com/gs-applabs/OpsisNewsCrawler/commit/5a7c71e6e0c1fbe3efe60dbefcf1f3a91bc22d48",
+          "type": "Existing Crawler forecast owner and optional read-only bridge",
+          "version": "5a7c71e6e0c1fbe3efe60dbefcf1f3a91bc22d48"
+        }
+      ],
+      "decisions": "Document actual bridge and add bounded local warning refresh without additional network. Replace terminal editor/footer mixed AutoSize docking with one parent-size geometry pass; preserve real export and resize assertions and add exact rectangle diagnostics.",
+      "validation": "Previous candidate compiled in workspace workflow; startup visual and Explorer restart passed. Previous recovery resize and two structural gates failed. Current source change and diagnostic authored; exact new Windows acceptance pending.",
+      "limitations": "Root-cause layout change is a candidate until actual WinForms resize succeeds. Warning visibility depends on running same-location Crawler forecast; no all-clear. Physical DPI/GPU acceptance remains pending.",
+      "assetRights": "Original existing product controls; no new assets."
     }
   ]
 }

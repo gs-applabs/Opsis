@@ -1822,12 +1822,23 @@ namespace MotionDesk.Widgets
                 warningLabel.Visible = warnings.Length > 0;
             }
 
-            _weatherAnimation = new System.Windows.Forms.Timer { Interval = 60 };
-            _weatherAnimation.Tick += (_, _) => icon.AdvancePhase();
-            UpdateNativeTimers();
-
             int updateRevision = 0;
             (double Lat,double Lon)? displayedPlace=null;
+            long nextWarningRead = 0;
+            _weatherAnimation = new System.Windows.Forms.Timer { Interval = 60 };
+            _weatherAnimation.Tick += (_, _) =>
+            {
+                icon.AdvancePhase();
+                // Recheck the read-only local warning snapshot at most once
+                // per minute while visible; no additional weather request.
+                long now = Environment.TickCount64;
+                if (displayedPlace is { } place && now >= nextWarningRead)
+                {
+                    nextWarningRead = now + 60000;
+                    RefreshCrawlerWarning(place.Lat, place.Lon);
+                }
+            };
+            UpdateNativeTimers();
             async void Update()
             {
                 if (OwnerClosed) return;
@@ -1840,6 +1851,7 @@ namespace MotionDesk.Widgets
                     if (_titleLabelRef != null) _titleLabelRef.Text = SharedName();
                     var place=(lat,lon);
                     RefreshCrawlerWarning(lat, lon);
+                    nextWarningRead = Environment.TickCount64 + 60000;
                     if(displayedPlace!=place)
                     {
                         displayedPlace=place;icon.HasObservation=false;icon.Invalidate();
