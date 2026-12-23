@@ -1239,6 +1239,7 @@ namespace MotionDesk.Widgets
 
             string T(string key) => LocalizationManager.T(key);
             string unavailable = MainWindow.StudioText("Unavailable", "Μη διαθέσιμο");
+            var layoutRows = new List<(Control Control, int Baseline)>();
             void AddRow(Control row, int height)
             {
                 int index = stack.RowCount++;
@@ -1246,6 +1247,7 @@ namespace MotionDesk.Widgets
                 row.Dock = DockStyle.Fill;
                 row.Margin = new Padding(0, 2, 0, 2);
                 stack.Controls.Add(row, 0, index);
+                layoutRows.Add((row, height));
             }
             var actionButtons = new List<Button>();
             var readouts = new List<GlassLabel>();
@@ -1274,9 +1276,10 @@ namespace MotionDesk.Widgets
             TableLayoutPanel SliderRow(Control first, Control slider, Control last)
             {
                 var row = new TableLayoutPanel { ColumnCount = 3, RowCount = 1, BackColor = Color.Transparent };
-                row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
-                row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-                row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42));
+                // Keep a usable slider even when the unified widget size is compact.
+                row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
+                row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+                row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
                 first.Dock = slider.Dock = last.Dock = DockStyle.Fill;
                 row.Controls.Add(first, 0, 0);
                 row.Controls.Add(slider, 1, 0);
@@ -1511,8 +1514,8 @@ namespace MotionDesk.Widgets
             AddRow(SliderRow(brightnessBtn, brightnessSlider, brightnessLabel), 38);
 
             var powerRow = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, BackColor = Color.Transparent };
-            powerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
-            powerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            powerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
+            powerRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 70));
             var powerBtn = ActionButton(T("Performance.PowerLabel"));
             powerBtn.Click += (_, _) => OpenSettings("ms-settings:powersleep");
             var plansBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, AccessibleName = T("Performance.PowerLabel"), Font = UiTheme.FontBody, TabStop = true };
@@ -1569,6 +1572,7 @@ namespace MotionDesk.Widgets
             {
                 var link = links[i];
                 var button = ActionButton(link.Label);
+                button.AutoEllipsis = false;
                 button.Click += (_, _) => OpenSettings(link.Uri);
                 shortcuts.Controls.Add(button, i % 2, i / 2);
             }
@@ -1599,6 +1603,52 @@ namespace MotionDesk.Widgets
             AddRow(batteryLabel, 28);
             RefreshBattery();
 
+            // Measure actual text and reserve scrollbar width. Preserve the user's
+            // common widget size and give dense/localized rows scrollable space.
+            bool arrangingQuickSettings = false;
+            void ArrangeQuickSettings()
+            {
+                if (OwnerClosed || arrangingQuickSettings || scroll.ClientSize.Width <= 0) return;
+                arrangingQuickSettings = true;
+                try
+                {
+                    int availableWidth = Math.Max(40, scroll.ClientSize.Width - stack.Padding.Horizontal -
+                        SystemInformation.VerticalScrollBarWidth - 8);
+                    stack.SuspendLayout();
+                    try
+                    {
+                        for (int i = 0; i < layoutRows.Count; i++)
+                        {
+                            var (control, baseline) = layoutRows[i];
+                            int height = Math.Max(baseline, UiTheme.FontBody.Height + 14);
+                            if (ReferenceEquals(control, shortcuts))
+                            {
+                                int cellWidth = Math.Max(20, availableWidth / 2 - 12);
+                                int buttonHeight = shortcuts.Controls.OfType<Button>()
+                                    .Select(b => TextRenderer.MeasureText(b.Text, b.Font, new Size(cellWidth, 1000),
+                                        TextFormatFlags.WordBreak | TextFormatFlags.NoPadding).Height + 16)
+                                    .DefaultIfEmpty(38).Max();
+                                height = Math.Max(baseline, 3 * buttonHeight);
+                            }
+                            else if (ReferenceEquals(control, status) || ReferenceEquals(control, networkLabel))
+                            {
+                                int textHeight = TextRenderer.MeasureText(control.Text, control.Font,
+                                    new Size(availableWidth, 1000), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding).Height;
+                                height = Math.Max(baseline, textHeight + 12);
+                            }
+                            if (Math.Abs(stack.RowStyles[i].Height - height) > .5f)
+                                stack.RowStyles[i].Height = height;
+                        }
+                    }
+                    finally { stack.ResumeLayout(true); }
+                }
+                finally { arrangingQuickSettings = false; }
+            }
+            scroll.SizeChanged += (_, _) => ArrangeQuickSettings();
+            status.TextChanged += (_, _) => ArrangeQuickSettings();
+            networkLabel.TextChanged += (_, _) => ArrangeQuickSettings();
+            DpiChanged += (_, _) => ArrangeQuickSettings();
+
             // Keep the existing single theme subscription and its disposal path.
             // Repaint controls as well as the frame when the independent widget theme changes.
             void ApplyQuickSettingsTheme()
@@ -1614,6 +1664,7 @@ namespace MotionDesk.Widgets
                 foreach (var label in readouts) label.ForeColor = UiTheme.TextSecondary;
                 plansBox.BackColor = UiTheme.Surface;
                 plansBox.ForeColor = UiTheme.TextPrimary;
+                ArrangeQuickSettings();
                 scroll.Invalidate(true);
             }
             var frameThemeHandler = _themeHandler;

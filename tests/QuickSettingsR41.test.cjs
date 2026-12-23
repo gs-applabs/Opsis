@@ -96,3 +96,15 @@ test('Quick Settings audio edits coalesce, preserve endpoint snapshot, and never
   assert.match(widget,/if \(active\) ReadVolumeUi\(\);/);
   assert.match(widget,/finally\s*\{\s*volumeWorker = false;/);
 });
+
+test('Quick Settings compact layout preserves usable slider space and measures localized rows', () => {
+  assert.match(widget,/new ColumnStyle\(SizeType.Percent, 30\)/);
+  assert.match(widget,/new ColumnStyle\(SizeType.Percent, 50\)/);
+  assert.match(widget,/new ColumnStyle\(SizeType.Percent, 20\)/);
+  assert.match(widget,/SystemInformation.VerticalScrollBarWidth/);
+  assert.match(widget,/TextRenderer.MeasureText\(b.Text, b.Font/);
+  assert.match(widget,/TextFormatFlags.WordBreak \| TextFormatFlags.NoPadding/);
+  assert.match(widget,/height = Math.Max\(baseline, 3 \* buttonHeight\)/);
+  assert.match(widget,/DpiChanged \+= \(_, _\) => ArrangeQuickSettings\(\)/);
+  assert.match(widget,/status.TextChanged \+= \(_, _\) => ArrangeQuickSettings\(\)/);
+});

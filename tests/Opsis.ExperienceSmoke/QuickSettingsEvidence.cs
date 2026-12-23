@@ -74,8 +74,22 @@ internal static class QuickSettingsEvidence
                         owner.Size=size;
                         owner.PerformLayout();
                         Pump(120);
-                        if(scroll.Width<=0||scroll.Height<=0||!scroll.AutoScroll)
-                            throw new InvalidOperationException("Quick Settings scrolling region invalid.");
+                        if(scroll.Width<=0||scroll.Height<=0||!scroll.AutoScroll ||
+                            sliders.Any(c=>c.Width<32 || c.Height<=0))
+                            throw new InvalidOperationException("Quick Settings scrolling region or slider geometry invalid.");
+                        // All shortcuts must remain reachable by vertical scrolling, not
+                        // disappear outside the scroll content in a compact widget.
+                        foreach(var button in buttons)
+                        {
+                            scroll.ScrollControlIntoView(button);
+                            owner.PerformLayout();
+                            Pump(15);
+                            var visible=scroll.RectangleToClient(button.RectangleToScreen(button.ClientRectangle));
+                            if(!scroll.ClientRectangle.IntersectsWith(visible))
+                                throw new InvalidOperationException("Quick Settings action outside scroll viewport: "+button.AccessibleName);
+                        }
+                        scroll.AutoScrollPosition=Point.Empty;
+                        owner.PerformLayout();
                         var name=$"quick-settings-{mode.ToLowerInvariant()}-{owner.Width}x{owner.Height}.png";
                         var path=Path.Combine(root,name);
                         using(var image=new Bitmap(owner.Width,owner.Height))

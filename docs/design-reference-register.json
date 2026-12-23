@@ -5043,6 +5043,39 @@
       "validation": "New fixture and workflow authored. Actual build, captures, layout and interaction results pending.",
       "limitations": "DrawToBitmap is not DWM compositor capture; fixed logical dimensions do not certify physical DPI. No hardware writes or actual brightness/audio changes. No visual acceptance until reviewed.",
       "assetRights": "Existing first-party runtime UI only."
+    },
+    {
+      "id": "R5-OPS-QUICKSETTINGS-COMPACT-LAYOUT-20261223",
+      "kind": "design",
+      "target": "Existing Quick Settings compact and localized widget layout",
+      "paths": [
+        "src/Widgets/WidgetEngine.cs",
+        "tests/QuickSettingsR41.test.cjs",
+        "tests/Opsis.ExperienceSmoke/QuickSettingsEvidence.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/fe75bb4d2e376e603414c2782c1cc81d702385ad/src/Widgets/WidgetEngine.cs",
+          "type": "Current fixed row heights and slider columns",
+          "version": "fe75bb4d2e376e603414c2782c1cc81d702385ad"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/fe75bb4d2e376e603414c2782c1cc81d702385ad/src/UI/MainWindow.cs",
+          "type": "Existing owner choice of unified widget dimensions",
+          "version": "fe75bb4d2e376e603414c2782c1cc81d702385ad"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/fe75bb4d2e376e603414c2782c1cc81d702385ad/docs/DESIGN-REFERENCE-STANDARD.md",
+          "type": "Existing design acceptance policy",
+          "version": "fe75bb4d2e376e603414c2782c1cc81d702385ad"
+        }
+      ],
+      "decisions": "Keep unified widget dimensions and original controls, 30/50/20 slider and 30/70 energy column ratios, measure real wrapped shortcut/status/network text and reserve scrollbar space, react to resize and DPI using same layout owner. Strengthen existing read-only native review for actual action reachability and slider geometry.",
+      "validation": "Source contract authored; JS syntax validated. Native compact and theme capture/scroll assertions pending.",
+      "limitations": "No real physical DPI or visual approval, no screenshot until workflow runs. No new controls or dependencies.",
+      "assetRights": "Original first-party UI only."
     }
   ]
 }
