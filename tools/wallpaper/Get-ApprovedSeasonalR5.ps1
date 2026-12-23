@@ -1,6 +1,6 @@
 # Build-time recovery from the durable, pinned historical release. Never runs the old installer.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Destination,[switch]$IncludeFogValley,[switch]$CuratedReviewOnly)
+param([Parameter(Mandatory)][string]$Destination,[switch]$IncludeFogValley,[switch]$CuratedReviewOnly,[switch]$HistoricalDeltaReviewOnly,[string]$HistoricalStaging)
 $ErrorActionPreference = 'Stop'
 if (Test-Path -LiteralPath $Destination) { throw 'Recovery destination already exists; use a new directory' }
 $Destination = [IO.Path]::GetFullPath($Destination)
@@ -23,6 +23,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Read-only extraction failed; never execute the installer' }
     $packs = @(Get-ChildItem $extract -Recurse -Directory -Filter 'opsis-100' | Where-Object { Test-Path (Join-Path $_.FullName 'opsis-review-reconstructed-autumn-spectrum/wallpaper.webm') })
     if ($packs.Count -ne 1) { throw 'Historical pack root missing or ambiguous' }
+    if ($HistoricalDeltaReviewOnly) {
+        if ($IncludeFogValley -or $CuratedReviewOnly -or !(Test-Path -LiteralPath $HistoricalStaging -PathType Leaf)) { throw 'Historical delta review must be isolated and have its pinned staging report' }
+        python (Join-Path $PSScriptRoot 'recover_historical_delta.py') --root $packs[0].FullName --staging $HistoricalStaging --output $Destination
+        if ($LASTEXITCODE -ne 0) { throw 'Historical delta inventory or recovery failed' }
+        return
+    }
     if ($CuratedReviewOnly) {
         if ($IncludeFogValley) { throw 'Review recovery is separate from installer media' }
         python (Join-Path $PSScriptRoot 'recover-curated-review.py') --root $packs[0].FullName --output $Destination

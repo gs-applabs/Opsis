@@ -1,0 +1,51 @@
+name: Historical wallpaper delta recovery (review only)
+on:
+  push:
+    branches: ['roadmap/r41-5-spectrum-brand']
+    paths:
+      - 'tools/wallpaper/recover_historical_delta.py'
+      - 'tools/wallpaper/test_recover_historical_delta.py'
+      - '.github/workflows/historical-wallpaper-delta.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recover:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test inventory and exact review export
+        shell: pwsh
+        run: python -m unittest discover -s tools/wallpaper -p test_recover_historical_delta.py -v
+      - name: Verify the historical staging report and reuse the pinned extraction owner
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ref='493cfed3f17e0558fd5695ebe90add26f9134d96'
+          $path='addons/opsis-100/authoring/addon-146/staging-report-2026-12-09.json'
+          git cat-file -e "$ref^{commit}"
+          if ($LASTEXITCODE -ne 0) { git fetch --no-tags origin $ref; if ($LASTEXITCODE -ne 0) { throw 'Historical staging commit unavailable' } }
+          $object = "${ref}:$path"
+          if ((git rev-parse $object) -ne 'd6c206eb4af49b54217c4c15353af0f9692c9bbf') { throw 'Historical staging report identity changed' }
+          $staging = Join-Path $env:RUNNER_TEMP 'historical-staging.json'
+          git show $object | Set-Content -LiteralPath $staging -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { throw 'Historical staging read failed' }
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue) -or !(Get-Command ffprobe -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'FFmpeg tool installation failed' }
+          }
+          & tools/wallpaper/Get-ApprovedSeasonalR5.ps1 -Destination (Join-Path $env:RUNNER_TEMP 'historical-delta-review') -HistoricalDeltaReviewOnly -HistoricalStaging $staging
+      - uses: actions/upload-artifact@v4
+        with:
+          name: historical-146-inventory-rome-santo-review-only
+          path: ${{ runner.temp }}/historical-delta-review/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
