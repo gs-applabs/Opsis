@@ -16,7 +16,7 @@ test('Quick Settings exposes all fixed OS destinations without global keyboard h
 test('Quick Settings respects unavailable hardware and reads real state', () => {
   assert.match(widget,/GetVolumeTarget\(\)/);
   assert.match(widget,/TryToggleMute\(displayedAudio\)/);
-  assert.match(widget,/TrySetVolumeAndUnmute\(displayedAudio, volumeSlider.Value/);
+  assert.match(widget,/TrySetVolumeAndUnmute\(expected, requested \/ 100f\)/);
   assert.match(widget,/GetBrightnessTarget\(\)/);
   assert.match(widget,/var expected = displayedBrightness;/);
   assert.match(widget,/TrySetBrightness\(expected, requested\)/);
@@ -82,4 +82,17 @@ test('Quick Settings invalidates pending brightness edits on every inactive tran
   assert.match(widget, /if \(!BrightnessOwnerActive\(\) \|\| epoch != brightnessEpoch\) return;\s*ApplyBrightnessReading\(result.Reading\)/);
   assert.match(widget, /brightnessRefreshRequested = active;\s*if \(active\) _ = RunBrightnessAsync\(\);/);
   assert.match(widget, /else if \(brightnessRefreshRequested\) _ = RunBrightnessAsync\(\);/);
+});
+
+test('Quick Settings audio edits coalesce, preserve endpoint snapshot, and never undo a subsequent mute', () => {
+  assert.match(widget,/if \(volumeWorker \|\| !AudioOwnerActive\(\)\) return;/);
+  assert.match(widget,/await Task.Delay\(100, volumeLifetime\)/);
+  assert.match(widget,/if \(!AudioOwnerActive\(\) \|\| !pendingVolume.HasValue\) return;/);
+  assert.match(widget,/if \(revision != volumeRevision\) continue;/);
+  assert.match(widget,/var expected = displayedAudio;\s*pendingVolume = null;/);
+  assert.match(widget,/if \(pendingVolume.HasValue \|\| volumeSlider.Capture\) return;\s*ReadVolumeUi\(\);/);
+  assert.match(widget,/CancelVolumeEdit\(\); \/\/ explicit mute supersedes any deferred unmute\s*bool verified = displayedAudio != null && SystemControlService.TryToggleMute/);
+  assert.match(widget,/brightnessActive = active;\s*CancelVolumeEdit\(\);\s*displayedAudio = null;/);
+  assert.match(widget,/if \(active\) ReadVolumeUi\(\);/);
+  assert.match(widget,/finally\s*\{\s*volumeWorker = false;/);
 });

@@ -1301,10 +1301,20 @@ namespace MotionDesk.Widgets
             var volumeSlider = new FlatSlider { Minimum = 0, Maximum = 100, AccessibleName = T("Wallpaper.AudioVolume"), TabStop = true };
             var volumeLabel = Readout();
             AddRow(SliderRow(muteBtn, volumeSlider, volumeLabel), 38);
-            bool updatingVolume = false;
+            bool updatingVolume = false, volumeWorker = false;
+            int volumeRevision = 0;
+            int? pendingVolume = null;
+            var volumeLifetime = _widgetLifetime.Token;
             SystemControlService.AudioReading? displayedAudio = null;
-            void RefreshVolumeUi()
+            muteBtn.Enabled = volumeSlider.Enabled = false;
+            muteBtn.Text = volumeLabel.Text = "—";
+
+            bool AudioOwnerActive() => !OwnerClosed && Visible &&
+                !AppActivity.IsPausedFor(Screen.FromControl(this), includeDesktopCoverage: false);
+
+            void ReadVolumeUi()
             {
+                if (!AudioOwnerActive()) return;
                 displayedAudio = SystemControlService.GetVolumeTarget();
                 var volume = displayedAudio;
                 muteBtn.Enabled = volumeSlider.Enabled = volume != null;
@@ -1318,23 +1328,67 @@ namespace MotionDesk.Widgets
                 finally { updatingVolume = false; }
                 volumeLabel.Text = volume == null ? "—" : $"{(int)Math.Round(volume.Volume * 100)}%";
             }
+            void RefreshVolumeUi()
+            {
+                // A poll must not replace the target snapshot or thumb while editing.
+                if (pendingVolume.HasValue || volumeSlider.Capture) return;
+                ReadVolumeUi();
+            }
+            void CancelVolumeEdit()
+            {
+                pendingVolume = null;
+                volumeRevision++;
+            }
             void AudioFeedback(bool verified)
             {
                 status.Text = verified ? MainWindow.StudioText("Audio verified","Ο ήχος επαληθεύτηκε") :
                     MainWindow.StudioText("Audio not confirmed; review","Μη επιβεβαιωμένος ήχος· έλεγχος");
             }
+            async Task RunVolumeAsync()
+            {
+                if (volumeWorker || !AudioOwnerActive()) return;
+                volumeWorker = true;
+                try
+                {
+                    while (pendingVolume.HasValue && AudioOwnerActive())
+                    {
+                        int revision = volumeRevision;
+                        await Task.Delay(100, volumeLifetime);
+                        if (!AudioOwnerActive() || !pendingVolume.HasValue) return;
+                        if (revision != volumeRevision) continue;
+                        int requested = pendingVolume.Value;
+                        var expected = displayedAudio;
+                        pendingVolume = null;
+                        // Retain Core Audio on the existing UI apartment. A stable input
+                        // commits once, with the original endpoint/readback transaction.
+                        bool verified = expected != null &&
+                            SystemControlService.TrySetVolumeAndUnmute(expected, requested / 100f);
+                        ReadVolumeUi();
+                        AudioFeedback(verified);
+                    }
+                }
+                catch (OperationCanceledException) { }
+                finally
+                {
+                    volumeWorker = false;
+                    if (!AudioOwnerActive()) CancelVolumeEdit();
+                }
+            }
             muteBtn.Click += (_, _) =>
             {
+                if (!AudioOwnerActive()) return;
+                CancelVolumeEdit(); // explicit mute supersedes any deferred unmute
                 bool verified = displayedAudio != null && SystemControlService.TryToggleMute(displayedAudio);
-                RefreshVolumeUi();
+                ReadVolumeUi();
                 AudioFeedback(verified);
             };
             volumeSlider.ValueChanged += (_, _) =>
             {
-                if (updatingVolume || !volumeSlider.Enabled) return;
-                bool verified = displayedAudio != null && SystemControlService.TrySetVolumeAndUnmute(displayedAudio, volumeSlider.Value / 100f);
-                RefreshVolumeUi();
-                AudioFeedback(verified);
+                if (updatingVolume || !volumeSlider.Enabled || !AudioOwnerActive()) return;
+                pendingVolume = volumeSlider.Value;
+                volumeRevision++;
+                volumeLabel.Text = $"{pendingVolume.Value}%…";
+                _ = RunVolumeAsync();
             };
 
             string displayName = T("QuickSettings.Display");
@@ -1430,6 +1484,12 @@ namespace MotionDesk.Widgets
             {
                 if (brightnessActive == active) return;
                 brightnessActive = active;
+                CancelVolumeEdit();
+                displayedAudio = null;
+                muteBtn.Enabled = volumeSlider.Enabled = false;
+                muteBtn.Text = volumeLabel.Text = "—";
+                muteBtn.AccessibleName = unavailable;
+                if (active) ReadVolumeUi();
                 brightnessEpoch++;
                 pendingBrightness = null;
                 brightnessRevision++;
