@@ -1,0 +1,43 @@
+name: Cinematic source snapshot recovery (review only)
+on:
+  push:
+    branches: ['roadmap/r41-5-spectrum-brand']
+    paths:
+      - 'tools/wallpaper/recover_cinematic_sources.py'
+      - 'tools/wallpaper/test_recover_cinematic_sources.py'
+      - '.github/workflows/cinematic-source-recovery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  archive-sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test source export with real local Git objects
+        run: python -m unittest discover -s tools/wallpaper -p test_recover_cinematic_sources.py -v
+      - uses: actions/checkout@v4
+        with:
+          ref: '194be61215aa558602e3a8db88c56e8031652400'
+          path: recovery-opsis
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: gs-applabs/Opsis.UI-public
+          ref: 'ec1377dd58874c9fd7746adc90274d555b3c5e42'
+          path: recovery-shared
+          persist-credentials: false
+      - name: Export exact original and canonical source bytes without execution
+        run: python tools/wallpaper/recover_cinematic_sources.py --opsis recovery-opsis --shared recovery-shared --output cinematic-source-review.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cinematic-source-snapshots-review-only
+          path: cinematic-source-review.zip
+          if-no-files-found: error
+          retention-days: 30

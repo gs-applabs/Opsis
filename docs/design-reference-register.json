@@ -6565,6 +6565,55 @@
       "validation": "Existing disposable Windows TaskbarVmSmoke adds horizontal/vertical compact and expanded control fit, preserved profile and restoration tests plus bitmap evidence. Exact Windows execution pending.",
       "limitations": "No new shell activation or wallpaper changes; physical monitor/DPI and actual compositor acceptance remain pending.",
       "assetRights": "Existing controls and product artwork; no external assets."
+    },
+    {
+      "id": "R5-OPS-RECOVER-MECHANICAL-EXACT-AND-CINEMATIC-SOURCES-20261223",
+      "kind": "nonvisual",
+      "reason": "Recovery-first source readback and archive production; no visual or runtime modifications.",
+      "target": "Exact approved Mechanical Time R2 and historic/canonical Cinematic Engine sources",
+      "paths": [
+        "tools/wallpaper/recover_cinematic_sources.py",
+        "tools/wallpaper/test_recover_cinematic_sources.py",
+        ".github/workflows/cinematic-source-recovery.yml",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/194be61215aa558602e3a8db88c56e8031652400/addons/opsis-100/authoring/cinematic-engine-r3/approved-package-r3.json",
+          "type": "Original explicit Mechanical R2 approval and digest",
+          "version": "194be61215aa558602e3a8db88c56e8031652400"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis.UI-public/blob/ec1377dd58874c9fd7746adc90274d555b3c5e42/tools/cinematic-engine/mechanical-admission-r10.json",
+          "type": "Canonical approval readback; native installer uncertified",
+          "version": "ec1377dd58874c9fd7746adc90274d555b3c5e42"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/tree/194be61215aa558602e3a8db88c56e8031652400/addons/opsis-100/authoring/cinematic-engine-r2",
+          "type": "Historical R2 tree 169f4d3588463a916bd26258d607fc85d17f94da, 15 blobs",
+          "version": "194be61215aa558602e3a8db88c56e8031652400"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/tree/194be61215aa558602e3a8db88c56e8031652400/addons/opsis-100/authoring/cinematic-engine-r9",
+          "type": "Historical R9 tree 35d9180416ccc043f342ba3281179134353b1caa, 65 blobs",
+          "version": "194be61215aa558602e3a8db88c56e8031652400"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis.UI-public/tree/ec1377dd58874c9fd7746adc90274d555b3c5e42/tools/cinematic-engine",
+          "type": "Canonical shared source tree aaa3219530f1d9afc36e528f7c6c3bd66fcc1c4a, 333 blobs",
+          "version": "ec1377dd58874c9fd7746adc90274d555b3c5e42"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51306335862",
+          "type": "Actual recovered curated video bytes",
+          "version": "06d6d2741761938d8cde114a0d358408ca67bf74"
+        }
+      ],
+      "decisions": "Reconcile recovered Mechanical Time video with explicit historical and current canonical approval digest; exact R2 confirmed, not native installer certified. Compare all 65 R9 source paths against current canonical owner: 53 identical, 12 changed, 0 absent. Preserve both historical versions and canonical shared source without resurrecting archived renderer. Export three exact pinned source trees in an isolated review-only ZIP, 15+65+333=413 source file entries, 1903695 original bytes, validate each Git blob and SHA256, membership and archive readback, no historical code execution. Sources include existing fixture data and associated attribution; archive is review-only, not a product payload. Recovery-first order, all exclusions and prior visual rejection retained.",
+      "validation": "Actual local Mechanical R2 extracted from curated-three archive: 45084361 bytes, SHA256 b0fb3f5b024ed6a1fc250e6e395bc08ac01dc37adb59266f50223c201bf2ab40 matches both explicit approval ledgers and original recovered receipt (1800 decoded frames previously certified). Actual Git tree metadata comparison 65/65 paths found, 53/65 identical; mechanical.py, materials.py, scenes.py and approved-package-r3.json unchanged. Local Python real temporary Git repo tests 4/4: exact committed bytes despite modified worktree, wrong tree/count rejection, no overwrite and symlink rejection. Tested source blob 1c13d50789c8dbbfbdc3164aaecfd6f371e81426, tests f9b8f2caa29ac5baf61ca9a792338a0e1e42cd28. Actual full source archive CI pending.",
+      "limitations": "Container cannot resolve GitHub, so full 413-file archive not yet materialized. Source paths and Git blob identities are verified from repository metadata; not all source bytes independently downloaded yet. This does not establish exact source of the six Seasonal R5 videos, Inox V4 or Volos V7. Historical 1.4.6 Rome/Santo recovery still queued; Spectrum R6, nine Weather variants and Gaming source archives remain missing. No artwork changes, new release, installer admission or rights/visual/GPU certification.",
+      "assetRights": "Original existing product and shared source, retain repository attribution and fixture notices; no distribution or new artwork admission."
     }
   ]
 }
