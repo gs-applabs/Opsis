@@ -5663,6 +5663,34 @@
       "reason": "Assign stable control identities and extend existing native smoke; no design changes beyond previously recorded implementation.",
       "validation": "English/Greek widget empty state and actual module viewport at four sizes, restore full inventory; pending Windows execution.",
       "limitations": "Does not establish photographic fidelity or actual mixed-DPI acceptance."
+    },
+    {
+      "id": "R5-OPS-NATIVE-SCREENSAVER-CATALOG-20261223",
+      "kind": "design",
+      "target": "Screensaver Studio actual preview within module catalog",
+      "paths": [
+        "src/UI/OpsisScreensaverPreviewForm.cs",
+        "src/UI/MainWindow.ModulePreview.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/b0dea916a41b0024388d7f4f38dc8fb0ae1382c7/src/UI/OpsisScreensaverPreviewForm.cs",
+          "type": "Existing production SCR renderer",
+          "version": "b0dea916a41b0024388d7f4f38dc8fb0ae1382c7"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/b0dea916a41b0024388d7f4f38dc8fb0ae1382c7/src/UI/MainWindow.ModulePreview.cs",
+          "type": "Actual module gallery",
+          "version": "b0dea916a41b0024388d7f4f38dc8fb0ae1382c7"
+        }
+      ],
+      "decisions": "Share existing native renderer between fullscreen/embedded saver and offline saved-profile snapshot; keep other OS-only diagrams explicitly labeled. Never activate saver, change settings, or substitute fake image; show unavailable state if source missing.",
+      "validation": "Existing native UI smoke captures bounded actual clock bitmap in EN/EL; fullscreen and embedded rendering need Windows regression.",
+      "limitations": "Native screenshot and actual saved image/fit mode and DPI acceptance pending; not live Windows screenshot.",
+      "assetRights": "Existing native drawing and user local image only; no new assets or external sources."
     }
   ]
 }

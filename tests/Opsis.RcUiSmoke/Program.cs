@@ -2014,6 +2014,17 @@ internal static class Program
                     moduleSearch.Clear();
                     Application.DoEvents();
                     Verify(moduleGallery.Controls.Count == OpsisModCore.Catalog.Count, "R5 module search restores complete inventory: " + locale);
+                    using (var sceneFrame = OpsisScreensaverPreviewForm.RenderCatalogPreview(new OpsisScreensaverStudio.Profile { Mode = "Clock" }, new Size(960, 540), new DateTime(2026, 12, 23, 12, 30, 0)))
+                    {
+                        Verify(sceneFrame.Size == new Size(960, 540) && sceneFrame.GetPixel(0,0).GetBrightness() < .15f,
+                            "R5 shared screensaver native renderer outputs bounded scene: " + locale);
+                        bool hasClock = false;
+                        for (int y=200;y<340 && !hasClock;y+=2) for(int x=300;x<660 && !hasClock;x+=2)
+                            hasClock = sceneFrame.GetPixel(x,y).GetBrightness() > .5f;
+                        Verify(hasClock,"R5 screensaver actual clock pixels present: " + locale);
+                        sceneFrame.Save(Path.Combine(output,$"native-screensaver-catalog-{locale}.png"));
+                    }
+
 
                     themeFixture.Close();
                 }

@@ -36,19 +36,28 @@ namespace MotionDesk.UI
             OpsisModCore.ModuleDefinition? selected = null;
             bool el = LocalizationManager.CurrentLanguage == "el";
             Bitmap? widgetPreview = null;
+            Bitmap? screensaverPreview = null;
+            bool screensaverUnavailable = false;
             string startStyle = "Spectrum Original";
             OpsisTaskbarDesigner.Profile? taskbarProfile = null;
-            visual.Disposed += (_, _) => { widgetPreview?.Dispose(); widgetPreview = null; };
+            visual.Disposed += (_, _) => { widgetPreview?.Dispose(); widgetPreview = null; screensaverPreview?.Dispose(); screensaverPreview = null; };
             void SelectModule(OpsisModCore.ModuleDefinition? module)
             {
                 selected = module;
                 widgetPreview?.Dispose(); widgetPreview = null; taskbarProfile = null;
+                screensaverPreview?.Dispose(); screensaverPreview = null; screensaverUnavailable = false;
                 if (module != null)
                 {
                     try
                     {
                         if (module.Group is "Start" or "Taskbar") startStyle = StartStudioPreferences.Read().StartButtonStyle;
                         if (module.Group == "Taskbar") taskbarProfile = OpsisTaskbarDesigner.Read();
+                        if (module.Id is "screensaver.creator" or "screensaver.preview")
+                        {
+                            screensaverUnavailable = true;
+                            screensaverPreview = OpsisScreensaverPreviewForm.RenderCatalogPreview(OpsisScreensaverStudio.Read(), new Size(960, 540), DateTime.Now);
+                            screensaverUnavailable = false;
+                        }
                         if (module.Group == "Widgets")
                         {
                             var sample = new OpsisWidgetDesigner.Layout { Name = "Preview sample", Binding = "Clock", Width = 450, Height = 180 };
@@ -64,9 +73,12 @@ namespace MotionDesk.UI
                     }
                     catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
                 }
-                heading.Text = module == null ? StudioText("No module selected", "Δεν επιλέχθηκε λειτουργία") : widgetPreview != null
+                heading.Text = module == null ? StudioText("No module selected", "Δεν επιλέχθηκε λειτουργία") :
+                    screensaverPreview != null ? StudioText("Native screensaver — saved profile snapshot", "Εγγενής προφύλαξη — στιγμιότυπο αποθηκευμένου προφίλ") :
+                    screensaverUnavailable ? StudioText("Saved screensaver preview unavailable", "Μη διαθέσιμη προεπισκόπηση αποθηκευμένου προφίλ") : widgetPreview != null
                     ? StudioText("Native widget preview — sample data", "Εγγενής προεπισκόπηση widget — ενδεικτικά δεδομένα")
                     : StudioText("Effect diagram — not a live screenshot", "Διάγραμμα αλλαγής — όχι ζωντανό στιγμιότυπο");
+                visual.AccessibleName = heading.Text;
                 toggle.Enabled = module != null && OpsisFeatureSwitcher.CanSwitch(module.Id);
                 settings.Enabled = module != null && module.Group is not ("Plugins" or "Control Center");
                 check.Enabled = module != null;
@@ -185,7 +197,17 @@ namespace MotionDesk.UI
                 var g = e.Graphics;
                 var rect = Rectangle.Inflate(visual.ClientRectangle, -8, -8);
                 if (rect.Width < 60 || rect.Height < 40) return;
-                if (widgetPreview != null)
+                if (screensaverPreview != null)
+                {
+                    float scale = Math.Min((float)rect.Width / screensaverPreview.Width, (float)rect.Height / screensaverPreview.Height);
+                    int width = Math.Max(1, (int)(screensaverPreview.Width * scale)), height = Math.Max(1, (int)(screensaverPreview.Height * scale));
+                    g.DrawImage(screensaverPreview, new Rectangle(rect.X + (rect.Width - width) / 2, rect.Y + (rect.Height - height) / 2, width, height));
+                }
+                else if (screensaverUnavailable)
+                    TextRenderer.DrawText(g, StudioText("Check the saved screensaver image in its settings.", "Έλεγξε την αποθηκευμένη εικόνα στις ρυθμίσεις προφύλαξης."), UiTheme.FontBody, rect,
+                        SystemInformation.HighContrast ? SystemColors.WindowText : UiTheme.TextSecondary,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+                else if (widgetPreview != null)
                     OpsisCustomWidgetWindow.PaintWidgetImage(g, rect, widgetPreview);
                 else
                 {

@@ -57,14 +57,7 @@ public sealed class OpsisScreensaverPreviewForm : Form
         KeyPreview = true;
         BackColor = Color.FromArgb(7, 13, 22);
         DoubleBuffered = true;
-        if (_profile.Mode != "Clock")
-        {
-            OpsisScreensaverStudio.RequireLocalImage(_profile.ImagePath);
-            using var input = Image.FromFile(_profile.ImagePath);
-            if ((long)input.Width * input.Height > 45_000_000)
-                throw new InvalidDataException("Screensaver image exceeds the safe pixel budget.");
-            _image = new Bitmap(input);
-        }
+        _image = LoadSceneImage(_profile);
         _clock.Tick += (_, _) =>
         {
             if (_embedded)
@@ -113,31 +106,68 @@ public sealed class OpsisScreensaverPreviewForm : Form
         return new Rectangle(bounds.Left + (bounds.Width-width)/2, bounds.Top + (bounds.Height-height)/2, width, height);
     }
 
+    private static Bitmap? LoadSceneImage(OpsisScreensaverStudio.Profile profile)
+    {
+        if (profile.Mode == "Clock") return null;
+        OpsisScreensaverStudio.RequireLocalImage(profile.ImagePath);
+        using var input = Image.FromFile(profile.ImagePath);
+        if ((long)input.Width * input.Height > 45_000_000)
+            throw new InvalidDataException("Screensaver image exceeds the safe pixel budget.");
+        return new Bitmap(input);
+    }
+
+    // The catalog and the actual SCR host use the same scene renderer.
+    // This method never creates a window or applies the profile.
+    internal static Bitmap RenderCatalogPreview(OpsisScreensaverStudio.Profile profile, Size size, DateTime time)
+    {
+        OpsisScreensaverStudio.Validate(profile);
+        if (size.Width is < 32 or > 1920 || size.Height is < 32 or > 1080)
+            throw new ArgumentOutOfRangeException(nameof(size));
+        using var image = LoadSceneImage(profile);
+        var result = new Bitmap(size.Width, size.Height);
+        try
+        {
+            using var graphics = Graphics.FromImage(result);
+            DrawScene(graphics, new Rectangle(Point.Empty, size), profile, image, time, true);
+            return result;
+        }
+        catch { result.Dispose(); throw; }
+    }
+
+    private static void DrawScene(Graphics g, Rectangle bounds, OpsisScreensaverStudio.Profile profile, Image? image, DateTime time, bool compact)
+    {
+        if (bounds.Width < 1 || bounds.Height < 1) return;
+        var state = g.Save();
+        try
+        {
+            g.SetClip(bounds, CombineMode.Intersect);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using var background = new SolidBrush(Color.FromArgb(7, 13, 22));
+            g.FillRectangle(background, bounds);
+            if (image != null) g.DrawImage(image, ImageBounds(bounds, image.Size, profile.ImageFit));
+            using var shade = new SolidBrush(Color.FromArgb((int)(255 * profile.DimPercent / 100.0), Color.Black));
+            g.FillRectangle(shade, bounds);
+            if (profile.Mode == "StaticImage") return;
+            using var font = new Font("Segoe UI Variable Display", Math.Clamp(bounds.Width / 20f, compact ? 8f : 32f, 90f),
+                FontStyle.Regular, GraphicsUnit.Pixel);
+            using var brush = new SolidBrush(Color.White);
+            using var format = new StringFormat { Alignment = profile.ClockPosition.EndsWith("Left") ? StringAlignment.Near :
+                profile.ClockPosition.EndsWith("Right") ? StringAlignment.Far : StringAlignment.Center,
+                LineAlignment = profile.ClockPosition.StartsWith("Top") ? StringAlignment.Near :
+                profile.ClockPosition.StartsWith("Bottom") ? StringAlignment.Far : StringAlignment.Center };
+            var area = bounds;
+            int inset = Math.Min(24, Math.Min(area.Width, area.Height) / 8);
+            area.Inflate(-inset, -inset);
+            if (area.Width > 0 && area.Height > 0) g.DrawString(ClockText(time, profile.ShowSeconds), font, brush, area, format);
+        }
+        finally { g.Restore(state); }
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        if (_image != null)
-        {
-            var bounds = ClientRectangle;
-            g.DrawImage(_image, ImageBounds(bounds, _image.Size, _profile.ImageFit));
-        }
-        using var shade = new SolidBrush(Color.FromArgb((int)(255 * _profile.DimPercent / 100.0),
-            Color.Black));
-        g.FillRectangle(shade, ClientRectangle);
-        if (_profile.Mode == "StaticImage") return;
-        var text = _lastClockText = ClockText(DateTime.Now, _profile.ShowSeconds);
-        using var font = new Font("Segoe UI Variable Display", Math.Clamp(Width / 20f, _embedded ? 8f : 32f, 90f),
-            FontStyle.Regular, GraphicsUnit.Pixel);
-        using var brush = new SolidBrush(Color.White);
-        using var center = new StringFormat { Alignment = _profile.ClockPosition.EndsWith("Left") ? StringAlignment.Near :
-            _profile.ClockPosition.EndsWith("Right") ? StringAlignment.Far : StringAlignment.Center,
-            LineAlignment = _profile.ClockPosition.StartsWith("Top") ? StringAlignment.Near :
-            _profile.ClockPosition.StartsWith("Bottom") ? StringAlignment.Far : StringAlignment.Center };
-        var area = ClientRectangle;
-        int inset = Math.Min(24, Math.Min(area.Width, area.Height) / 8);
-        area.Inflate(-inset, -inset);
-        g.DrawString(text, font, brush, area, center);
+        var now = DateTime.Now;
+        DrawScene(e.Graphics, ClientRectangle, _profile, _image, now, _embedded);
+        if (_profile.Mode != "StaticImage") _lastClockText = ClockText(now, _profile.ShowSeconds);
     }
 }
