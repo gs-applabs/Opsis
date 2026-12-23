@@ -4869,14 +4869,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 using var corridor=new SolidBrush(hc?SystemColors.ControlDark:Color.FromArgb(65,UiTheme.AccentCyan));
                 var area=new Rectangle(16,30,Width-32,Height-75);
                 int span=Math.Min(110,Math.Max(24,(_position is DockPosition.Top or DockPosition.Bottom?area.Width:area.Height)-24));
-                const int thick=13,margin=8;
-                var dock=_position switch
-                {
-                    DockPosition.Top=>new Rectangle(area.X+(area.Width-span)/2,area.Top+margin,span,thick),
-                    DockPosition.Left=>new Rectangle(area.Left+margin,area.Y+(area.Height-span)/2,thick,span),
-                    DockPosition.Right=>new Rectangle(area.Right-margin-thick,area.Y+(area.Height-span)/2,thick,span),
-                    _=>new Rectangle(area.X+(area.Width-span)/2,area.Bottom-margin-thick,span,thick)
-                };
+                // Use the same bounded geometry as the real dock, even at small sizes.
+                var dock=DeskStripEdge.FitDock(area,_position,span,13);
                 g.DrawString(AccessibleName,UiTheme.FontBody,ink,16,6);
                 g.DrawRectangle(border,area);
                 if(_autoHide)
@@ -4989,8 +4983,36 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             fontRow.Controls.Add(dockFontScale);
             deskStripCard.Controls.Add(fontRow);
 
-            var pinnedList = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+            var pinnedCount = new Label { Name = "deskstrip-pinned-count", AutoSize = true, ForeColor = UiTheme.TextSecondary, Font = UiTheme.FontBody };
+            deskStripCard.Controls.Add(pinnedCount);
+            var pinnedList = new FlowLayoutPanel { Name = "deskstrip-pinned-list", AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
             deskStripCard.Controls.Add(pinnedList);
+            bool fittingPins = false;
+            void FitPinnedRows()
+            {
+                if (fittingPins || deskStripCard.IsDisposed || pinnedList.IsDisposed) return;
+                fittingPins = true;
+                try
+                {
+                    int available = Math.Max(1, deskStripCard.ClientSize.Width - deskStripCard.Padding.Horizontal - pinnedList.Margin.Horizontal);
+                    pinnedList.Width = available;
+                    foreach (Panel row in pinnedList.Controls.OfType<Panel>())
+                    {
+                        row.Width = Math.Max(1, available - row.Margin.Horizontal);
+                        if (row.Controls.Find("deskstrip-pin-remove",false).FirstOrDefault() is Button remove &&
+                            row.Controls.Find("deskstrip-pin-name",false).FirstOrDefault() is Label label)
+                        {
+                            int pad = row.LogicalToDeviceUnits(8);
+                            remove.Width = row.LogicalToDeviceUnits(34);
+                            remove.Height = row.LogicalToDeviceUnits(28);
+                            remove.Location = new Point(Math.Max(pad,row.ClientSize.Width-remove.Width-pad),(row.Height-remove.Height)/2);
+                            label.Bounds = new Rectangle(pad,0,Math.Max(1,remove.Left-2*pad),row.Height);
+                        }
+                    }
+                }
+                finally { fittingPins = false; }
+            }
+            deskStripCard.ClientSizeChanged += (_,_) => FitPinnedRows();
 
             // Ίδια διόρθωση flicker με RefreshActiveList/RefreshActiveContainers: skip το rebuild
             // όταν η λίστα δεν άλλαξε — πέρα από το flicker, γλιτώνει και το άσκοπο save/restore
@@ -5002,6 +5024,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 string signature = string.Join("|", pinned);
                 if (signature == lastPinnedSignature) return;
                 lastPinnedSignature = signature;
+                pinnedCount.Text = Ld($"Καρφιτσωμένες εφαρμογές · {pinned.Count}", $"Pinned applications · {pinned.Count}");
 
                 // Bug fix: αυτή η συνάρτηση καλείται κάθε 2 δευτερόλεπτα από timer (βλ.
                 // deskStripRefreshTimer παρακάτω) ενώ ο χρήστης μπορεί να έχει ήδη κυλήσει
@@ -5018,20 +5041,28 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 {
                     pinnedList.Controls.Add(new Label { AutoSize = true, Text = LocalizationManager.T("Common.NoPinnedApps"), ForeColor = UiTheme.TextMuted, Font = UiTheme.FontBody });
                 }
+                int pinIndex = 0;
                 foreach (var appPath in pinned)
                 {
-                    var row = new Panel { Width = 500, Height = 40, BackColor = UiTheme.Surface, Margin = new Padding(0, 0, 0, 6) };
-                    UiTheme.ApplyRoundedRegion(row, 6);
-                    row.Controls.Add(new Label { Text = Path.GetFileNameWithoutExtension(appPath), ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody, Location = new Point(14, 11), AutoSize = true });
-                    var removeBtn = new HoverButton { Text = "✕", Width = 36, Height = 28, Location = new Point(444, 6), FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand };
-                    removeBtn.FlatAppearance.BorderSize = 0;
+                    string appName = Path.GetFileNameWithoutExtension(appPath);
+                    var row = new Panel { Width = 500, Height = pinnedList.LogicalToDeviceUnits(42), BackColor = UiTheme.Surface, Margin = new Padding(0, 0, 0, 6) };
+                    row.Controls.Add(new Label { Name = "deskstrip-pin-name", Text = (++pinIndex).ToString() + ".  " + appName,
+                        ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody, AutoSize = false, AutoEllipsis = true,
+                        TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false, AccessibleDescription = appPath });
+                    var removeBtn = new HoverButton { Name = "deskstrip-pin-remove", Text = "✕", Width = 36, Height = 28,
+                        FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand,
+                        AccessibleName = Ld("Ξεκαρφίτσωμα ", "Unpin ") + appName, AccessibleDescription = appPath, TabStop = true };
+                    removeBtn.FlatAppearance.BorderSize = 1;
+                    removeBtn.FlatAppearance.BorderColor = UiTheme.Border;
                     string capturedPath = appPath;
                     removeBtn.Click += (_, _) => { DeskStripHostEngine.Instance.UnpinApp(capturedPath); RefreshPinnedApps(); };
                     row.Controls.Add(removeBtn);
                     pinnedList.Controls.Add(row);
                 }
+                FitPinnedRows();
                 ApplySkinColors(pinnedList);
                 pinnedList.ResumeLayout();
+                FitPinnedRows();
                 panel.AutoScrollPosition = new Point(-savedScroll.X, -savedScroll.Y);
             }
 

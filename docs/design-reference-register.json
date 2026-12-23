@@ -6239,6 +6239,33 @@
       "validation": "Local tested source blob fde7206b820516a854f79569bc6ac299e078c1a6 and tests ef1ed3a63cbfa1a1f6686d02ffe6bb06eb26a415: 3/3 tests across three scene masks, exact 60s phase and color/range protection. Actual full Autumn FHD60 VP9 3600 decoded frames, 60s, 70954210 bytes, SHA256 a3d182127011eec0454573af96186879e746e6f873a64087bc1abe7a250d5c02, zero outside-mask luma/chroma changes before encoding, max delta 8; separate 120-frame native test PSNR 47.736221 dB versus source. Full Spring/Summer and CI pending at record time.",
       "limitations": "Fixed authored polygons and sampled visual review do not prove semantic segmentation of every moving object. The effect is illumination only, not a physical fluid simulation. Encoding can change pixels even outside the authored mask; full aesthetic, installed GPU and loop continuity approval are distinct. Original source rights remain pending; no installation of new candidates, no release/main promotion. Encoder version differences can change candidate digests.",
       "assetRights": "Existing exact approved Seasonal source videos, original procedural light math; no additional visual assets. Source-asset rights still pending."
+    },
+    {
+      "id": "R5-OPS-DESKSTRIP-RESPONSIVE-PIN-ROWS-20261223",
+      "kind": "design",
+      "target": "Existing DeskStrip settings pinned app list and edge illustration",
+      "paths": [
+        "src/UI/MainWindow.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/6e64eb3da42956cf2a142335056d31ce2066e403/src/UI/MainWindow.cs",
+          "type": "Actual previous DeskStrip settings and fixed pin rows",
+          "version": "6e64eb3da42956cf2a142335056d31ce2066e403"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/6e64eb3da42956cf2a142335056d31ce2066e403/src/Widgets/DeskStripEdge.cs",
+          "type": "Existing runtime geometry and edge policy",
+          "version": "6e64eb3da42956cf2a142335056d31ce2066e403"
+        }
+      ],
+      "decisions": "Use existing dock placement geometry for edge illustration. Keep actual pinned order, count and local paths; fit native rows to card width, ellipsize text, label keyboard-accessible unpin action, no extra editor or duplicated setting. Preserve skip-identical refresh and scroll position.",
+      "validation": "Extend existing EN/EL native edge review at three widths and four edges; source readback. Windows execution pending.",
+      "limitations": "Illustration is not a live dock capture; no physical mixed-DPI or pin-row screenshot acceptance yet. FLOAT runtime unchanged.",
+      "assetRights": "Existing controls, theme and local pinned metadata; no external assets."
     }
   ]
 }

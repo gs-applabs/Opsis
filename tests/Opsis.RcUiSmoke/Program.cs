@@ -1113,6 +1113,18 @@ internal static class Program
                         using(var frame=new Bitmap(previewForm.Width,previewForm.Height)){previewForm.DrawToBitmap(frame,new Rectangle(Point.Empty,previewForm.Size));frame.Save(Path.Combine(output,$"deskstrip-edge-{reviewLanguage}.png"));}
                         preview.ShowState(MotionDesk.Widgets.DockPosition.Right,false);
                         Verify(!preview.AccessibleDescription.Contains("650")&&preview.AccessibleDescription.Contains("Right"),"actual "+reviewLanguage+" deskstrip diagram follows edge and disabled state");
+                        foreach(var size in new[]{new Size(130,115),new Size(360,168),new Size(550,210)})
+                        {
+                            previewForm.ClientSize=size;
+                            foreach(var edge in Enum.GetValues<MotionDesk.Widgets.DockPosition>())
+                            {
+                                preview.ShowState(edge,true);
+                                Application.DoEvents();
+                                using var edgeFrame=new Bitmap(preview.Width,preview.Height);
+                                preview.DrawToBitmap(edgeFrame,new Rectangle(Point.Empty,edgeFrame.Size));
+                                Verify(preview.AccessibleDescription.Contains("4 px"),"R5 DeskStrip shared edge diagram "+edge+" "+size+": "+reviewLanguage);
+                            }
+                        }
                         previewForm.Close();
                     }
                     Console.WriteLine("TRACE launch group construct "+reviewLanguage);
