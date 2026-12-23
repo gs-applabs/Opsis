@@ -3,6 +3,12 @@ using MotionDesk.Services;
 using WallpaperSettings = MotionDesk.Widgets.WallpaperSettings;
 using WallpaperHostEngine = MotionDesk.Widgets.WallpaperHostEngine;
 
+if(args.Length==2&&args[0]=="--quick-settings-review")
+{
+    QuickSettingsEvidence.Export(args[1]);
+    return;
+}
+
 if(args.Length==2&&args[0]=="--historical-art")
 {
     HistoricalArtEvidence.Export(args[1]);

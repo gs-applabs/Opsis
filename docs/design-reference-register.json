@@ -5015,6 +5015,34 @@
       "validation": "One additional source contract authored, existing hardware guard assertions retained. Native CI pending.",
       "limitations": "No real audio device or measured latency certification. Individual native Core Audio calls remain synchronous and may still block.",
       "assetRights": "Original first-party implementation."
+    },
+    {
+      "id": "R5-OPS-QUICKSETTINGS-NATIVE-REVIEW-20261223",
+      "kind": "design",
+      "target": "Existing actual Quick Settings native widget review at compact and expanded sizes",
+      "paths": [
+        "tests/Opsis.ExperienceSmoke/QuickSettingsEvidence.cs",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        ".github/workflows/3750-core-foundation.yml",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/70239c936d57f6e192847236ffa0d64786ef0213/src/Widgets/WidgetEngine.cs",
+          "type": "Existing runtime controls and activity lifecycle",
+          "version": "70239c936d57f6e192847236ffa0d64786ef0213"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/70239c936d57f6e192847236ffa0d64786ef0213/tests/Opsis.ExperienceSmoke/Program.cs",
+          "type": "Existing native STA smoke owner",
+          "version": "70239c936d57f6e192847236ffa0d64786ef0213"
+        }
+      ],
+      "decisions": "Use existing ExperienceSmoke executable and Windows core workflow, isolated hosted VM profile, actual native control tree, four DrawToBitmap review captures, control/theme checks, three hide/show cycles and disposal; read-only system hardware.",
+      "validation": "New fixture and workflow authored. Actual build, captures, layout and interaction results pending.",
+      "limitations": "DrawToBitmap is not DWM compositor capture; fixed logical dimensions do not certify physical DPI. No hardware writes or actual brightness/audio changes. No visual acceptance until reviewed.",
+      "assetRights": "Existing first-party runtime UI only."
     }
   ]
 }
