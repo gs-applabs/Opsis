@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "scope": "AC03 Rome Tiber later revision recovery; no approval or rendering",
+  "historicalConversation": "Rome — The Living Tiber, 2026-12-07 to 2026-12-08",
+  "priorPaths": [
+    {
+      "revision": "V10",
+      "files": [
+        "OPSIS-AC03-V10/AC03-Rome-Tiber-master.png",
+        "OPSIS-AC03-V10/AC03-Rome-Tiber-V10-1080p60.webm",
+        "OPSIS-AC03-V10/render.py"
+      ]
+    },
+    {
+      "revision": "V11",
+      "files": [
+        "OPSIS-AC03-V11/AC03-Rome-Tiber-V11-1080p60.webm",
+        "OPSIS-AC03-V11/render.py",
+        "OPSIS-AC03-V11/QA-contact.jpg"
+      ]
+    },
+    {
+      "revision": "V15",
+      "disposition": "rejected 16-frame GIF conversion, separate from historical ancient-rome-v15 ID"
+    },
+    {
+      "revision": "V16",
+      "disposition": "rejected boat geometry, water mismatch, post collision; mill appearance liked"
+    },
+    {
+      "revision": "V17",
+      "files": [
+        "OPSIS-AC03-V17/AC03-Rome-Tiber-V17-1080p60.webm",
+        "OPSIS-AC03-V17/QA-V17-contact.jpg"
+      ],
+      "disposition": "pending visual review, not seamless; previous assistant reported FHD60 30s 1800 frames; binary not recovered or independently verified"
+    }
+  ],
+  "scan": {
+    "root": "current mounted /mnt/data",
+    "filesSeen": 18,
+    "zipEntriesSeen": 2029,
+    "matches": 0,
+    "errors": 0
+  },
+  "tests": {
+    "passed": 7,
+    "total": 7,
+    "sourceBlob": "ea6935cf1db0ff1161924e1fc2938a031367dcb6",
+    "testBlob": "443ba61cae9e52f6316394e74beb699a3fc89dc9"
+  },
+  "limitations": "Prior conversation paths are historical textual references, not current downloadable files. No user Windows disk access. No new render or core admission. V17 is only a recovery priority, not an accepted visual revision."
+}

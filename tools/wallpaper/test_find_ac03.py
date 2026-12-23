@@ -31,6 +31,18 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(len(r['matches']), 2)
             self.assertFalse(r['errors'])
             self.assertEqual(list(root.iterdir()), [root/'archive.zip'])
+    def test_later_revisions_and_rejected_gif(self):
+        self.assertTrue(candidate('OPSIS-AC03-V17/render.py'))
+        self.assertTrue(candidate('OPSIS-AC03-V17/QA-V17-contact.jpg'))
+        self.assertTrue(candidate('AC03-Rome-Tiber-V16-1080p60.webm'))
+        self.assertFalse(candidate('OPSIS-AC03-V15/AC03-Rome-Tiber-master.png'))
+    def test_disposition(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for version in (16,17):
+                (root/f'AC03-Rome-Tiber-V{version}-1080p60.webm').write_bytes(b'test')
+            r = audit([root])
+            self.assertEqual({x['revision']: x['disposition'] for x in r['matches']}, {'V16': 'historical rejected', 'V17': 'pending visual review'})
     def test_corrupt_zip(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d)/'broken.zip'
