@@ -752,11 +752,15 @@ internal sealed class ReplacementTaskbar : Form
         _apps.AutoScrollPosition=Point.Empty;
         PerformLayout();_root.PerformLayout();_apps.PerformLayout();
     }
-    internal (Rectangle Lane,Rectangle FirstItem,bool StartVisible,int OptionalVisible,int Items) DetachedFixtureObservation()
+    internal (Rectangle Lane,Rectangle FirstItem,bool StartVisible,int OptionalVisible,int Items,bool IconsFit,bool CompactIconAccessible,int IconCount) DetachedFixtureObservation()
     {
-        var first=_apps.Controls.OfType<Button>().FirstOrDefault();
+        var buttons=_apps.Controls.OfType<Button>().ToArray();
+        var first=buttons.FirstOrDefault();
         return (_apps.ClientRectangle,first?.Bounds??Rectangle.Empty,_start.Visible,
-            new[]{_tray,_taskView,_clock,_desktop,_sound,_network,_notices,_battery}.Count(x=>x.Visible),_apps.Controls.Count);
+            new[]{_tray,_taskView,_clock,_desktop,_sound,_network,_notices,_battery}.Count(x=>x.Visible),buttons.Length,
+            buttons.All(b=>b.Image==null||(b.Image.Width<=b.ClientSize.Width&&b.Image.Height<=b.ClientSize.Height)),
+            buttons.All(b=>b.Text.Length!=0||(b.Image!=null&&!string.IsNullOrWhiteSpace(b.AccessibleName)&&b.TabStop)),
+            buttons.Count(b=>b.Image!=null));
     }
 
     private void AddItem(string label, Action click, bool active, IntPtr window = default,uint pid=0,uint thread=0,string? iconPath=null,
@@ -784,16 +788,23 @@ internal sealed class ReplacementTaskbar : Form
         if((HistoricalPalette!=null||_textEra=="Opsis")&&!SystemInformation.HighContrast)
         {
             int side=Math.Clamp(DeviceDpi*(_textEra=="Opsis"?20:EraTaskbarArt.IconSize(_textEra))/96,16,64);
+            bool detached=_detachedAppExtent>0&&_detachedCrossExtent>0;
+            // Decode once at the effective button size, rather than clipping artwork.
+            if(detached)side=Math.Min(side,Math.Max(1,Math.Min(item.ClientSize.Width,item.ClientSize.Height)-4));
             var artwork=HistoricalTaskIcon.TryLoad(iconPath,window,pid,thread,side);
             if(artwork!=null)
             {
                 item.Image=artwork;
                 item.Disposed+=(_,_)=>artwork.Dispose();
-                if(EraTaskbarArt.IconOnly(_textEra)&&!_vertical)
+                bool eraIconOnly=EraTaskbarArt.IconOnly(_textEra)&&!_vertical;
+                bool compactIconOnly=detached&&(item.Width<side+LogicalToDeviceUnits(42)||item.Height<LogicalToDeviceUnits(24));
+                if(eraIconOnly||compactIconOnly)
                 {
+                    // Retain the real name in accessibility and tooltip.
                     item.Text="";
-                    item.Width=Math.Min(item.Width,Math.Max(side+16,DeviceDpi*48/96));
+                    if(eraIconOnly&&!detached)item.Width=Math.Min(item.Width,Math.Max(side+16,DeviceDpi*48/96));
                     item.ImageAlign=ContentAlignment.MiddleCenter;
+                    item.TabStop=true;
                 }
                 else
                 {

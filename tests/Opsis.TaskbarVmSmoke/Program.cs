@@ -125,6 +125,10 @@ internal static class Program
                     "actual compact FLOAT has Start and app viewport "+label);
                 check(!observed.FirstItem.IsEmpty&&observed.Lane.Contains(observed.FirstItem),
                     "actual compact FLOAT first app fits both axes "+label);
+                check(observed.IconsFit&&observed.CompactIconAccessible,
+                    "actual FLOAT icons fit and compact items retain accessible names "+label);
+                if(!SystemInformation.HighContrast)
+                    check(observed.IconCount>0,"actual FLOAT fixture decoded local icon artwork "+label);
                 check(before==JsonSerializer.Serialize(profile),"actual compact FLOAT does not mutate profile "+label);
                 if(compactOptional<0)compactOptional=observed.OptionalVisible;
                 if(extent>=600)check(observed.OptionalVisible>compactOptional,"actual FLOAT restores optional chrome "+label);
@@ -133,7 +137,8 @@ internal static class Program
                 bar.DrawToBitmap(image,new Rectangle(Point.Empty,bar.Size));
                 image.Save(Path.Combine(captureDirectory,name),System.Drawing.Imaging.ImageFormat.Png);
                 captures.Add(new{kind="actual-control-render",file=name,vertical,extent,
-                    lane=observed.Lane,item=observed.FirstItem,optional=observed.OptionalVisible});
+                    lane=observed.Lane,item=observed.FirstItem,optional=observed.OptionalVisible,
+                    iconsFit=observed.IconsFit,compactIconAccessible=observed.CompactIconAccessible,iconCount=observed.IconCount});
             }
         }
         bar.Close();

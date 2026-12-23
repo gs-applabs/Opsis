@@ -6614,6 +6614,38 @@
       "validation": "Actual local Mechanical R2 extracted from curated-three archive: 45084361 bytes, SHA256 b0fb3f5b024ed6a1fc250e6e395bc08ac01dc37adb59266f50223c201bf2ab40 matches both explicit approval ledgers and original recovered receipt (1800 decoded frames previously certified). Actual Git tree metadata comparison 65/65 paths found, 53/65 identical; mechanical.py, materials.py, scenes.py and approved-package-r3.json unchanged. Local Python real temporary Git repo tests 4/4: exact committed bytes despite modified worktree, wrong tree/count rejection, no overwrite and symlink rejection. Tested source blob 1c13d50789c8dbbfbdc3164aaecfd6f371e81426, tests f9b8f2caa29ac5baf61ca9a792338a0e1e42cd28. Actual full source archive CI pending.",
       "limitations": "Container cannot resolve GitHub, so full 413-file archive not yet materialized. Source paths and Git blob identities are verified from repository metadata; not all source bytes independently downloaded yet. This does not establish exact source of the six Seasonal R5 videos, Inox V4 or Volos V7. Historical 1.4.6 Rome/Santo recovery still queued; Spectrum R6, nine Weather variants and Gaming source archives remain missing. No artwork changes, new release, installer admission or rights/visual/GPU certification.",
       "assetRights": "Original existing product and shared source, retain repository attribution and fixture notices; no distribution or new artwork admission."
+    },
+    {
+      "id": "R5-OPS-FLOAT-ICON-FIT-20261223",
+      "kind": "design",
+      "target": "Actual compact FLOAT application button artwork",
+      "paths": [
+        "src/Widgets/ReplacementTaskbar.cs",
+        "tests/Opsis.TaskbarVmSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/4f9ce4a319236d06f25323becc87765653e2c0f8/src/Widgets/ReplacementTaskbar.cs",
+          "type": "Existing production taskbar and native icon/fixture owners",
+          "version": "4f9ce4a319236d06f25323becc87765653e2c0f8"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/4f9ce4a319236d06f25323becc87765653e2c0f8/src/UI/HistoricalTaskIcon.cs",
+          "type": "Existing production taskbar and native icon/fixture owners",
+          "version": "4f9ce4a319236d06f25323becc87765653e2c0f8"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/4f9ce4a319236d06f25323becc87765653e2c0f8/tests/Opsis.TaskbarVmSmoke/Program.cs",
+          "type": "Existing production taskbar and native icon/fixture owners",
+          "version": "4f9ce4a319236d06f25323becc87765653e2c0f8"
+        }
+      ],
+      "decisions": "Constrain actual local/observed icon decoding to available button dimensions only for detached layout. When an icon exists and text cannot fit, use centered icon-only presentation with existing accessible name and tooltip; retain text if icon absent, no fabricated icon. Preserve native bar historical icon-only width policy.",
+      "validation": "Extend existing Windows fixture to observe actual icon bounds, require decoded icon outside high contrast and accessible textless items, record in evidence JSON; source readback. Native execution pending.",
+      "limitations": "No new icon assets or live compositor claim; physical DPI and visual review pending. Fixture uses local executable pins and may not exercise a live HWND icon.",
+      "assetRights": "Existing actual local icons and original UI; no external asset added."
     }
   ]
 }
