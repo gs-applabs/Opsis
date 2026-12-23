@@ -1,0 +1,55 @@
+name: Seasonal R5 full-duration water refinement (review only)
+on:
+  push:
+    branches: ['roadmap/r41-5-spectrum-brand']
+    paths:
+      - 'tools/wallpaper/refine_seasonal_water.py'
+      - 'tools/wallpaper/test_refine_seasonal_water.py'
+      - '.github/workflows/seasonal-water-quality.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render-review:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Review-only production dependencies and checks
+        run: |
+          python -m pip install numpy==2.2.6 opencv-python-headless==4.12.0.88
+          if ($LASTEXITCODE -ne 0) { throw 'Review dependency setup failed' }
+          python -m unittest discover -s tools/wallpaper -p test_refine_seasonal_water.py -v
+          if ($LASTEXITCODE -ne 0) { throw 'Masked light regression failed' }
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue) -or !(Get-Command ffprobe -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'FFmpeg tool installation failed' }
+          }
+          ffmpeg -version
+      - name: Reuse the exact approved media recovery owner
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          & tools/wallpaper/Get-ApprovedSeasonalR5.ps1 -Destination (Join-Path $env:RUNNER_TEMP 'seasonal-quality-source')
+      - name: Render and decode all three full-duration review candidates
+        run: |
+          $source = Join-Path $env:RUNNER_TEMP 'seasonal-quality-source'
+          $out = Join-Path $env:RUNNER_TEMP 'seasonal-quality-review'
+          $ledger = 'docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json'
+          foreach ($scene in @('autumn','spring','summer')) {
+            python tools/wallpaper/refine_seasonal_water.py $scene --source (Join-Path $source ($scene+'.webm')) --ledger $ledger --output (Join-Path $out ($scene+'-refined.webm')) --seconds 60
+            if ($LASTEXITCODE -ne 0) { throw "Full review render failed: $scene" }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seasonal-water-refined-fhd60-review-only
+          path: ${{ runner.temp }}/seasonal-quality-review/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

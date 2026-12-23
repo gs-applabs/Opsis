@@ -6201,6 +6201,44 @@
       "validation": "EN/EL native smoke for selection and unchanged preferences, screenshot export; exact Windows execution pending.",
       "limitations": "This is a saved-settings snapshot/diagram, not live Start Studio or Windows shell pixels. No certification of shell policies or physical UI.",
       "assetRights": "Existing actual product artwork and local saved metadata; no new external assets."
+    },
+    {
+      "id": "R5-OPS-SEASONAL-FULL-WATER-LIGHT-20261223",
+      "kind": "design",
+      "target": "Full 60-second Autumn, Spring and Summer water illumination review candidates",
+      "paths": [
+        "tools/wallpaper/refine_seasonal_water.py",
+        "tools/wallpaper/test_refine_seasonal_water.py",
+        ".github/workflows/seasonal-water-quality.yml",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51290138147",
+          "type": "Exact six source video recovery and approved hashes",
+          "version": "a43d4a1f3cc1ddb123662b78018899d42210aa7d"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51301668482",
+          "type": "Actual seven built-in installed media, preserved baseline",
+          "version": "9bb9fade0015efc2ac30fec695802035e763da58"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/cfea44dd52ca21bbe2e9fda5d259a37428d59b69/tools/wallpaper/water_flow.py",
+          "type": "Existing original water authoring pipeline; no duplicate runtime owner",
+          "version": "cfea44dd52ca21bbe2e9fda5d259a37428d59b69"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/cfea44dd52ca21bbe2e9fda5d259a37428d59b69/docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json",
+          "type": "Approved source identity pins",
+          "version": "cfea44dd52ca21bbe2e9fda5d259a37428d59b69"
+        }
+      ],
+      "decisions": "Reuse the original seasonal artwork and prior reviewed conservative water polygons. Apply bounded periodic luminance only, in native YUV source coordinates; no spatial remapping or chroma change before encoding. Inward feather, chroma and black/highlight suppression. Check each processed frame outside mask; exclusive output and full VP9 decode. Use existing recovery owner for review CI. Preserve approved installed hashes, stable IDs and original installer; do not promote unreviewed output.",
+      "validation": "Local tested source blob fde7206b820516a854f79569bc6ac299e078c1a6 and tests ef1ed3a63cbfa1a1f6686d02ffe6bb06eb26a415: 3/3 tests across three scene masks, exact 60s phase and color/range protection. Actual full Autumn FHD60 VP9 3600 decoded frames, 60s, 70954210 bytes, SHA256 a3d182127011eec0454573af96186879e746e6f873a64087bc1abe7a250d5c02, zero outside-mask luma/chroma changes before encoding, max delta 8; separate 120-frame native test PSNR 47.736221 dB versus source. Full Spring/Summer and CI pending at record time.",
+      "limitations": "Fixed authored polygons and sampled visual review do not prove semantic segmentation of every moving object. The effect is illumination only, not a physical fluid simulation. Encoding can change pixels even outside the authored mask; full aesthetic, installed GPU and loop continuity approval are distinct. Original source rights remain pending; no installation of new candidates, no release/main promotion. Encoder version differences can change candidate digests.",
+      "assetRights": "Existing exact approved Seasonal source videos, original procedural light math; no additional visual assets. Source-asset rights still pending."
     }
   ]
 }
