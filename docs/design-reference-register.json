@@ -5954,6 +5954,39 @@
         }
       ],
       "assetRights": "No asset changes."
+    },
+    {
+      "id": "R5-OPS-SINGLE-AUDIO-PRESET-OWNER-20261223",
+      "kind": "design",
+      "target": "Audio Widget preset context menu and optional Audio Enhancement settings",
+      "paths": [
+        "src/Widgets/WidgetEngine.cs",
+        "src/UI/MainWindow.cs",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9bb9fade0015efc2ac30fec695802035e763da58/src/Widgets/WidgetEngine.cs",
+          "type": "Existing context menu, visual preset and resource owner",
+          "version": "9bb9fade0015efc2ac30fec695802035e763da58"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9bb9fade0015efc2ac30fec695802035e763da58/src/UI/MainWindow.cs",
+          "type": "Existing conditional Audio Enhancement page and system-wide consent",
+          "version": "9bb9fade0015efc2ac30fec695802035e763da58"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9bb9fade0015efc2ac30fec695802035e763da58/src/Services/MediaSuiteDetector.cs",
+          "type": "Existing optional feature detection",
+          "version": "9bb9fade0015efc2ac30fec695802035e763da58"
+        }
+      ],
+      "decisions": "When Media Suite is installed and navigation available, widget preset entry is only a shortcut to the existing settings; without it standalone widget retains its sole visual-preset editor. Use the existing saved settings event with UI thread and disposal guards. Preserve separate per-widget display styles, existing audio consent, and feature gating.",
+      "validation": "Add four-branch native policy assertion and run existing resource cleanup gates; exact Windows UI and audio acceptance pending.",
+      "limitations": "This is one owner per supported configuration, not removal of standalone functionality. No physical audio or actual installed context-menu certification yet. Other duplicate settings require source audit.",
+      "assetRights": "Existing controls, localized text and settings only."
     }
   ]
 }

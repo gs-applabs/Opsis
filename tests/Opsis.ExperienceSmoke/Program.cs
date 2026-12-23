@@ -600,6 +600,11 @@ try
             ArchivePlaylistService.ExtractVideos(invalidPlaylist).Count == 0,
             "3625 forward-port failed playlist never publishes a partial cache: " + Path.GetFileName(invalidPlaylist));
     // Real settings store and existing subscribers, in the isolated test profile.
+    Check(WidgetWindow.UsesMainAudioPresetOwner(true, true) &&
+        !WidgetWindow.UsesMainAudioPresetOwner(false, true) &&
+        !WidgetWindow.UsesMainAudioPresetOwner(true, false) &&
+        !WidgetWindow.UsesMainAudioPresetOwner(false, false),
+        "R5 one editable audio preset owner, standalone fallback preserved");
     var freshWallpaper = WallpaperSettings.FreshDefaults("Balanced");
     Check(freshWallpaper.WeatherSpatialMode == "Auto" && !freshWallpaper.AudioEnabled &&
         freshWallpaper.WeatherSimulation == "Auto", "P154 fresh wallpaper uses safe automatic depth and live weather without audio");

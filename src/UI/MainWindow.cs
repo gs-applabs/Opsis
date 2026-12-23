@@ -1012,6 +1012,8 @@ namespace MotionDesk.UI
                 pageKey = "Personalization";
             }
             if (pageKey == "Profiles") pageKey = "Automation";
+            if (pageKey == "AudioEnhancement" && !_navButtons.ContainsKey(pageKey) && Services.MediaSuiteDetector.IsInstalled())
+                RebuildSidebarNav();
             if (pageKey.StartsWith("plugin:", StringComparison.Ordinal) && !_navButtons.ContainsKey(pageKey) &&
                 Services.PluginHost.Instance.GetNavigationItems().Any(item => "plugin:" + item.Key == pageKey))
                 RebuildSidebarNav();
@@ -5994,7 +5996,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             var presetItems = AudioSpectrumService.Presets.Select(p =>
                 (p.Name, (EventHandler)((_, _) =>
                 {
-                    var a = AppSettings.Load(); a.AudioEnhancementPreset = p.Name; a.Save();
+                    AppSettings.Update(a => a.AudioEnhancementPreset = p.Name);
                     _enhancementSpectrum?.ApplyPreset(p.Name);
                     MarkActive(presetButtons!, p.Name);
                     if (apoInstalled && ConfirmSystemWideEq())

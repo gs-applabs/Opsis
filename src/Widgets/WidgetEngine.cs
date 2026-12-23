@@ -258,12 +258,12 @@ namespace MotionDesk.Widgets
         }
         internal int PrivateFontCount => _widgetFonts.Count;
         private bool _movingWithGuides;
-        private Action? _clockStyleSubscription, _weatherLocationSubscription, _additionalWidgetChanged;
+        private Action? _clockStyleSubscription, _weatherLocationSubscription, _additionalWidgetChanged, _audioPresetSubscription;
         private Action<bool>? _quickSettingsActivity;
         private readonly CancellationTokenSource _widgetLifetime = new();
         private bool OwnerClosed => _widgetResourcesDisposed || IsDisposed || Disposing || RuntimeSessionPolicy.IsTerminating;
         internal bool ResourcesReleased => _widgetResourcesDisposed && !_perfHooked &&
-            _clockStyleSubscription == null && _weatherLocationSubscription == null && _additionalWidgetChanged == null &&
+            _clockStyleSubscription == null && _weatherLocationSubscription == null && _additionalWidgetChanged == null && _audioPresetSubscription == null &&
             _themeHandler == null && _presentationPrivacyChanged == null && _quickSettingsActivity == null &&
             _nativeMonitorTimer == null && _weatherAnimation == null && _audioSpectrum == null && _webView == null && _glassPane == null &&
             _widgetFonts.Count == 0;
@@ -446,6 +446,8 @@ namespace MotionDesk.Widgets
             _weatherLocationSubscription = null;
             if (_additionalWidgetChanged != null) PluginHost.Instance.Changed -= _additionalWidgetChanged;
             _additionalWidgetChanged = null;
+            if (_audioPresetSubscription != null) AppSettings.SettingsSaved -= _audioPresetSubscription;
+            _audioPresetSubscription = null;
             Release(_widgetLifetime.Cancel);
             if (_movingWithGuides) { _movingWithGuides = false; Release(SnapOverlayWindow.ReleaseIfCreated); }
             var timer = _nativeMonitorTimer; _nativeMonitorTimer = null;
@@ -717,22 +719,25 @@ namespace MotionDesk.Widgets
                 menu.Items.Add(winamp);
                 menu.Items.Add(new ToolStripSeparator());
 
-                // "Audio Enhancement" presets (εμπνευσμένο από τη λογική του FXSound — βλ. σχόλιο
-                // στο AudioSpectrumService.Presets) — κοινό preset με τη σελίδα Audio Enhancement.
-                var currentPreset = AppSettings.Load().AudioEnhancementPreset;
-                var presetMenu = new ToolStripMenuItem(LocalizationManager.T("WidgetMenu.EnhancePreset"));
-                foreach (var (name, _) in AudioSpectrumService.Presets)
+                // One editable preset owner at a time. When the existing optional
+                // Audio Enhancement page is available, this menu is only a shortcut.
+                if (UsesMainAudioPresetOwner(MediaSuiteDetector.IsInstalled(), TrayApplicationContext.OpenPage != null))
+                    menu.Items.Add(LocalizationManager.T("WidgetMenu.EnhancePreset"), null,
+                        (_, _) => TrayApplicationContext.OpenPage?.Invoke("AudioEnhancement"));
+                else
                 {
-                    var item = new ToolStripMenuItem(name) { Checked = currentPreset == name };
-                    item.Click += (_, _) =>
+                    // Standalone Spectrum keeps its visualization preset without
+                    // attempting system-wide EQ (which requires explicit consent).
+                    var currentPreset = AppSettings.Load().AudioEnhancementPreset;
+                    var presetMenu = new ToolStripMenuItem(MainWindow.StudioText("Visualization preset", "Προεπιλογή οπτικοποίησης"));
+                    foreach (var (name, _) in AudioSpectrumService.Presets)
                     {
-                        var a = AppSettings.Load(); a.AudioEnhancementPreset = name; a.Save();
-                        _audioPresetChangedHandler?.Invoke();
-                        if (EqualizerApoService.IsInstalled) EqualizerApoService.ApplyPreset(name);
-                    };
-                    presetMenu.DropDownItems.Add(item);
+                        var item = new ToolStripMenuItem(name) { Checked = currentPreset == name };
+                        item.Click += (_, _) => AppSettings.Update(a => a.AudioEnhancementPreset = name);
+                        presetMenu.DropDownItems.Add(item);
+                    }
+                    menu.Items.Add(presetMenu);
                 }
-                menu.Items.Add(presetMenu);
                 menu.Items.Add(new ToolStripSeparator());
             }
             else if (string.Equals(WidgetId, "weather", StringComparison.OrdinalIgnoreCase))
@@ -856,8 +861,8 @@ namespace MotionDesk.Widgets
         private Action? _audioStyleChangedHandler;
         public void OnAudioStyleChanged(Action handler) => _audioStyleChangedHandler = handler;
 
-        private Action? _audioPresetChangedHandler;
-        public void OnAudioPresetChanged(Action handler) => _audioPresetChangedHandler = handler;
+        internal static bool UsesMainAudioPresetOwner(bool mediaSuiteInstalled, bool canNavigate) =>
+            mediaSuiteInstalled && canNavigate;
 
         private void SetAudioStyle(string style)
         {
@@ -1163,12 +1168,31 @@ namespace MotionDesk.Widgets
             values.Font = WidgetFont("Segoe UI", 9);
 
             var spectrum = _audioSpectrum = new AudioSpectrumService(20);
-            spectrum.ApplyPreset(AppSettings.Load().AudioEnhancementPreset);
+            string currentPreset = AppSettings.Load().AudioEnhancementPreset;
+            spectrum.ApplyPreset(currentPreset);
             var equalizer = new EqualizerControl { Dock = DockStyle.Fill, Style = AudioStyle };
             panel.Controls.Add(equalizer);
             equalizer.BringToFront();
             OnAudioStyleChanged(() => equalizer.Style = AudioStyle);
-            OnAudioPresetChanged(() => spectrum.ApplyPreset(AppSettings.Load().AudioEnhancementPreset));
+            void RefreshSharedPreset()
+            {
+                if (OwnerClosed) return;
+                var next = AppSettings.Peek().AudioEnhancementPreset;
+                if (next == currentPreset) return;
+                spectrum.ApplyPreset(next);
+                currentPreset = next;
+            }
+            _audioPresetSubscription = () =>
+            {
+                if (OwnerClosed || !IsHandleCreated) return;
+                if (InvokeRequired)
+                {
+                    try { BeginInvoke(new Action(RefreshSharedPreset)); } catch (InvalidOperationException) { }
+                }
+                else RefreshSharedPreset();
+            };
+            AppSettings.SettingsSaved += _audioPresetSubscription;
+            HandleCreated += (_, _) => RefreshSharedPreset();
 
             void Update()
             {
