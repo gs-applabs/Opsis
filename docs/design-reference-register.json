@@ -5191,6 +5191,43 @@
       "validation": "Actual 1280x720 EGL OpenGL ES software-rendered frames inspected, including two scene times and pointer positions; scene body fingerprints matched to the rendered source. Not an installed Windows compositor test. Source contracts adjusted to actual reviewed implementation.",
       "limitations": "Canyon 160-step primary/reflection tracing cost not certified on physical GPU; Firefly remains stylized procedural forest; visual parity with Sucrose, native 2K/4K performance and approved final replacement not established.",
       "assetRights": "Original GLSL; no external asset or imported competitor source."
+    },
+    {
+      "id": "R5-OPS-OWNER-REJECT-CANYON-FIREFLY-20261223",
+      "kind": "design",
+      "target": "Owner-rejected Red Canyon and Firefly Hollow visual candidates",
+      "paths": [
+        "src/Widgets/wallpaper/studio-landscapes.js",
+        "tests/WallpaperPointerMotion.test.cjs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/commit/4e57a404cb5685e12647c3e6ca830e65333a1649",
+          "type": "Exact rejected rendered source",
+          "version": "4e57a404cb5685e12647c3e6ca830e65333a1649"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/3fa8843ca69cdc6fda2a2381041f38e40e61514a/src/Widgets/wallpaper/studio-landscapes.js",
+          "type": "Pre-review runtime baseline restored only as temporary compatibility fallback",
+          "version": "3fa8843ca69cdc6fda2a2381041f38e40e61514a"
+        },
+        {
+          "url": "https://polyhaven.com/a/rock_face_02",
+          "type": "Photogrammetric cliff material/model reference, CC0 candidate",
+          "version": "2026-12-23"
+        },
+        {
+          "url": "https://polyhaven.com/a/forrest_ground_01",
+          "type": "Photoscanned forest floor PBR reference, CC0 candidate",
+          "version": "2026-12-23"
+        }
+      ],
+      "decisions": "Owner explicitly rejects the latest visual candidates as cartoonish. Restore exact pre-review shader and associated tests; preserve rejected commits, prior gallery assets, all other changes and scene IDs. Do not promote rejected media, count as finished wallpapers or replace with another stylized shader. Existing shared Cycles/PBR production path and reviewed realistic 3D assets are the next target. Prior runtime is temporary compatibility, not final visual approval.",
+      "validation": "Exact prior source restored; no new render or visual acceptance. Prior certifications left running.",
+      "limitations": "No new photorealistic output yet. Actual asset acquisition, geometry, animation and visual review remain.",
+      "assetRights": "No new external asset imported; candidate sources only."
     }
   ]
 }

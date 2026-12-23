@@ -416,128 +416,86 @@ vec3 scene(vec2 p,vec2 u,float t){
  return c;
 }`,
         'Studio Canyon': `
-// Original world-space canyon. Conservative signed-distance marching uses the
-// existing Studio fragment renderer; no image, separate engine or video.
-float canyonCenter(float z){return .67*sin(z*.24+.5)+.28*sin(z*.51-1.2);}
-float canyonSpur(float z,float side){return .52*noise(vec2(z*.58,side*7.))+ .23*noise(vec2(z*1.8,side*9.));}
-float canyonWidth(float y,float z,float side){
- float ledges=(.075+.095*noise(vec2(z*.55,side*6.)))*sin(y*5.2+1.6*noise(vec2(z*.8,y*.44)))+.035*sin(y*13.4+z*.41);
- float gullies=.18*pow(noise(vec2(z*2.9,y*.43+side*7.)),3.);
- return 1.16+.30*max(y,0.)+canyonSpur(z,side)*.95+ledges+gullies;
-}
-float canyonFloor(vec3 q){
- float x=abs(q.x-canyonCenter(q.z));
- return .014+.28*smoothstep(.80,1.35,x)+.018*noise(q.xz*4.);
-}
-float canyonDistance(vec3 q){
- float x=q.x-canyonCenter(q.z),side=step(0.,x);
- float top=2.7+.66*noise(vec2(q.z*.35,side*17.))+.38*noise(vec2(q.z*.85,side*27.));
- float wall=canyonWidth(q.y,q.z,side)-abs(x);
- return min(max(wall,q.y-top),q.y-canyonFloor(q));
-}
-float canyonTrace(vec3 ro,vec3 rd,float cap){
- float d=.015;
- for(int i=0;i<160;i++){
-  float h=canyonDistance(ro+rd*d);
-  if(h<.0035+.0011*d)return d;
-  d+=max(.012,h*.52);
-  if(d>cap)break;
- }
- return -1.;
-}
-vec3 canyonNormal(vec3 p){
- vec2 e=vec2(.004,0.);
- return normalize(vec3(canyonDistance(p+e.xyy)-canyonDistance(p-e.xyy),canyonDistance(p+e.yxy)-canyonDistance(p-e.yxy),canyonDistance(p+e.yyx)-canyonDistance(p-e.yyx)));
-}
-float canyonShadow(vec3 p,vec3 light){
- float shade=1.,d=.035;
- for(int i=0;i<24;i++){
-  float h=canyonDistance(p+light*d);
-  shade=min(shade,9.*max(0.,h)/d);
-  d+=clamp(h*.5,.035,.45);
-  if(h<.002||d>8.)break;
- }
- return clamp(shade,0.,1.);
-}
-vec3 canyonSky(vec3 rd,vec3 light,float a){
- vec3 sky=mix(vec3(.91,.67,.47),vec3(.23,.43,.67),pow(clamp(rd.y*1.65,0.,1.),.66));
- float solar=max(0.,dot(rd,light));
- sky+=vec3(.56,.30,.095)*pow(solar,18.);
- sky=mix(sky,vec3(1.,.95,.80),smoothstep(.9988,.9994,solar));
- if(rd.y>.04){
-  vec2 q=rd.xz/(rd.y+.18)*1.12+vec2(.045*sin(a),.024*cos(a));
-  float cloud=smoothstep(.50,.75,fb(q+vec2(4.,7.)))*smoothstep(.03,.16,rd.y);
-  sky=mix(sky,vec3(.84,.72,.62)*(.72+.28*solar),cloud*.63);
- }
- return sky;
-}
-vec3 canyonStone(vec3 q,vec3 n,vec3 light,float shade){
- float fold=noise(q.xz*1.4)*.36+.10*sin(q.z*1.8);
- float bedding=(q.y+fold)*18.;
- float bedWave=.5+.5*sin(bedding);
- float lamina=.5+.5*sin(bedding*3.1+noise(q.xz*4.)*2.);
- float fissure=pow(1.-abs(2.*noise(vec2(q.z*9.+noise(q.xz*3.),q.y*2.2))-1.),6.);
- float seam=pow(max(0.,sin(bedding+.65)),12.);
- float grain=noise(vec2(q.z*92.+q.x*51.,q.y*85.));
- vec3 rock=mix(vec3(.43,.17,.075),vec3(.86,.43,.21),.34+.42*bedWave+.11*lamina);
- rock=mix(rock,vec3(.68,.47,.30),smoothstep(.58,.93,bedWave)*.43);
- rock*=.77+.22*grain-.24*seam-.20*fissure;
- float diffuse=max(0.,dot(n,light));
- float ambient=.28+.17*max(n.y,0.);
- vec3 color=rock*(ambient+diffuse*shade*vec3(1.05,.82,.59));
- color+=rock*vec3(.11,.18,.27)*max(0.,n.y);
- // The sediment shelf shares the same spatial material field as the walls.
- float ground=smoothstep(.42,.85,n.y)*exp(-max(q.y,0.)*2.5);
- float gravel=noise(q.xz*31.+noise(q.xz*3.)*2.);
- color=mix(color,rock*(.43+.19*gravel+.43*diffuse*shade),ground*.68);
- return color;
-}
-vec3 canyonFog(vec3 color,vec3 rd,float distance,vec3 light){
- float fog=1.-exp(-distance*.078);
- vec3 haze=mix(vec3(.71,.51,.37),vec3(.87,.64,.44),pow(max(0.,dot(rd,light)),3.));
- return mix(color,haze,clamp(fog,0.,.94));
+float canyonSpur(float x,float seed){
+ float ridgeShape=1.-abs(2.*noise(vec2(x,seed))-1.);
+ return pow(ridgeShape,2.1)*.66+.34*noise(vec2(x*2.7,seed+8.));
 }
 vec3 scene(vec2 p,vec2 u,float t){
  float a=2.*PI*mod(t,30.)/30.;
- vec2 cameraShift=pointerDepth(.95);
- vec3 ro=vec3(canyonCenter(-4.)+.18+cameraShift.x*2.5,1.48+cameraShift.y*2.,-4.);
- vec3 target=vec3(canyonCenter(7.),.82,7.);
- vec3 forward=normalize(target-ro),right=normalize(cross(vec3(0.,1.,0.),forward)),up=cross(forward,right);
- vec3 rd=normalize(forward+p.x*right*1.13+p.y*up*1.13);
- vec3 light=normalize(vec3(-.44,.68,.39));
- float hit=canyonTrace(ro,rd,48.);
- float waterY=.075;
- float waterHit=rd.y<-.0001?(waterY-ro.y)/rd.y:-1.;
- if(waterHit>0.&&waterHit<48.&&(hit<0.||waterHit<hit)){
-  vec3 q=ro+rd*waterHit;
-  if(canyonFloor(q)<waterY){
-   // Surface normals evolve in world space; the river does not scroll as a photograph.
-   float w1=q.z*12.+q.x*5.-4.*a,w2=q.z*23.-q.x*8.-7.*a,w3=q.x*29.+q.z*17.-11.*a;
-   vec2 local=p-pointerWorld();
-   float wake=pointerMotion.z*exp(-dot(local,local)*45.)*smoothstep(.08,.30,.55-pointerMotion.y);
-   float wakePhase=length(local)*100.-5.*a;
-   vec3 n=normalize(vec3(.032*cos(w1)-.024*cos(w2)+.016*cos(w3)+.025*wake*sin(wakePhase),1.,.052*cos(w1)+.041*cos(w2)+.018*cos(w3)));
-   vec3 reflected=reflect(rd,n);
-   float reflectionHit=canyonTrace(q+vec3(0.,.025,0.),reflected,24.);
-   vec3 reflection=canyonSky(reflected,light,a);
-   if(reflectionHit>0.){
-    vec3 rq=q+vec3(0.,.025,0.)+reflected*reflectionHit,rn=canyonNormal(rq);
-    reflection=canyonFog(canyonStone(rq,rn,light,.72),reflected,reflectionHit,light);
-   }
-   float fresnel=.035+.69*pow(1.-clamp(dot(n,-rd),0.,1.),4.);
-   vec3 base=vec3(.035,.16,.145)+vec3(.028,.075,.039)*(.5+.5*sin(w2));
-   vec3 water=mix(base,mix(reflection,canyonSky(reflected,light,a),.15),fresnel);
-   float sparkle=pow(max(0.,dot(reflected,light)),86.);
-   water+=vec3(1.,.75,.39)*sparkle*.65;
-   float brokenFoam=band(canyonFloor(q)-waterY,.009)*smoothstep(.4,.82,noise(q.xz*23.+vec2(.08*sin(a),.14*cos(a))));
-   water=mix(water,vec3(.62,.67,.51),brokenFoam*.35);
-   return canyonFog(water,rd,waterHit,light);
-  }
+ vec2 sun=vec2(-.52,.25)-pointerDepth(.04);
+ float sunHalo=exp(-length(p-sun)*5.5);
+ vec3 c=ramp(vec3(.94,.64,.40),vec3(.20,.36,.53),smoothstep(.32,1.,u.y));
+ c+=vec3(.38,.17,.055)*sunHalo;
+ c=mix(c,vec3(1.,.91,.73),disc(p-sun,.028));
+ vec2 cloudPos=vec2(p.x+.035*sin(a),u.y*3.)+pointerDepth(.15);
+ float cloud=smoothstep(.49,.75,fb(cloudPos*vec2(4.,2.8)+8.))*band(u.y-.74,.12);
+ c=mix(c,vec3(.94,.72,.56),cloud*.47);
+ float x=p.x;
+ float riverCenter=.10*sin(5.2*u.y+.5)-.12*sin(2.2*u.y);
+ float riverWidth=.05+.38*pow(max(0.,.49-u.y),1.1);
+ // Distant eroded mesas remain softly silhouetted behind the five local depth planes.
+ float farX=x+pointerDepth(.09).x;
+ float farTop=.49+.13*canyonSpur(farX*3.4,6.)+.045*noise(vec2(farX*12.,17.));
+ c=mix(c,vec3(.64,.42,.36), (1.-smoothstep(farTop-.003,farTop+.003,u.y))*.79);
+ for(int i=0;i<5;i++){
+  float k=float(i);
+  vec2 shift=pointerDepth(.20+.17*k);
+  float layerX=x+shift.x, layerY=u.y+shift.y;
+  float relief=dryRidge(layerX*(3.4+k*.95)+k*9.,19.+k*3.);
+  float spurs=canyonSpur(layerX*(6.+k*1.6)+k*5.,24.+k);
+  float top=.77-.071*k+.135*relief+.075*spurs;
+  float inner=riverWidth+.29-.052*k+.045*noise(vec2(layerY*13.,k+4.));
+  float wall=abs(layerX-riverCenter)+.07*sin(layerY*7.+k)-inner;
+  float flank=smoothstep(-.005,.006,wall);
+  float silhouette=1.-smoothstep(top,top+.002,layerY);
+  // Cross-bedded sandstone, intermittent darker seams and vertical weathering.
+  vec2 rockQ=vec2(layerX*(4.8+k*.24),layerY*3.);
+  float fold=fb(rockQ+vec2(k*7.,13.));
+  float bedding=layerY*76.+7.*fold+3.1*sin(layerX*8.5+k);
+  float bedWave=.5+.5*sin(bedding);
+  float lamina=.5+.5*sin(bedding*2.7+noise(rockQ*2.4)*2.1);
+  float seam=pow(max(0.,sin(bedding+.65)),14.);
+  float fluting=1.-abs(2.*noise(vec2(layerX*(29.+k*7.)+fold*.36,layerY*3.5+k))-1.);
+  float fissure=pow(fluting,8.)*(.44+.56*noise(rockQ*4.));
+  float grain= noise(vec2(layerX*186.,layerY*155.));
+  float lit=smoothstep(-.55,.55,-layerX+.19*sin(layerY*8.)+.22*spurs);
+  float ledge=band(top-layerY,.022)*(.30+.70*lit);
+  float occlusion=band(wall,.038)*(.45+.55*(1.-lit));
+  vec3 rock=ramp(vec3(.18,.064,.053),vec3(.86,.43,.22),lit*.78+.12);
+  rock=mix(rock,vec3(.79,.52,.33)*(.62+.38*lit),smoothstep(.48,.84,bedWave)*.45);
+  rock*=.74+.13*bedWave+.095*lamina+.10*grain-.19*seam-.25*fissure;
+  rock+=vec3(.22,.13,.06)*ledge;
+  rock*=1.-.24*occlusion;
+  float haze=.52-.095*k;
+  rock=mix(rock,vec3(.69,.45,.36),haze);
+  c=mix(c,rock,silhouette*flank);
  }
- if(hit<0.)return canyonSky(rd,light,a);
- vec3 q=ro+rd*hit,n=canyonNormal(q);
- vec3 c=canyonStone(q,n,light,canyonShadow(q+n*.012,light));
- return canyonFog(c,rd,hit,light);
+ float waterLimit=1.-smoothstep(.43,.46,u.y);
+ float distanceToBank=abs(x-riverCenter)-riverWidth;
+ float waterMask=(1.-smoothstep(-.005,.006,distanceToBank))*waterLimit;
+ float depth=.17/max(.035,.49-u.y+.035);
+ vec2 flow=vec2((x-riverCenter)*depth*9.,depth);
+ float waves=sin(flow.y*39.-4.*a+sin(flow.x*4.+a)*1.3);
+ vec2 mouseDelta=p-pointerWorld();
+ float wake=pointerMotion.z*exp(-dot(mouseDelta,mouseDelta)*35.)*(1.-smoothstep(.0,.08,abs(pointerWorld().x-riverCenter)-riverWidth))*smoothstep(0.,.06,.46-pointerMotion.y);
+ float ripples=sin(flow.y*83.+flow.x*7.-7.*a+2.6*wake*sin(length(mouseDelta)*85.-6.*a));
+ float micro=sin(flow.y*151.+flow.x*18.-11.*a);
+ float glints=pow(max(0.,.55*waves+.30*ripples+.15*micro),7.);
+ float bankReflection=exp(-abs(distanceToBank)*21.)*(.64+.36*waves);
+ vec3 water=ramp(vec3(.035,.125,.15),vec3(.24,.47,.40),.48+.23*waves+.13*ripples+.05*micro);
+ water=mix(water,vec3(.40,.23,.14),bankReflection*.55);
+ water+=vec3(.85,.56,.27)*glints*band(x-riverCenter+.07*sin(flow.y),.11)*.85;
+ float bankStrip=smoothstep(-.012,.003,distanceToBank)*(1.-smoothstep(.024,.052,distanceToBank))*waterLimit;
+ float pebbles=noise(vec2(x*213.,u.y*148.));
+ vec3 gravel=ramp(vec3(.21,.105,.071),vec3(.61,.40,.25),pebbles);
+ c=mix(c,gravel,bankStrip*.91);
+ float shore=band(distanceToBank,.0045);
+ float brokenFoam=smoothstep(.25,.78,.5+.28*ripples+.22*micro);
+ water=mix(water,vec3(.75,.77,.64),shore*brokenFoam*.68);
+ c=mix(c,water,waterMask);
+ float dust=band(u.y-.39,.055)*smoothstep(.40,.74,fb(vec2(x*6.+.15*sin(a),u.y*17.)));
+ c=mix(c,vec3(.87,.64,.47),dust*.14);
+ return c;
 }`,
         'Studio Snowfall': `
 vec3 scene(vec2 p,vec2 u,float t){
@@ -607,82 +565,18 @@ float hollowTrunk(vec2 q,float h,float seed){
   float line=height+bx*(.8+.32*seed);
   branches=max(branches,(1.-smoothstep(.009,.021,abs(v-line)))*smoothstep(0.,.025,bx)*(1.-smoothstep(.21,.34,bx)));
  }
- float canopy=0.;
- for(int i=0;i<4;i++){
-  float k=float(i),r=hash(vec2(seed*13.,k+1.));
-  vec2 center=vec2(bend+(k-1.5)*h*.125,h*(.72+.18*r));
-  vec2 leafQ=(q-center)/vec2(h*(.16+.04*r),h*(.18+.04*r));
-  float irregular=.14*(noise(q*vec2(115.,95.)+seed*13.+k)-.5);
-  canopy=max(canopy,1.-smoothstep(.82+irregular,1.+irregular,length(leafQ)));
- }
- float leaves=smoothstep(.28,.65,noise(q*vec2(175.,190.)+seed*9.));
- return max(max(trunk,branches*.88),canopy*(.78+.22*leaves));
+ float canopy=1.-smoothstep(.76,1.,length((q-vec2(bend,h*.79))/vec2(h*.32,h*.27)));
+ float leaves=smoothstep(.30,.64,noise(q*vec2(260.,210.)+seed*9.));
+ return max(max(trunk,branches*.88),canopy*(.52+.48*leaves));
 }
 float hollowGrass(vec2 q,float seed){
  float v=q.y;
  float blade=abs(q.x-(.018+.016*seed)*v*v*sin(seed*19.));
  return (1.-smoothstep(.0012,.0038,blade))*step(0.,v)*step(v,1.);
 }
-// Near woodland geometry: tapered trunks, flared roots and a forked
-// branch canopy. All masks share the same world coordinates and depth.
-vec4 hollowOldTree(vec2 q,float seed,float a,float localWind){
- float y=clamp(q.y,0.,1.);
- float bend=.040*sin(y*5.+seed)+.012*sin(a+seed)*y*y;
- bend+=localWind*y*y*.018;
- float rootFlare=.080*exp(-max(q.y,0.)*12.);
- float width=.082-.037*y+rootFlare;
- float x=q.x-bend;
- float trunk=1.-smoothstep(width-.002,width+.003,abs(x));
- float root=0.;
- for(int i=0;i<3;i++){
-  float k=float(i),side=mod(k+seed,2.)<1.?-1.:1.;
-  float spread=.13+.067*k;
-  float curve=.075*(1.-smoothstep(.00,spread,abs(x)));
-  float mask=(1.-smoothstep(.007,.018,abs(q.y-curve)))*step(0.,x*side)*(1.-smoothstep(spread-.03,spread,abs(x)));
-  root=max(root,mask);
- }
- float limbs=0., canopy=0.;
- for(int i=0;i<3;i++){
-  float k=float(i),side=mod(k+seed,2.)<1.?-1.:1.;
-  float bx=x*side;
-  float branchY=.57+.13*k+bx*(.60+.16*k)-.22*bx*bx+.018*sin(bx*15.+seed)*smoothstep(0.,.20,bx);
-  float taper=.030*(1.-clamp(bx/.38,0.,1.))+.004;
-  float arm=(1.-smoothstep(taper,taper+.003,abs(q.y-branchY)))*smoothstep(0.,.025,bx)*(1.-smoothstep(.31,.38,bx));
-  limbs=max(limbs,arm);
-  vec2 leafQ=(vec2(bx,q.y)-vec2(.31,.57+.13*k+.31*(.60+.16*k)))/vec2(.135,.095);
-  float edge=.16*(noise(q*vec2(61.,72.)+seed+k)-.5);
-  canopy=max(canopy,(1.-smoothstep(.68+edge,1.+edge,length(leafQ)))*smoothstep(.22,.58,noise(q*vec2(155.,185.)+k)));
- }
- float barkGrain=fb(vec2(x*88.+noise(vec2(x*22.,q.y*7.))*2.,q.y*6.+seed));
- float groove=pow(1.-abs(2.*noise(vec2(x*115.+.8*noise(q*12.),q.y*5.+seed))-1.),6.);
- float light=smoothstep(-width,width,-x);
- vec3 bark=mix(vec3(.022,.032,.029),vec3(.133,.112,.078),light*.68+.22*barkGrain);
- bark*=.68+.46*barkGrain-.23*groove;
- float moss=smoothstep(.43,.69,fb(q*vec2(52.,27.)+seed))*exp(-max(q.y,0.)*2.7);
- bark=mix(bark,vec3(.076,.124,.061),moss*.65);
- float wood=max(trunk,max(root,limbs))*step(-.045,q.y);
- vec3 leaves=mix(vec3(.016,.043,.027),vec3(.048,.102,.056),noise(q*vec2(55.,65.)+seed));
- return vec4(mix(leaves,bark,wood),max(wood,canopy*.92));
-}
-float hollowFern(vec2 q,float a,float seed,float breeze){
- float mask=0.;
- for(int i=0;i<5;i++){
-  float k=float(i),angle=(k-2.)*.37+.09*sin(a+seed+k)+breeze*.12;
-  vec2 r=rotate(angle)*q;
-  float y=r.y;
-  float mid=.07*y*y;
-  float leafWidth=.19*sin(PI*clamp(y,0.,1.));
-  float ribs=fract(y*10.+abs(r.x)*2.5);
-  float leaflet=(1.-smoothstep(leafWidth*.72,leafWidth+.015,abs(r.x-mid)))
-    *smoothstep(.16,.33,ribs)*(1.-smoothstep(.65,.94,ribs));
-  float stem=1.-smoothstep(.012,.026,abs(r.x-mid));
-  mask=max(mask,max(stem,leaflet)*step(.02,y)*step(y,1.));
- }
- return mask;
-}
 vec3 scene(vec2 p,vec2 u,float t){
  float a=2.*PI*mod(t,30.)/30.;
- vec2 moon=p-vec2(.19,.31)+pointerDepth(.04);
+ vec2 moon=p-vec2(.35,.29)+pointerDepth(.04);
  vec3 c=ramp(vec3(.105,.205,.23),vec3(.009,.020,.051),u.y);
  c+=vec3(.28,.39,.52)*exp(-length(moon)*7.)*.48;
  c=mix(c,lunar(moon,.046,.68),disc(moon,.046));
@@ -690,60 +584,36 @@ vec3 scene(vec2 p,vec2 u,float t){
  c+=vec3(.49,.65,.82)*starsStill*smoothstep(.52,.9,u.y)*(.85+.15*sin(a));
  float opening=.24+.075*sin(u.y*6.);
  // Narrow shafts are broken by the canopy; no full-frame lens distortion.
- float ray=band(p.x-.19+(u.y-.81)*.44,.085)+band(p.x-.12+(u.y-.81)*.69,.037)*.55;
+ float ray=band(p.x-.35+(u.y-.79)*.54,.085)+band(p.x-.28+(u.y-.79)*.79,.037)*.55;
  float moonMist=ray*band(u.y-.51,.29)*(.50+.50*noise(vec2(p.x*13.+.1*sin(a),u.y*7.)));
  c+=vec3(.11,.18,.23)*moonMist*.50;
  for(int i=0;i<5;i++){
-  float k=float(i),density=7.8+k*1.1;
+  float k=float(i),density=14.+k*3.;
   vec2 shift=pointerDepth(.20+.18*k);
   float x=p.x+k*.77+shift.x,layerY=u.y+shift.y;
   float ground=.49-k*.089+.064*dryRidge(x*3.1,14.+k);
-  // Neighbor cells overlap, so the crowns and limbs are never cut at cell edges.
-  float cell=floor(x*density);
-  float cover=0.; vec3 treeColor=vec3(0.);
-  vec3 foliage=ramp(vec3(.19,.32,.35),vec3(.026,.078,.062),k*.23);
-  for(int j=-1;j<=1;j++){
-   float id=cell+float(j),seed=hash(vec2(id,k+2.));
-   float anchor=(id+.25+.5*seed)/density;
-   float localX=x-anchor;
-   float rootGround=.49-k*.089+.064*dryRidge(anchor*3.1,14.+k);
-   float h=.13+k*.026+.105*seed;
-   vec2 treeQ=vec2(localX,layerY-rootGround);
-   float wind=.16*sin(a+k)+.09*sin(2.*a+seed);
-   float conifer=remasterTree(treeQ,h,seed,wind,0.);
-   float hardwood=hollowTrunk(treeQ,h*1.18,seed);
-   float tree=clamp(mix(conifer,hardwood,step(.56,seed)),0.,1.);
-   float rim=band(abs(localX)-h*.018,.006)*smoothstep(.12,.75,treeQ.y/h);
-   vec3 bark=foliage*(.78+.16*noise(vec2(x*90.,layerY*83.)))+vec3(.04,.06,.055)*rim;
-   if(tree>cover){cover=tree;treeColor=bark;}
-  }
+  float seed=hash(vec2(floor(x*density),k+2.));
+  float localX=(fract(x*density)-.5)/density;
+  float h=.095+k*.025+.12*seed;
+  vec2 treeQ=vec2(localX,layerY-ground);
+  float wind=.16*sin(a+k)+.09*sin(2.*a+seed);
+  float conifer=remasterTree(treeQ,h,seed,wind,0.);
+  float hardwood=hollowTrunk(treeQ,h*1.18,seed);
+  float tree=mix(conifer,hardwood,step(.56,seed));
   float side=smoothstep(opening-.04,opening+.08,abs(p.x+.08*sin(u.y*9.)));
+  vec3 foliage=ramp(vec3(.16,.29,.31),vec3(.015,.052,.044),k*.23);
+  float rim=band(abs(localX)-h*.018,.006)*smoothstep(.12,.75,treeQ.y/h);
+  vec3 bark=foliage*(.74+.20*noise(vec2(x*145.,layerY*111.)))+vec3(.045,.065,.060)*rim;
+  c=mix(c,bark,clamp(tree,0.,1.)*mix(.45,1.,side));
   float groundMask=1.-smoothstep(ground-.005,ground+.005,layerY);
-  float moss=.7*fb(vec2(x*13.,layerY*23.))+.3*noise(vec2(x*75.,layerY*83.));
-  vec3 floorColor=mix(foliage*.52,foliage*.82,smoothstep(.28,.75,moss));
+  float moss=noise(vec2(x*95.,layerY*126.));
+  vec3 floorColor=mix(foliage*.49,foliage*.93,smoothstep(.33,.75,moss));
   c=mix(c,floorColor,groundMask);
-  c=mix(c,treeColor,cover*mix(.30,1.,side));
   float mist=band(layerY-ground-.022,.049)*smoothstep(.37,.72,fb(vec2(x*5.+.10*sin(a),u.y*15.)));
-  c=mix(c,vec3(.20,.31,.34),mist*(.20-.021*k));
+  c=mix(c,vec3(.20,.31,.34),mist*(.15-.014*k));
  }
- // The clearing receives a second, depth-local shaft over the distant
- // trees. The near trees and ferns are composed after it and occlude it.
- float clearingLight=moonMist*(1.-smoothstep(.19,.56,abs(p.x)))*band(u.y-.44,.34);
- c+=vec3(.055,.105,.115)*clearingLight*.65;
- // A perspective woodland path: the floor material becomes finer with
- // distance, with irregular banks and moonlit moss instead of a flat strip.
+ // A near-camera bank of grasses and a meandering clear woodland floor.
  vec2 fg=p+pointerDepth(.96);
- float pathY=u.y+pointerDepth(.85).y;
- float pathCenter=.047*sin(pathY*13.)-.065*sin(pathY*5.);
- float pathWidth=.024+.28*pow(1.-clamp(pathY/.37,0.,1.),1.65);
- float pathZ=.24/max(.025,.37-pathY);
- vec2 pathUV=vec2((fg.x-pathCenter)*pathZ,pathZ);
- float pathRough=.015*(noise(pathUV*13.)-.5);
- float pathMask=smoothstep(-.018,.014,pathWidth-abs(fg.x-pathCenter)+pathRough)*(1.-smoothstep(.25,.36,pathY));
- float pathGrain=.65*fb(pathUV*vec2(11.,6.))+.35*noise(pathUV*35.);
- float pathLight=exp(-abs(fg.x-pathCenter)*4.)*(.44+.56*clearingLight);
- vec3 pathColor=mix(vec3(.028,.052,.044),vec3(.107,.143,.117),.36+.34*pathGrain+.20*pathLight);
- c=mix(c,pathColor,pathMask*.84);
  float floorEdge=.105+.055*noise(vec2(fg.x*5.,31.));
  float grassX=fg.x*72.;
  float seed=hash(vec2(floor(grassX),31.));
@@ -753,26 +623,6 @@ vec3 scene(vec2 p,vec2 u,float t){
  grassQ.x+=grassQ.y*grassQ.y*(.009*sin(a+seed*7.)+.013*breeze);
  float grass=hollowGrass(grassQ,seed)*smoothstep(.20,.64,abs(fg.x+.075*sin(u.y*9.)));
  c=mix(c,vec3(.023,.078,.050)+vec3(.045,.075,.032)*seed,grass*.86);
- // Ferns are independently animated, rooted outside the central walking
- // corridor. Vary scale and silhouette by world cell, not by frame.
- float fernX=fg.x*9.;
- float fernCell=floor(fernX);
- float fernSeed=hash(vec2(fernCell,91.));
- float fernBase=.040+.045*fernSeed;
- float fernHeight=.10+.10*fernSeed;
- vec2 fernQ=vec2((fract(fernX)-.5)*1.75,(u.y-fernBase)/fernHeight);
- float fern=hollowFern(fernQ,a,fernSeed,breeze)*step(.25,abs(fg.x))*step(.38,fernSeed);
- vec3 fernColor=mix(vec3(.018,.056,.033),vec3(.105,.205,.086),smoothstep(.04,.84,fernQ.y));
- c=mix(c,fernColor,fern*.90);
- // Two near trunks frame the clearing. Render them before the firefly
- // sprites, retaining a mask for depth-dependent particle occlusion.
- vec2 nearP=p+pointerDepth(1.);
- float aspectEdge=min(.95,.43*resolution.x/resolution.y);
- vec4 leftTree=hollowOldTree(vec2(nearP.x+aspectEdge,u.y+.018),3.,a,breeze);
- vec4 rightTree=hollowOldTree(vec2(nearP.x-aspectEdge*.96,u.y-.013),6.,a,breeze);
- float treeOcclusion=max(leftTree.a,rightTree.a);
- c=mix(c,leftTree.rgb,leftTree.a);
- c=mix(c,rightTree.rgb,rightTree.a);
  for(int i=0;i<32;i++){
   float k=float(i),seed=hash(vec2(k,9.)),z=.35+.65*hash(vec2(k,17.));
   float phase=k*2.399;
@@ -784,14 +634,13 @@ vec3 scene(vec2 p,vec2 u,float t){
   // Short flashes with quiet intervals, varied by depth and seed.
   float pulse=pow(.5+.5*sin(a*(3.+floor(seed*6.))+phase),7.);
   float pause= smoothstep(.20,.52,.5+.5*sin(a*(1.+floor(seed*2.))+phase*.67));
-  float blink=.045+.955*pulse*pause;
-  float radius=.0020+.0035*z;
+  float blink=.014+.986*pulse*pause;
+  float radius=.0017+.003*z;
   float core=exp(-dot(d,d)/(radius*radius));
   float halo=exp(-length(d)/(.012+.017*z));
   float ambient=exp(-length(d)/(.040+.018*z));
   vec3 lantern=ramp(vec3(.64,.92,.28),vec3(1.,.83,.35),seed);
-  float visibility=1.-treeOcclusion*(1.-smoothstep(.77,.98,z));
-  c+=lantern*blink*(core*.86+halo*.23+ambient*.035)*z*visibility;
+  c+=lantern*blink*(core*.86+halo*.17+ambient*.024)*z;
  }
  return c;
 }`

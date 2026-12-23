@@ -37,9 +37,7 @@ test('native built-in routing stays separate from local iframe API (source contr
 test('three authored scenes use independent depth and local response instead of generic warp',()=>{
  const {fragment}=require('../src/Widgets/wallpaper/studio-scenes.js');
  for(const id of ['Studio Canyon','Studio Snowfall','Studio Fireflies']){
-  const source=fragment(id);assert.match(source,/float weight=0\./);
-  if(id==='Studio Canyon')assert.match(source,/cameraShift=pointerDepth\(\.95\)/);
-  else assert.match(source,/pointerDepth\(\.20\+\.1[78]\*k\)/);
+  const source=fragment(id);assert.match(source,/float weight=0\./);assert.match(source,/pointerDepth\(\.20\+\.1[78]\*k\)/);
  }
  assert.match(fragment('Studio Canyon'),/float wake=pointerMotion.z/);
  assert.match(fragment('Studio Snowfall'),/float breeze=pointerMotion.z/);
@@ -66,7 +64,7 @@ test('P98 Canyon and Firefly retain original IDs, depth, and authored material l
   assert.match(s,/float weight=0\./);
   assert.match(s,/2\.\*PI\*mod\(t,30\.\)\/30\./);
  }
- for(const term of ['canyonSpur','bedding','lamina','fissure','reflectionHit','brokenFoam'])assert.ok(canyon.includes(term),term);
+ for(const term of ['canyonSpur','bedding','lamina','fissure','bankReflection','brokenFoam'])assert.ok(canyon.includes(term),term);
  for(const term of ['hollowTrunk','hollowGrass','moonMist','floorColor','pulse','pause','lantern'])assert.ok(firefly.includes(term),term);
  assert.match(canyon,/float wake=pointerMotion.z/);
  assert.match(firefly,/center\+=attract\*/);
@@ -81,24 +79,4 @@ test('P99 Winter Pines and Caldera preserve depth and add actual scene materials
  assert.match(snow,/float breeze=pointerMotion.z/);
  assert.match(caldera,/float weight=0\./);
  assert.match(caldera,/horizon-pointerMotion.y/);
-});
-
-test('Canyon and Firefly near geometry use stable seeds, local wind and occlusion without photo plates',()=>{
- const {fragment,ids,plate}=require('../src/Widgets/wallpaper/studio-scenes.js');
- assert.equal(ids.length,30);
- assert.equal(plate('Studio Canyon'),undefined);
- assert.equal(plate('Studio Fireflies'),undefined);
- const canyon=fragment('Studio Canyon'),firefly=fragment('Studio Fireflies');
- for(const term of ['canyonDistance','canyonTrace','canyonNormal','canyonShadow','canyonFloor','pointerDepth(.95)','reflectionHit'])assert.ok(canyon.includes(term),term);
- for(const term of ['hollowOldTree','hollowFern','rootFlare','treeOcclusion','fernCell','float visibility=1.-treeOcclusion'])assert.ok(firefly.includes(term),term);
- assert.match(canyon,/for\(int i=0;i<160;i\+\+\)/);
- assert.match(canyon,/reflect\(rd,n\)/);
- assert.match(firefly,/float fernSeed=hash\(vec2\(fernCell,91\.\)\)/);
-});
-
-test('reviewed forest overlaps adjacent tree crowns and preserves a perspective clearing',()=>{
- const {fragment}=require('../src/Widgets/wallpaper/studio-scenes.js');
- const s=fragment('Studio Fireflies');
- assert.match(s,/for\(int j=-1;j<=1;j\+\+\)/);
- for(const term of ['rootGround','pathWidth','pathZ','pathGrain','clearingLight'])assert.ok(s.includes(term),term);
 });
