@@ -128,7 +128,7 @@ namespace MotionDesk.Services
         }
 
         // ---- Wallpaper "Weather" mode: richer data than the widget (cloud cover, wind direction, precipitation, UTC offset).
-        // Cached for 10 minutes per location (shared by every screen's bridge); on failure the last good payload (even if stale)
+        // Cached for five minutes per location (shared by every screen's bridge); on failure the last good payload (even if stale)
         // is returned, otherwise {"ok":false} and the wallpaper keeps a clear sky with the real time of day.
         private static readonly object _wpLock = new();
         private static readonly Dictionary<string, (string Json, DateTime At)> _wpCache = new(StringComparer.Ordinal);
@@ -138,6 +138,9 @@ namespace MotionDesk.Services
             (humidity==null||humidity is >=0 and <=100);
         private static string WeatherKey(double lat,double lon)=>WeatherCoord.Inv(lat)+","+WeatherCoord.Inv(lon);
         private const int WallpaperWeatherCacheLimit = 8;
+        // One cadence for every native weather widget and wallpaper host.
+        internal const int RefreshIntervalMs = 5 * 60 * 1000;
+        internal static readonly TimeSpan RefreshInterval = TimeSpan.FromMilliseconds(RefreshIntervalMs);
 
         private static string BuildWallpaperUrl(double lat, double lon) =>
             $"https://api.open-meteo.com/v1/forecast?latitude={WeatherCoord.Inv(lat)}&longitude={WeatherCoord.Inv(lon)}" +
@@ -156,7 +159,7 @@ namespace MotionDesk.Services
         private static string CachedOrPending(string key,bool pending)
         {
             if(_wpCache.TryGetValue(key,out var cached))
-                return DateTime.UtcNow-cached.At>=TimeSpan.FromMinutes(10)?MarkStale(cached.Json):cached.Json;
+                return DateTime.UtcNow-cached.At>=RefreshInterval?MarkStale(cached.Json):cached.Json;
             return pending?"{\"ok\":false,\"pending\":true}":"{\"ok\":false}";
         }
         public static string GetWallpaperWeatherCached(double lat, double lon)
@@ -183,14 +186,16 @@ namespace MotionDesk.Services
             string key=WeatherKey(lat,lon);
             lock(_wpLock)
             {
-                if(_wpCache.TryGetValue(key,out var cached)&&DateTime.UtcNow-cached.At<TimeSpan.FromMinutes(10))
+                if(_wpCache.TryGetValue(key,out var cached)&&DateTime.UtcNow-cached.At<RefreshInterval)
                     return Task.FromResult(cached.Json);
                 if(_wpRefreshing.TryGetValue(key,out var task))return task;
                 if(_wpRetryAfter.TryGetValue(key,out long until)&&Environment.TickCount64<until)
                     return Task.FromResult(CachedOrPending(key,false));
                 if(_wpRefreshing.Count>=4)return Task.FromResult(CachedOrPending(key,true));
+                // Start-based cache cadence prevents a slow fetch from skipping the next five-minute poll.
+                DateTime requestedAt = DateTime.UtcNow;
                 task=Task.Run(async ()=>{
-                    try{return await FetchWallpaperWeather(lat,lon,key).ConfigureAwait(false);}
+                    try{return await FetchWallpaperWeather(lat,lon,key,requestedAt).ConfigureAwait(false);}
                     catch(Exception){lock(_wpLock){Backoff(key);return CachedOrPending(key,false);}}
                     finally{lock(_wpLock)_wpRefreshing.Remove(key);}
                 });
@@ -205,7 +210,7 @@ namespace MotionDesk.Services
             if(_wpRetryAfter.Count>WallpaperWeatherCacheLimit)
                 _wpRetryAfter.Remove(_wpRetryAfter.OrderBy(x=>x.Value).First().Key);
         }
-        private static async Task<string> FetchWallpaperWeather(double lat,double lon,string key)
+        private static async Task<string> FetchWallpaperWeather(double lat,double lon,string key,DateTime requestedAt)
         {
             string? json = null;
             try
@@ -236,7 +241,7 @@ namespace MotionDesk.Services
                 if (json != null)
                 {
                     _wpRetryAfter.Remove(key);
-                    _wpCache[key] = (json, DateTime.UtcNow);
+                    _wpCache[key] = (json, requestedAt);
                     if (_wpCache.Count > WallpaperWeatherCacheLimit)
                         _wpCache.Remove(_wpCache.OrderBy(x => x.Value.At).First().Key);
                     return json;

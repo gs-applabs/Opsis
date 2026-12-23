@@ -726,7 +726,7 @@ function drawWeather(dt) {
     try { WeatherWallpaper.draw(ctx, dt, { id: cfg.performanceMode }); } finally { ctx.restore(); }
 }
 
-// Ο καιρός έρχεται από τη C# πλευρά (cache 10 λεπτών, fallback σε 2ο πάροχο) — το JS δεν κάνει δικτυακές κλήσεις.
+// Ο καιρός έρχεται από τη C# πλευρά (cache 5 λεπτών, fallback σε 2ο πάροχο) — το JS δεν κάνει δικτυακές κλήσεις.
 let infoTimer = null;
 // Ώρα / ημερομηνία / θερμοκρασία στην οθόνη (μόνο στο Weather mode). Η ώρα είναι αυτή του σκηνικού (τοποθεσία ή προσομοίωση).
 function updateWeatherInfo() {
@@ -807,12 +807,12 @@ async function pollWeatherOnce(revision) {
                 if (revision !== weatherRevision || isPaused) return false;
                 if (local.ok === true) {
                     localAthensOverlayWeather = {...local, windKmh: typeof local.wind === 'number' ? Math.round(local.wind) : null};
-                    localReady = true;
+                    localReady = local.stale !== true;
                 }
             } catch (_) { /* no local observation; do not relabel Athens weather */ }
         }
         updateWeatherInfo();
-        return data.ok === true && localReady;
+        return data.ok === true && data.stale !== true && localReady;
     } catch (e) { return false; }   // κρατάει τα προηγούμενα δεδομένα
 }
 // Το host object δεν επιστρέφει Task: ζητάμε ανανέωση (επιστρέφει αμέσως) και διαβάζουμε την cache μετά από λίγο — με επαναλήψεις αν δεν έχει έρθει ακόμα.
@@ -1387,7 +1387,7 @@ function startPolling() {
     if (isPaused) return;
     updateWeatherInfo();
     if (cfg.weatherInfo) infoTimer = setInterval(updateWeatherInfo, 1000);
-    if (usesAtmosphere(cfg.mode) || cfg.weatherInfo) weatherTimer = setInterval(refreshWeather, 600000);
+    if (usesAtmosphere(cfg.mode) || cfg.weatherInfo) weatherTimer = setInterval(refreshWeather, cfg.weatherRefreshMs === 300000 ? cfg.weatherRefreshMs : 300000);
     if (cfg.mode === 'Desktop') deskTimer = setInterval(refreshDesk, 60000);
     if (cfg.mode !== 'Ancient Athens' && cfg.performanceMode !== 'Battery')
         audioTimer = setInterval(refreshAudioPulse, cfg.performanceMode === 'High' ? 250 : 600);

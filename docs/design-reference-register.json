@@ -5830,6 +5830,24 @@
       "validation": "Local Python 17/17 tests (10 prior plus 7 new fixtures): hash-based discovery, missing required Fog, tamper, unapproved content, credits and seven-entry staging. Exact tested blobs: 54e24954b2ae79c7d5da3b23a2d641aa23999c41 stage, a1789c04fe8a2e6ff8c7dc7757ac9ed5227594f0 recovery, 7d2d40676cd535ee5d4b44c074bed4a7ccb73b07 tests. Actual seam candidates 3600 packets each, 59.999 s, VP9 FHD60; local review only. Existing 0154f4d core CI reported separate P154 old missing/explicit Off and malformed depth assertion failure; other certification pending. Exact new Windows retrieval and integration pending.",
       "limitations": "Fog byte extraction not yet run on the new path. Source page and historical attribution support license, not a universal rights audit of every asset. Historical Fog is a time-lapse, not new cinematic interactive art. Seasonal seam repair is not full art upgrade and not yet promoted; all 30 graphical upgrades, Gaming/Cinematic recovery and physical AMD acceptance remain open. No automatic release/main promotion.",
       "assetRights": "Preserve original creator and CC BY-SA 4.0 for Fog adaptation/poster, no new copyrighted media or rejected assets. Seasonal original rights review still pending."
+    },
+    {
+      "id": "R5-OPS-WEATHER-5MIN-20261223",
+      "kind": "nonvisual",
+      "target": "Shared native and wallpaper weather cadence",
+      "paths": [
+        "src/Widgets/WeatherService.cs",
+        "src/Widgets/WallpaperWindow.cs",
+        "src/Widgets/WidgetEngine.cs",
+        "src/Widgets/wallpaper/index.html",
+        "tests/WeatherFreshness.test.cjs",
+        ".github/workflows/weather-spatial.yml",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "reason": "One five-minute polling/cache policy for built-in weather consumers; remove the widget-only interval setting to avoid a second owner; retain provider-specific Expires rules and one-minute failure retry.",
+      "validation": "Weather freshness/offline and source-policy checks added to existing Windows workflow. Native compilation and execution pending.",
+      "limitations": "Provider observation update times and rate limits are independent of polling; paused or suspended consumers resume according to existing policy. Other third-party widget data APIs not changed."
     }
   ]
 }

@@ -34,3 +34,21 @@ test('weather bridge and widget share bounded rounded-coordinate refresh tasks',
  assert.match(s,/WeatherCoord.Inv\(lat\)\+","\+WeatherCoord.Inv\(lon\)/);
  assert.match(s,/observedAt = fallback.ObservedUtc\?/);
 });
+
+test('all active weather consumers use the shared five-minute refresh policy',()=>{
+ const s=readFileSync(require.resolve('../src/Widgets/WeatherService.cs'),'utf8');
+ const widget=readFileSync(require.resolve('../src/Widgets/WidgetEngine.cs'),'utf8');
+ const host=readFileSync(require.resolve('../src/Widgets/WallpaperWindow.cs'),'utf8');
+ const html=readFileSync(require.resolve('../src/Widgets/wallpaper/index.html'),'utf8');
+ assert.match(s,/RefreshIntervalMs = 5 \* 60 \* 1000/);
+ assert.match(s,/cached\.At>=RefreshInterval/);
+ assert.match(s,/cached\.At<RefreshInterval/);
+ assert.match(s,/_wpCache\[key\] = \(json, requestedAt\)/);
+ assert.match(widget,/MonitorTimer\(WeatherService\.RefreshIntervalMs\)/);
+ assert.match(widget,/ok \? WeatherService\.RefreshIntervalMs : 60000/);
+ assert.match(widget,/EffectiveMonitorInterval\(\) => IsSharedWeatherWidget/);
+ assert.match(widget,/if \(!IsSharedWeatherWidget &&/);
+ assert.match(host,/weatherRefreshMs = MotionDesk\.Services\.WeatherService\.RefreshIntervalMs/);
+ assert.match(html,/setInterval\(refreshWeather, cfg\.weatherRefreshMs === 300000 \? cfg\.weatherRefreshMs : 300000\)/);
+ assert.match(html,/data\.ok === true && data\.stale !== true && localReady/);
+});

@@ -320,6 +320,7 @@ namespace MotionDesk.Widgets
                 weatherGlass = settings.WeatherGlass,
                 signatureWeatherCard = settings.WeatherInfoCard && !SystemInformation.HighContrast,
                 weatherSpatialMode = "Auto", // Legacy wire field: depth is managed internally.
+                weatherRefreshMs = MotionDesk.Services.WeatherService.RefreshIntervalMs,
                 rainLandscapeIntensity = Math.Clamp(settings.RainLandscapeIntensity, 0, 200) / 100.0,
                 rainGlassIntensity = Math.Clamp(settings.RainGlassIntensity, 0, 200) / 100.0,
                 weatherPhotoFocusX = Math.Clamp(settings.WeatherPhotoFocusX, 0, 100) / 100.0,
@@ -371,14 +372,14 @@ namespace MotionDesk.Widgets
             return new { uri = i.Uri, style = i.Style, color = i.Color, stamp = i.Stamp };
         }
 
-        // Live weather for the "Weather" wallpaper mode (cached 10 min in WeatherService; the JS side polls every 10 min).
+        // Live weather for the "Weather" wallpaper mode (shared five-minute cadence in WeatherService).
         public string GetWeatherJson()
         {
             var settings = WallpaperSettings.Load();
             return MotionDesk.Services.WeatherService.GetWallpaperWeatherCached(settings.WeatherLat, settings.WeatherLon);
         }
 
-        // Starts a background refresh when the cached weather is missing or older than 10 minutes (returns immediately)
+        // Starts a background refresh when the cached weather is missing or older than five minutes (returns immediately)
         public void RequestWeatherRefresh()
         {
             var settings = WallpaperSettings.Load();
@@ -386,7 +387,7 @@ namespace MotionDesk.Widgets
         }
 
         // The built-in Ancient Athens theme always uses Athens observations, not
-        // the user's currently selected Weather city. The shared 10-minute cache
+        // the user's currently selected Weather city. The shared five-minute cache
         // prevents unnecessary service requests and SSD writes.
         private const double AncientAthensLat = 37.9715;
         private const double AncientAthensLon = 23.7267;

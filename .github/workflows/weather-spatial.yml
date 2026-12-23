@@ -46,7 +46,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Spatial renderer fallback tests
         run: |
-          node --test tests/weather-spatial/weather-spatial.test.cjs tests/WallpaperPointerMotion.test.cjs tests/WallpaperIdle.test.cjs tests/StudioSceneLifecycle.test.cjs tests/WallpaperVideoRecovery.test.cjs tests/WallpaperVideoRecoveryHost.test.cjs
+          node --test tests/weather-spatial/weather-spatial.test.cjs tests/WeatherFreshness.test.cjs tests/WeatherOffline.test.cjs tests/WallpaperPointerMotion.test.cjs tests/WallpaperIdle.test.cjs tests/StudioSceneLifecycle.test.cjs tests/WallpaperVideoRecovery.test.cjs tests/WallpaperVideoRecoveryHost.test.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Compile existing WebView smoke harness before product publish
         run: |

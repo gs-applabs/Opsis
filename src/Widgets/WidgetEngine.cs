@@ -268,8 +268,11 @@ namespace MotionDesk.Widgets
             _nativeMonitorTimer == null && _weatherAnimation == null && _audioSpectrum == null && _webView == null && _glassPane == null &&
             _widgetFonts.Count == 0;
         public int RefreshPercent { get; private set; } = 100;
-        private int EffectiveMonitorInterval() => Math.Clamp(
-            (int)(PerformanceProfile.Interval(_timerFeature, _timerBaseMs) * RefreshPercent / 100.0), 250, 3600000);
+        // Weather is a shared data feed, not a local animation/performance timer.
+        private bool IsSharedWeatherWidget => string.Equals(WidgetId, "weather", StringComparison.OrdinalIgnoreCase);
+        private int EffectiveMonitorInterval() => IsSharedWeatherWidget
+            ? Math.Clamp(_timerBaseMs, 60000, WeatherService.RefreshIntervalMs)
+            : Math.Clamp((int)(PerformanceProfile.Interval(_timerFeature, _timerBaseMs) * RefreshPercent / 100.0), 250, 3600000);
 
         // The refresh timer of a widget follows the performance profile: slower on weaker tiers and while the machine is under pressure (dynamic scaling).
         private System.Windows.Forms.Timer MonitorTimer(int baseMs, PerfFeature feature = PerfFeature.Widgets)
@@ -778,7 +781,7 @@ namespace MotionDesk.Widgets
             }
             menu.Items.Add(opacityMenu);
 
-            if ((_nativeMonitorTimer != null && _timerBaseMs > 0) || WidgetId.StartsWith("sdk-", StringComparison.OrdinalIgnoreCase))
+            if (!IsSharedWeatherWidget && ((_nativeMonitorTimer != null && _timerBaseMs > 0) || WidgetId.StartsWith("sdk-", StringComparison.OrdinalIgnoreCase)))
             {
                 var refreshMenu = new ToolStripMenuItem(MainWindow.StudioText("Update frequency", "Συχνότητα ενημέρωσης"));
                 foreach (int percent in new[] { 25, 50, 100, 200, 400 })
@@ -1857,7 +1860,7 @@ namespace MotionDesk.Widgets
                         displayedPlace=place;icon.HasObservation=false;icon.Invalidate();
                         values.Text=LocalizationManager.T("WidgetText.Loading");
                     }
-                    // the same providers, fallback and 10-minute cache as the wallpaper (NWS / Open-Meteo / MET Norway)
+                    // the same providers, fallback and five-minute cache as the wallpaper (NWS / Open-Meteo / MET Norway)
                     using var doc = System.Text.Json.JsonDocument.Parse(await WeatherService.GetWallpaperWeatherJsonAsync(lat, lon).WaitAsync(_widgetLifetime.Token));
                     if (OwnerClosed || revision != updateRevision) return;
                     var currentPlace=WallpaperSettings.Load();
@@ -1884,10 +1887,10 @@ namespace MotionDesk.Widgets
                 }
                 catch { if (OwnerClosed || revision != updateRevision) return; icon.HasObservation = false; icon.Invalidate(); values.Text = LocalizationManager.T("WidgetText.WeatherUnavailable"); ok = false; }
                 // Αν ο καιρός απέτυχε (π.χ. καμία σύνδεση στην εκκίνηση), ξαναδοκιμάζουμε σε 1 λεπτό αντί να
-                // περιμένουμε 15 λεπτά με "μη διαθέσιμο"· μετά την επιτυχία επιστρέφει στο κανονικό διάστημα.
+                // περιμένουμε πέντε λεπτά με "μη διαθέσιμο"· μετά την επιτυχία επιστρέφει στο κανονικό διάστημα.
                 if (!IsDisposed && _nativeMonitorTimer != null)
                 {
-                    _timerBaseMs = ok ? 900000 : 60000;
+                    _timerBaseMs = ok ? WeatherService.RefreshIntervalMs : 60000;
                     _nativeMonitorTimer.Interval = EffectiveMonitorInterval();
                 }
             }
@@ -1918,7 +1921,7 @@ namespace MotionDesk.Widgets
                 })); } catch (InvalidOperationException) { }
             };
             PluginHost.Instance.Changed += _additionalWidgetChanged;
-            _nativeMonitorTimer = MonitorTimer(900000);
+            _nativeMonitorTimer = MonitorTimer(WeatherService.RefreshIntervalMs);
             _nativeMonitorTimer.Tick += (_, _) => { Update(); };
             Update();
             UpdateNativeTimers();
