@@ -5164,6 +5164,33 @@
       "validation": "JavaScript syntax and actual scene module export verified; one source contract added. Shader compile, local/Windows rendering and before-after 2K/4K acceptance outstanding.",
       "limitations": "Analytic 2D shader geometry with depth planes, not physically traced 3D mesh; no visual parity claim or approved final replacement yet.",
       "assetRights": "Original authored shader geometry and procedural materials; no imported third-party assets."
+    },
+    {
+      "id": "R5-OPS-RENDER-REVIEW-CANYON-FIREFLY-20261223",
+      "kind": "design",
+      "target": "Red Canyon and Firefly Hollow reviewed scene replacement candidate",
+      "paths": [
+        "src/Widgets/wallpaper/studio-landscapes.js",
+        "tests/WallpaperPointerMotion.test.cjs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/b234a92104da87eb2927d5b7216ff95dbb74dfda/src/Widgets/wallpaper/studio-landscapes.js",
+          "type": "Previous actual rendered revision, foreground grid and clipped foliage observed",
+          "version": "b234a92104da87eb2927d5b7216ff95dbb74dfda"
+        },
+        {
+          "url": "https://github.com/gs-applabs/gs-applabs/blob/9822a947d49b1cd507e2ae0f87de0515f43d7377/docs/roadmap/R5.0/SPECTRUM-UPSTREAM-AUDIT-20261222.md",
+          "type": "Existing cinematic landscape and forest reference audit",
+          "version": "2026-12-22"
+        }
+      ],
+      "decisions": "Replace Canyon's flat layered corridor and tiled foreground with world-space implicit 3D terrain, bounded distance marching, normal-based rock shading, shadows, fog, reflected water and true small camera parallax. Firefly overlaps neighboring tree crowns, adds curved limbs and foliage, coherent floor/path perspective and depth-local illumination; preserves independent 30-second particle/plant motion. Prior candidate retained in Git history, posters and IDs unchanged. No new renderer.",
+      "validation": "Actual 1280x720 EGL OpenGL ES software-rendered frames inspected, including two scene times and pointer positions; scene body fingerprints matched to the rendered source. Not an installed Windows compositor test. Source contracts adjusted to actual reviewed implementation.",
+      "limitations": "Canyon 160-step primary/reflection tracing cost not certified on physical GPU; Firefly remains stylized procedural forest; visual parity with Sucrose, native 2K/4K performance and approved final replacement not established.",
+      "assetRights": "Original GLSL; no external asset or imported competitor source."
     }
   ]
 }
