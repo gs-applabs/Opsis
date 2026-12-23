@@ -52,6 +52,7 @@ internal sealed class ReplacementTaskbar : Form
     private long _trayReadAt;
     private bool _trayRoom;
     private int _detachedAppExtent;
+    private int _detachedCrossExtent;
     private string _textEra = "Opsis";
     private EraTaskbarArt.Palette? HistoricalPalette => EraTaskbarArt.For(_textEra);
     private readonly Button _desktop=new(){Text="▏",TabStop=true,Visible=false,AccessibleName="Show desktop / Εμφάνιση επιφάνειας εργασίας"};
@@ -605,7 +606,7 @@ internal sealed class ReplacementTaskbar : Form
         if (!ReferenceEquals(Font,shellFont)) Font=shellFont;
         var clockText=EraTaskbarArt.ClockText(textEra,DateTime.Now,vertical);
         if (_clock.Text != clockText) _clock.Text = clockText;
-        string key = $"{_startArtStyle}|{textEra}|{SignatureLook}|{contrast}|{DeviceDpi}|{vertical}|{Width}|{Height}|{_visual.Segmented}|{_visual.ThumbnailStyle}|{_visual.HoverPreview}|{_visual.Style}|{_visual.Alignment}|{_visual.ButtonWidth}|{_visual.ButtonGap}|{_visual.ShowTaskView}|{_visual.ShowClock}|{_desktopRequested}|{_visual.ActiveButtonAnimation}|{_visual.AnimationIntervalMs}|{UiTheme.TextPrimary.ToArgb()}|{UiTheme.Surface.ToArgb()}|" +
+        string key = $"{_startArtStyle}|{textEra}|{SignatureLook}|{contrast}|{DeviceDpi}|{vertical}|{Width}|{Height}|{OpsisTaskbarDesigner.IsDetached(_visual)}|{_visual.Segmented}|{_visual.ThumbnailStyle}|{_visual.HoverPreview}|{_visual.Style}|{_visual.Alignment}|{_visual.ButtonWidth}|{_visual.ButtonGap}|{_visual.ShowTaskView}|{_visual.ShowClock}|{_desktopRequested}|{_visual.ActiveButtonAnimation}|{_visual.AnimationIntervalMs}|{UiTheme.TextPrimary.ToArgb()}|{UiTheme.Surface.ToArgb()}|" +
             string.Join('|', pins) + "|" + string.Join("|",groups.Select(group=>(group.AppId??"")+":"+string.Join(",",group.Members.Select(window=>$"{window.Handle}:{window.Pid}:{window.Thread}:{window.Title}"))));
         if (_content == key)
         {
@@ -654,12 +655,17 @@ internal sealed class ReplacementTaskbar : Form
         // Normal native geometry retains its historical layout. Only detached
         // layouts fit optional controls to the available physical extent.
         _detachedAppExtent=0;
+        _detachedCrossExtent=0;
         if(OpsisTaskbarDesigner.IsDetached(_visual))
         {
             int Axis(Control button)=>vertical?button.Height:button.Width;
             var optional=new[]{_tray,_taskView,_clock,_desktop,_sound,_network,_notices,_battery};
-            var requested=optional.Select(button=>
-                (ReferenceEquals(button,_battery)?room&&(historical!=null||spectrumTray):button.Visible)?Axis(button):0).ToArray();
+            // Use explicit requested state, not inherited WinForms visibility:
+            // a parent may be temporarily hidden by the native tray handoff.
+            bool trayRequested=historical!=null||spectrumTray;
+            var requestedStates=new[]{trayRequested,_visual.ShowTaskView,_visual.ShowClock,_desktopRequested,
+                trayRequested&&room,trayRequested&&room,room&&(textEra=="10"||spectrumTray),trayRequested&&room};
+            var requested=optional.Select((button,index)=>requestedStates[index]?Axis(button):0).ToArray();
             var allocation=FitDetachedChrome(vertical?ClientSize.Height:ClientSize.Width,Axis(_start),
                 Math.Max(32,Math.Min(64,DeviceDpi*48/96)),requested);
             if(vertical)_start.Height=allocation.Start;else _start.Width=allocation.Start;
@@ -670,6 +676,11 @@ internal sealed class ReplacementTaskbar : Form
             }
             _detachedAppExtent=allocation.Apps;
             _root.PerformLayout();
+            // The scroll owner needs cross-axis space for its scrollbar.
+            // Reserve it conservatively so overflow cannot cut off the item.
+            int cross=vertical?ClientSize.Width:ClientSize.Height;
+            int scroll=vertical?SystemInformation.VerticalScrollBarWidth:SystemInformation.HorizontalScrollBarHeight;
+            _detachedCrossExtent=Math.Max(1,cross-Math.Min(scroll,Math.Max(0,cross-16)));
         }
         foreach (var fixedButton in new[] { _start, _taskView, _clock, _desktop, _tray, _sound, _network, _notices, _battery }) StyleButton(fixedButton, false);
         RefreshHistoricalTray(true);
@@ -721,21 +732,52 @@ internal sealed class ReplacementTaskbar : Form
         }
     }
 
+    // Bounded disposable Windows VM fixture uses the actual controls and
+    // ApplyState, without registering an overlay, enabling hooks or saving a profile.
+    internal static ReplacementTaskbar CreateDetachedFixture()
+    {
+        if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true" ||
+            Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")
+            throw new InvalidOperationException("Disposable hosted VM required.");
+        return new ReplacementTaskbar(Screen.PrimaryScreen!.DeviceName){TopMost=false};
+    }
+    internal void ApplyDetachedFixture(Rectangle bounds,OpsisTaskbarDesigner.Profile profile)
+    {
+        if(Bars.Values.Contains(this)||!OpsisTaskbarDesigner.IsDetached(profile))
+            throw new InvalidOperationException("Fixture is not an admitted detached test surface.");
+        Bounds=bounds;
+        if(!Visible)Show();
+        ApplyState(Enumerable.Repeat(Application.ExecutablePath,4).ToArray(),
+            Array.Empty<WinApi.AppWindow>(),IntPtr.Zero,profile);
+        _apps.AutoScrollPosition=Point.Empty;
+        PerformLayout();_root.PerformLayout();_apps.PerformLayout();
+    }
+    internal (Rectangle Lane,Rectangle FirstItem,bool StartVisible,int OptionalVisible,int Items) DetachedFixtureObservation()
+    {
+        var first=_apps.Controls.OfType<Button>().FirstOrDefault();
+        return (_apps.ClientRectangle,first?.Bounds??Rectangle.Empty,_start.Visible,
+            new[]{_tray,_taskView,_clock,_desktop,_sound,_network,_notices,_battery}.Count(x=>x.Visible),_apps.Controls.Count);
+    }
+
     private void AddItem(string label, Action click, bool active, IntPtr window = default,uint pid=0,uint thread=0,string? iconPath=null,
         HistoricalTaskGroups.Target[]? groupMembers=null,string? appId=null)
     {
         int gap=_visual.Segmented?Math.Max(3,_visual.ButtonGap):_visual.ButtonGap;
         int buttonWidth=_vertical?Math.Max(24,Width-2*Math.Max(3,_visual.ButtonGap)-2):_visual.ButtonWidth;
-        if(!_vertical&&_detachedAppExtent>0)
+        int buttonHeight=OpsisTaskbarDesigner.ButtonHeight(_visual,_vertical,Height);
+        if(_detachedAppExtent>0&&_detachedCrossExtent>0)
         {
-            // At least one complete application button fits the available
-            // lane; additional entries remain in the existing scroll owner.
-            gap=Math.Min(gap,Math.Max(0,(_detachedAppExtent-24)/2));
-            buttonWidth=Math.Max(24,Math.Min(buttonWidth,_detachedAppExtent-2*gap));
+            // Fit both dimensions and the actual margin, including narrow
+            // vertical bars and horizontal bars with an overflow scrollbar.
+            gap=Math.Min(gap,Math.Min(Math.Max(0,(_detachedAppExtent-24)/2),Math.Max(0,(_detachedCrossExtent-16)/2)));
+            int main=Math.Max(1,_detachedAppExtent-2*gap);
+            int cross=Math.Max(1,_detachedCrossExtent-2*gap);
+            if(_vertical){buttonWidth=Math.Min(buttonWidth,cross);buttonHeight=Math.Min(buttonHeight,main);}
+            else{buttonWidth=Math.Min(buttonWidth,main);buttonHeight=Math.Min(buttonHeight,cross);}
         }
         var item = new Button { Text = label, AutoEllipsis = true, AccessibleName = label,
             Width = buttonWidth,
-            Height = OpsisTaskbarDesigner.ButtonHeight(_visual, _vertical, Height),
+            Height = buttonHeight,
             Margin = new Padding(gap), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand,
             BackColor = active ? UiTheme.SurfaceHover : UiTheme.Surface, ForeColor = active ? UiTheme.AccentCyan : UiTheme.TextPrimary };
         item.Tag = groupMembers is {Length:>1}?groupMembers:(object)window;

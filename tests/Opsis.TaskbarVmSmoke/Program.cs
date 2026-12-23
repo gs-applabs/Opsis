@@ -85,6 +85,7 @@ internal static class Program
             Check(!TaskbarWindowPreview.OpenGroup(targets,anchor,"Large","7"),"closed group member refused");
             memberA.Close();
             var captures=new List<object>();
+            RunDetachedLayout(Check,Path.Combine(Path.GetDirectoryName(report)!,"compact-float-evidence"),captures);
             if (restart) RunExplorerRestart(Check,Path.Combine(Path.GetDirectoryName(report)!,"float-runtime-evidence"),captures);
             File.WriteAllText(report,JsonSerializer.Serialize(new{passed=true,results,captures,source=Environment.GetEnvironmentVariable("GITHUB_SHA")},new JsonSerializerOptions{WriteIndented=true}));
             return 0;
@@ -96,6 +97,46 @@ internal static class Program
             return 1;
         }
         finally { ReplacementTaskbar.Stop(); DeskStripHostEngine.CloseForExitIfCreated(); TaskbarWindowPreview.CloseCurrent(); try { Directory.Delete(root,true); } catch {} }
+    }
+
+    private static void RunDetachedLayout(Action<bool,string> check,string captureDirectory,List<object> captures)
+    {
+        // Actual native controls, isolated from the registered shell owner.
+        // Reuse a single form to exercise compact-to-expanded transitions.
+        using var bar=ReplacementTaskbar.CreateDetachedFixture();
+        var work=Screen.PrimaryScreen!.WorkingArea;
+        Directory.CreateDirectory(captureDirectory);
+        foreach(bool vertical in new[]{false,true})
+        {
+            int compactOptional=-1;
+            foreach(int extent in new[]{100,240,Math.Min(800,vertical?work.Height:work.Width)})
+            {
+                if(extent<100)throw new InvalidOperationException("Fixture work area too small.");
+                var profile=OpsisTaskbarDesigner.CreatePreset("Floating Glass");
+                profile.Edge=vertical?"Left":"Bottom";
+                profile.Thickness=36;profile.ButtonGap=20;
+                string before=JsonSerializer.Serialize(profile);
+                var bounds=new Rectangle(work.Left,work.Top,vertical?36:extent,vertical?extent:36);
+                bar.ApplyDetachedFixture(bounds,profile);
+                Application.DoEvents();
+                var observed=bar.DetachedFixtureObservation();
+                string label=(vertical?"vertical":"horizontal")+" "+extent;
+                check(observed.StartVisible&&observed.Items==4&&observed.Lane.Width>0&&observed.Lane.Height>0,
+                    "actual compact FLOAT has Start and app viewport "+label);
+                check(!observed.FirstItem.IsEmpty&&observed.Lane.Contains(observed.FirstItem),
+                    "actual compact FLOAT first app fits both axes "+label);
+                check(before==JsonSerializer.Serialize(profile),"actual compact FLOAT does not mutate profile "+label);
+                if(compactOptional<0)compactOptional=observed.OptionalVisible;
+                if(extent>=600)check(observed.OptionalVisible>compactOptional,"actual FLOAT restores optional chrome "+label);
+                string name=$"compact-float-{(vertical?"vertical":"horizontal")}-{extent}.png";
+                using var image=new Bitmap(bar.Width,bar.Height);
+                bar.DrawToBitmap(image,new Rectangle(Point.Empty,bar.Size));
+                image.Save(Path.Combine(captureDirectory,name),System.Drawing.Imaging.ImageFormat.Png);
+                captures.Add(new{kind="actual-control-render",file=name,vertical,extent,
+                    lane=observed.Lane,item=observed.FirstItem,optional=observed.OptionalVisible});
+            }
+        }
+        bar.Close();
     }
 
     private static void RunExplorerRestart(Action<bool,string> check,string captureDirectory,List<object> captures)

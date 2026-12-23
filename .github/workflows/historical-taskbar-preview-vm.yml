@@ -6,6 +6,8 @@ on:
       - '.github/workflows/3750-core-foundation.yml'
       - 'src/Widgets/TaskbarWindowPreview.cs'
       - 'src/Widgets/ReplacementTaskbar.cs'
+      - 'src/Services/OpsisTaskbarDesigner.cs'
+      - 'src/UI/TaskbarPlacementPreview.cs'
       - 'src/Widgets/HistoricalTaskGroups.cs'
       - 'src/UI/EraTaskbarArt.cs'
       - 'tests/Opsis.TaskbarVmSmoke/**'
@@ -38,5 +40,7 @@ jobs:
         if: always()
         with:
           name: historical-taskbar-preview-windows-2025
-          path: historical-preview-report.json
+          path: |
+            historical-preview-report.json
+            compact-float-evidence/*.png
           if-no-files-found: warn

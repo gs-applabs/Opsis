@@ -6532,6 +6532,39 @@
       "validation": "Actual local baseline ZIP 213165306 bytes, SHA256 dd1f8d02f22487ceb0dfe032d64dede8439259f724efcf242eec3510626326d6, 1295 entries, CRC PASS, 802/802 payload file hashes/sizes, 490/490 preview hashes, 112/112 manifest IDs. 352 JavaScript entries (158 distinct hashes), 49 preview scenes; 100 numbered plus 12 additional manifests. 33-source review ZIP 17463423 bytes, 286 original files, SHA256 a55903e420c4e42c28b71263cf05826371c12f592b381197cb287bf5771d61fe, CRC and copied source hashes PASS. Full historical delta 5/5 local synthetic fixture tests using same sha/unsafe helper API and injected decoder; exact script blobs 11d851576ccfb3090521d7afa5f78c8d8ae88568 and f8c698ba692b995aebcff9a7d26085fda6701f7d. Actual 1.4.6 delta extraction/decode and Windows workflow pending.",
       "limitations": "Historical 1.4.5 payload was previously identified; current session re-downloads and performs complete file/identity readback and isolated source copy, not 112 newly admitted wallpapers. Published compact JavaScript and artwork are not necessarily original editable generator projects. Original Seasonal layered sources, Spectrum R6, nine newer Weather files and remaining Gaming approvals are unresolved. No aesthetic improvement, new runtime, install, rights clearance or main/release promotion.",
       "assetRights": "Existing historical owner archive and source evidence only; retain licenses and attribution; no new redistribution authorization."
+    },
+    {
+      "id": "R5-OPS-FLOAT-CROSS-AXIS-NATIVE-FIXTURE-20261223",
+      "kind": "design",
+      "target": "Actual detached taskbar compact and expanded layout",
+      "paths": [
+        "src/Widgets/ReplacementTaskbar.cs",
+        "tests/Opsis.TaskbarVmSmoke/Program.cs",
+        ".github/workflows/historical-taskbar-preview-vm.yml",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/13dd994e85d2a5178cc0b0238e35c13748711f8c/src/Widgets/ReplacementTaskbar.cs",
+          "type": "Existing production owner and disposable Windows evidence",
+          "version": "13dd994e85d2a5178cc0b0238e35c13748711f8c"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/13dd994e85d2a5178cc0b0238e35c13748711f8c/tests/Opsis.TaskbarVmSmoke/Program.cs",
+          "type": "Existing production owner and disposable Windows evidence",
+          "version": "13dd994e85d2a5178cc0b0238e35c13748711f8c"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/13dd994e85d2a5178cc0b0238e35c13748711f8c/src/Services/OpsisTaskbarDesigner.cs",
+          "type": "Existing production owner and disposable Windows evidence",
+          "version": "13dd994e85d2a5178cc0b0238e35c13748711f8c"
+        }
+      ],
+      "decisions": "Fit both axes of existing scrollable application buttons and margin against detached extent, account for scrollbar, use explicit requested optional control state instead of inherited visibility, invalidate layout when detached mode changes. Reuse actual WinForms taskbar in isolated hosted fixture; capture real control bitmap, never claim compositor or historical fidelity.",
+      "validation": "Existing disposable Windows TaskbarVmSmoke adds horizontal/vertical compact and expanded control fit, preserved profile and restoration tests plus bitmap evidence. Exact Windows execution pending.",
+      "limitations": "No new shell activation or wallpaper changes; physical monitor/DPI and actual compositor acceptance remain pending.",
+      "assetRights": "Existing controls and product artwork; no external assets."
     }
   ]
 }
