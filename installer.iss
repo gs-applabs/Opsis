@@ -53,6 +53,12 @@
 #if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-review-reconstructed-summer-spectrum\wallpaper.webm")
   #error Missing required built-in summer wallpaper.
 #endif
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-100-066\wallpaper.webm")
+  #error Missing required built-in Fog Valley V2 wallpaper.
+#endif
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-100-066\attribution.txt")
+  #error Missing required Fog Valley attribution.
+#endif
 #if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-review-reconstructed-winter-spectrum\wallpaper.webm")
   #error Missing required built-in winter wallpaper.
 #endif

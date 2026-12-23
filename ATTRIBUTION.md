@@ -43,3 +43,8 @@ Powered by Poly Haven. See https://polyhaven.com/license. Individual source auth
 ## Seasonal R5 — built-in installer review payload
 
 Six owner-approved R5 reconstructions (Autumn, Carnival, Easter, Spring, Summer and Winter Spectrum) are recovered byte-for-byte from historical release `wallpapers-addon-v1.4.6` ([run 51290138147](https://github.com/gs-applabs/Opsis/actions/runs/51290138147)). The candidate main installer stages only those exact six videos; posters derive from the first frame; local playback wrappers and bilingual metadata are newly authored. Original source-asset creator/license and commercial distribution review remains pending; not production release authorization. No excluded Christmas/Heywood or unapproved review draft is included by this change. See `wallpapers/builtin-video/inventory.json` in the candidate payload for exact media and poster hashes.
+
+
+## Fog Valley V2 — existing approved Weather video recovery candidate
+
+The existing `opsis-100-066` adaptation is pinned by `addons/opsis-100/authoring/weather-2026-12-08/approved-videos.json`, not a new cinematic scene. Original: [Fog disappears over Koblenz (in Germany) in September 2016 (time laps).webm](https://commons.wikimedia.org/wiki/File:Fog_disappears_over_Koblenz_(in_Germany)_in_September_2016_(time_laps).webm), creator Renepick, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Historical OPSIS adaptation: fixed crop, scaling, retiming, interpolation, loop attempt, muted VP9 encoding. The adapted video and derived poster retain CC BY-SA 4.0; the local per-wallpaper attribution and About notice are retained. Historical time-lapse, not a newly created real-time 3D scene. Exact recovery and installed verification are pending; no new publication.

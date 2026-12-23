@@ -30,8 +30,8 @@ if ($legacyContainers.Count -gt 0) { throw 'Legacy OpsisContainers runtime artif
 $temporarySource = !$BuiltInVideoSource
 if ($temporarySource) { $BuiltInVideoSource = Join-Path ([IO.Path]::GetTempPath()) ('opsis-built-in-' + [Guid]::NewGuid().ToString('N')) }
 try {
-    if ($temporarySource) { & (Join-Path $repo 'tools/wallpaper/Get-ApprovedSeasonalR5.ps1') -Destination $BuiltInVideoSource }
-    python (Join-Path $repo 'tools/wallpaper/stage-core-videos.py') --source $BuiltInVideoSource --publish $destination --ledger (Join-Path $repo 'docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json')
+    if ($temporarySource) { & (Join-Path $repo 'tools/wallpaper/Get-ApprovedSeasonalR5.ps1') -Destination $BuiltInVideoSource -IncludeFogValley }
+    python (Join-Path $repo 'tools/wallpaper/stage-core-videos.py') --source $BuiltInVideoSource --publish $destination --ledger (Join-Path $repo 'docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json') --weather-ledger (Join-Path $repo 'addons/opsis-100/authoring/weather-2026-12-08/approved-videos.json')
     if ($LASTEXITCODE -ne 0) { throw 'Required built-in video payload failed verification.' }
 } finally {
     if ($temporarySource -and (Test-Path -LiteralPath $BuiltInVideoSource)) { Remove-Item -LiteralPath $BuiltInVideoSource -Recurse -Force }

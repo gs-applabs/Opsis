@@ -7,17 +7,17 @@ if (args.Length == 2 && args[0] == "--verify-builtin-video-gallery")
 {
     string installRoot = Path.GetFullPath(args[1]);
     string videoRoot = Path.Combine(installRoot,"wallpapers","builtin-video");
-    var expected = new[]{"autumn","carnival","easter","spring","summer","winter"}.Select(x=>"opsis-review-reconstructed-"+x+"-spectrum").ToArray();
+    var expected = new[]{"autumn","carnival","easter","spring","summer","winter"}.Select(x=>"opsis-review-reconstructed-"+x+"-spectrum").Append("opsis-100-066").ToArray();
     var report = WallpaperGalleryCatalog.Inspect(installRoot);
     if (report.BuiltInVideoScenes != expected.Length) throw new InvalidOperationException("Built-in video scene count differs.");
     foreach(string id in expected)
     {
         var entry=report.Entries.Single(x=>x.Id==id);
-        if (entry.Category!="Seasonal" || !string.Equals(entry.IndexPath,Path.Combine(videoRoot,id,"index.html"),StringComparison.OrdinalIgnoreCase) ||
+        if (entry.Category!=(id=="opsis-100-066"?"Weather":"Seasonal") || !string.Equals(entry.IndexPath,Path.Combine(videoRoot,id,"index.html"),StringComparison.OrdinalIgnoreCase) ||
             !File.Exists(Path.Combine(videoRoot,id,"wallpaper.webm")) || !File.Exists(entry.PosterPath))
             throw new InvalidOperationException("Missing installed core video "+id);
     }
-    Console.WriteLine("PASS 6/6 built-in video gallery entries, stable IDs and local files");
+    Console.WriteLine("PASS 7/7 built-in video gallery entries, stable IDs and local files");
     return;
 }
 

@@ -5780,6 +5780,56 @@
       "validation": "Prior recovery run 51290138147 succeeded: 6/6 SHA256, 21600/21600 VP9 frames. Downloaded exact ZIP and independently hashed all six files, 270540244 video bytes. Actual local stage generated 6 manifests, 6 local video pages, 6 WebP posters with unchanged media; verify-only passed. Python tests 10/10 temporary fixtures. Actual stage and tests exact blobs a74350fb6a3790d3a7d81016cfa94ae5f688d393 and c443e48486bd8a62046d6e8d0ce4ca4114756f8c. Local Chromium blocked navigation by administrator policy; no playback result claimed for new wrapper. Actual Windows fresh/upgrade discovery gates authored, pending exact new CI.",
       "limitations": "First family only, not all Gaming/Cinematic media. Original upstream asset creator/license/commercial distribution review remains pending; not production release. Existing fixed video cannot be interactive; no optical-flow or AMD/4K certification. Other lightweight development ISCC callers may omit RequireCoreVideoPack; main build and active actual installer CI enforce it. Durable helper exact run pending. No new release or main promotion.",
       "assetRights": "Exact owner-approved R5 reconstructions from historical own archive; original source asset rights remain unverified. First-frame derived posters and original new wrappers; no additional assets."
+    },
+    {
+      "id": "R5-OPS-RECOVER-WEATHER-AND-CORE-FOG-20261223",
+      "kind": "design",
+      "target": "Recovery of ten exact approved Weather videos and conditional seventh main installer entry, Fog Valley V2",
+      "paths": [
+        "tools/wallpaper/weather_video_recovery.py",
+        "tools/wallpaper/test_weather_video_recovery.py",
+        "tools/wallpaper/stage-core-videos.py",
+        "tools/wallpaper/Get-ApprovedSeasonalR5.ps1",
+        "installer/build.ps1",
+        "installer.iss",
+        ".github/workflows/3750-installer-upgrade.yml",
+        "tests/integration/Test-InstallerUpgradeMatrix.ps1",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "ATTRIBUTION.md",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/0154f4d8ac8e9c37229eed4011338ecd14b69aac/addons/opsis-100/authoring/weather-2026-12-08/approved-videos.json",
+          "type": "Ten exact approved Weather video pins, only Fog historically staged in 1.4.6",
+          "version": "0154f4d8ac8e9c37229eed4011338ecd14b69aac"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/493cfed3f17e0558fd5695ebe90add26f9134d96/addons/opsis-100/authoring/addon-146/staging-report-2026-12-09.json",
+          "type": "Historical staging report, Fog exact digest and nine missing videos",
+          "version": "493cfed3f17e0558fd5695ebe90add26f9134d96"
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Fog_disappears_over_Koblenz_(in_Germany)_in_September_2016_(time_laps).webm",
+          "type": "Original author Renepick, CC BY-SA 4.0 verified source page",
+          "version": "2016-09-25 current file"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/493cfed3f17e0558fd5695ebe90add26f9134d96/addons/opsis-100/authoring/addon-146/Fog-Valley-ATTRIBUTION.txt",
+          "type": "Historical adaptation and same-license credit",
+          "version": "493cfed3f17e0558fd5695ebe90add26f9134d96"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/commit/0154f4d8ac8e9c37229eed4011338ecd14b69aac",
+          "type": "Existing main-owned built-in video payload and exact six R5 files",
+          "version": "0154f4d8ac8e9c37229eed4011338ecd14b69aac"
+        }
+      ],
+      "decisions": "Scan the same hash-verified unpacked historical installer once for all ten approved Weather digests and sizes. Require full 1800-frame decode for each match; export only approved hashes and report missing. Extend existing core staging with Fog only as required seventh item for the main review installer, retain stable ID, category Weather, local muted loop, original media, per-pack credit, About attribution and existing uninstall ownership. Nine missing Weather versions are not admitted; no old alternatives. Quality proceeds separately: actual Easter and Carnival local full 60s seam candidates preserve first 3456/3600 VP9 packets and re-encode only 144 tail frames losslessly; 480x270 last/first luma MAE 0.0707099 and 0.0623225 respectively to 0; internal splice MAE unchanged. Original installed files unchanged; new art/loop candidates require review and new pins.",
+      "validation": "Local Python 17/17 tests (10 prior plus 7 new fixtures): hash-based discovery, missing required Fog, tamper, unapproved content, credits and seven-entry staging. Exact tested blobs: 54e24954b2ae79c7d5da3b23a2d641aa23999c41 stage, a1789c04fe8a2e6ff8c7dc7757ac9ed5227594f0 recovery, 7d2d40676cd535ee5d4b44c074bed4a7ccb73b07 tests. Actual seam candidates 3600 packets each, 59.999 s, VP9 FHD60; local review only. Existing 0154f4d core CI reported separate P154 old missing/explicit Off and malformed depth assertion failure; other certification pending. Exact new Windows retrieval and integration pending.",
+      "limitations": "Fog byte extraction not yet run on the new path. Source page and historical attribution support license, not a universal rights audit of every asset. Historical Fog is a time-lapse, not new cinematic interactive art. Seasonal seam repair is not full art upgrade and not yet promoted; all 30 graphical upgrades, Gaming/Cinematic recovery and physical AMD acceptance remain open. No automatic release/main promotion.",
+      "assetRights": "Preserve original creator and CC BY-SA 4.0 for Fog adaptation/poster, no new copyrighted media or rejected assets. Seasonal original rights review still pending."
     }
   ]
 }

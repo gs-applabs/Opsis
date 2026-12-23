@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from weather_video_recovery import FOG_ID, FOG_CREDIT, load_weather
 
 NAMES = {'autumn': ('Autumn Spectrum', 'Φθινόπωρο Spectrum'),
          'carnival': ('Carnival Spectrum', 'Απόκριες Spectrum'),
@@ -34,36 +35,51 @@ def pins(ledger):
     return result
 
 def id_for(scene):
-    return PREFIX + scene + '-spectrum'
+    return FOG_ID if scene==FOG_ID else PREFIX + scene + '-spectrum'
+
+def core_pins(ledger, weather_ledger=None):
+    expected=pins(ledger)
+    if weather_ledger is not None:
+        expected[FOG_ID]=load_weather(weather_ledger)[FOG_ID]['sha256']
+    return expected
+
+def category_for(scene):
+    return 'Weather' if scene==FOG_ID else 'Seasonal'
+
+def scope_for(weather_ledger):
+    return 'owner-approved-seasonal-r5-and-fog-v2-review-candidate' if weather_ledger is not None else 'owner-approved-seasonal-r5-review-candidate' 
 
 def poster(src, dest):
     subprocess.run(['ffmpeg','-v','error','-nostdin','-ss','0','-i',str(src),'-frames:v','1','-vf','scale=640:360','-c:v','libwebp','-quality','90','-y',str(dest)],check=True,timeout=60)
 
-def verify(publish, ledger):
-    expected = pins(ledger)
+def verify(publish, ledger, weather_ledger=None):
+    expected = core_pins(ledger,weather_ledger)
     root = publish / 'wallpapers' / 'builtin-video'
     if root.is_symlink() or not root.is_dir():
         raise ValueError('Unsafe or missing core video root')
     receipt = json.loads((root/'inventory.json').read_text(encoding='utf-8'))
-    if receipt['scope'] != 'owner-approved-seasonal-r5-review-candidate' or {r['id'] for r in receipt['videos']} != {id_for(s) for s in expected} or len(receipt['videos']) != len(expected):
+    if receipt['scope'] != scope_for(weather_ledger) or {r['id'] for r in receipt['videos']} != {id_for(s) for s in expected} or len(receipt['videos']) != len(expected):
         raise ValueError('Unexpected built-in video inventory')
     if {p.name for p in root.iterdir()} != {'inventory.json'} | {id_for(s) for s in expected}:
         raise ValueError('Unexpected files in the core video payload')
     rows = {r['id']: r for r in receipt['videos']}
     for scene, digest in expected.items():
         folder=root/id_for(scene)
-        if folder.is_symlink() or {p.name for p in folder.iterdir()} != {'wallpaper.webm','poster.webp','index.html','opsis-wallpaper.json'} or any(p.is_symlink() for p in folder.iterdir()):
+        files={'wallpaper.webm','poster.webp','index.html','opsis-wallpaper.json'} | ({'attribution.txt'} if scene==FOG_ID else set())
+        if folder.is_symlink() or {p.name for p in folder.iterdir()} != files or any(p.is_symlink() for p in folder.iterdir()):
             raise ValueError('Unexpected core wallpaper files: '+scene)
         manifest=json.loads((folder/'opsis-wallpaper.json').read_text(encoding='utf-8'))
         row=rows[id_for(scene)]
         if row['sha256']!=digest or row['bytes']!=(folder/'wallpaper.webm').stat().st_size or row['posterSha256']!=sha(folder/'poster.webp'):
             raise ValueError('Core video receipt mismatch: '+scene)
-        if manifest['WallpaperId']!=id_for(scene) or manifest['Category']!='Seasonal' or manifest['Collection']!='OPSIS 100 3D Wallpapers' or (folder/'index.html').read_text(encoding='utf-8')!=PAGE or not (folder/'poster.webp').stat().st_size or sha(folder/'wallpaper.webm')!=digest:
+        if manifest['WallpaperId']!=id_for(scene) or manifest['Category']!=category_for(scene) or manifest['Collection']!='OPSIS 100 3D Wallpapers' or (folder/'index.html').read_text(encoding='utf-8')!=PAGE or not (folder/'poster.webp').stat().st_size or sha(folder/'wallpaper.webm')!=digest:
             raise ValueError('Core wallpaper mismatch: '+scene)
+        if scene==FOG_ID and (folder/'attribution.txt').read_text(encoding='utf-8')!=FOG_CREDIT:
+            raise ValueError('Fog Valley attribution missing or changed')
     return receipt
 
-def stage(source, publish, ledger, make_poster=poster):
-    expected = pins(ledger)
+def stage(source, publish, ledger, make_poster=poster, weather_ledger=None):
+    expected = core_pins(ledger,weather_ledger)
     for scene,digest in expected.items():
         path=source/(scene+'.webm')
         if path.is_symlink() or not path.is_file() or sha(path)!=digest:
@@ -72,7 +88,7 @@ def stage(source, publish, ledger, make_poster=poster):
     parent.mkdir(parents=True,exist_ok=True)
     destination=parent/'builtin-video'
     if destination.exists():
-        return verify(publish,ledger) # Never overwrite an unknown existing directory.
+        return verify(publish,ledger,weather_ledger) # Never overwrite an unknown existing directory.
     with tempfile.TemporaryDirectory(prefix='.core-video-',dir=parent) as tmp:
         root=Path(tmp)/'builtin-video';root.mkdir()
         rows=[]
@@ -82,23 +98,27 @@ def stage(source, publish, ledger, make_poster=poster):
             shutil.copyfile(source/(scene+'.webm'),video)
             if sha(video)!=digest: raise ValueError('Copy hash mismatch: '+scene)
             make_poster(video,folder/'poster.webp')
-            name,name_el=NAMES[scene]
-            manifest=dict(WallpaperId=id_for(scene),Name=name,NameEl=name_el,Category='Seasonal',Collection='OPSIS 100 3D Wallpapers',Description='Approved Seasonal R5 · Full HD / 60 FPS · local video',DescriptionEl='Εγκεκριμένο Seasonal R5 · Full HD / 60 FPS · τοπικό βίντεο',Properties=[])
+            name,name_el=('Fog Valley V2','Κοιλάδα της ομίχλης V2') if scene==FOG_ID else NAMES[scene]
+            desc='Historical approved Weather V2 · adapted timelapse · Renepick / CC BY-SA 4.0' if scene==FOG_ID else 'Approved Seasonal R5 · Full HD / 60 FPS · local video'
+            desc_el='Εγκεκριμένο Weather V2 · διασκευασμένο timelapse · Renepick / CC BY-SA 4.0' if scene==FOG_ID else 'Εγκεκριμένο Seasonal R5 · Full HD / 60 FPS · τοπικό βίντεο'
+            manifest=dict(WallpaperId=id_for(scene),Name=name,NameEl=name_el,Category=category_for(scene),Collection='OPSIS 100 3D Wallpapers',Description=desc,DescriptionEl=desc_el,Properties=[])
+            if scene==FOG_ID: (folder/'attribution.txt').write_text(FOG_CREDIT,encoding='utf-8')
             (folder/'opsis-wallpaper.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
             (folder/'index.html').write_text(PAGE,encoding='utf-8')
             rows.append(dict(id=id_for(scene),sha256=digest,bytes=video.stat().st_size,posterSha256=sha(folder/'poster.webp')))
-        receipt=dict(scope='owner-approved-seasonal-r5-review-candidate',sourceRun=51290138147,distributionRights='verification-pending',videos=rows)
+        receipt=dict(scope=scope_for(weather_ledger),sourceRun=51290138147,distributionRights='verification-pending',videos=rows)
         (root/'inventory.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
         root.rename(destination)
-    return verify(publish,ledger)
+    return verify(publish,ledger,weather_ledger)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--source',type=Path)
     p.add_argument('--publish',type=Path,required=True)
     p.add_argument('--ledger',type=Path,required=True)
+    p.add_argument('--weather-ledger',type=Path)
     args=p.parse_args()
-    result=stage(args.source,args.publish,args.ledger) if args.source else verify(args.publish,args.ledger)
+    result=stage(args.source,args.publish,args.ledger,weather_ledger=args.weather_ledger) if args.source else verify(args.publish,args.ledger,args.weather_ledger)
     print(json.dumps(result,indent=2))
 
 if __name__=='__main__': main()

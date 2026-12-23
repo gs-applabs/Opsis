@@ -1,6 +1,6 @@
 # Build-time recovery from the durable, pinned historical release. Never runs the old installer.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Destination)
+param([Parameter(Mandatory)][string]$Destination,[switch]$IncludeFogValley)
 $ErrorActionPreference = 'Stop'
 if (Test-Path -LiteralPath $Destination) { throw 'Recovery destination already exists; use a new directory' }
 $Destination = [IO.Path]::GetFullPath($Destination)
@@ -27,6 +27,11 @@ try {
     $ledger = Join-Path $repo 'docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json'
     python (Join-Path $PSScriptRoot 'verify-seasonal-r5.py') --root $packs[0].FullName --ledger $ledger --report (Join-Path $work 'audit.json') --copy-to $Destination
     if ($LASTEXITCODE -ne 0) { throw 'Approved Seasonal R5 extraction or decoding failed' }
-    Write-Host "Verified six approved seasonal videos at $Destination"
+    if ($IncludeFogValley) {
+        $weatherLedger = Join-Path $repo 'addons/opsis-100/authoring/weather-2026-12-08/approved-videos.json'
+        python (Join-Path $PSScriptRoot 'weather_video_recovery.py') --root $packs[0].FullName --ledger $weatherLedger --report (Join-Path $Destination 'weather-recovery-audit.json') --copy-to $Destination --require-id 'opsis-100-066'
+        if ($LASTEXITCODE -ne 0) { throw 'Required exact Fog Valley recovery failed' }
+    }
+    Write-Host "Verified approved built-in video sources at $Destination"
 }
 finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
