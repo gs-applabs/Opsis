@@ -36,6 +36,25 @@ def corrected_reason(entry, entries):
         return None
     return correction["reason"]
 
+# Only these two recorded nonvisual entries omitted decisions. Retain the originals
+# and require exact path equality and a complete linked correction.
+KNOWN_DECISIONS_CORRECTIONS={
+    "R5-OPS-RESPONSIVE-NATIVE-VISUAL-SMOKE-20261223":"R5-OPS-RESPONSIVE-SMOKE-DECISIONS-LINK-20261223",
+    "R5-OPS-WEATHER-5MIN-20261223":"R5-OPS-WEATHER-5MIN-DECISIONS-LINK-20261223",
+}
+def corrected_decisions(entry, entries):
+    correction_id=KNOWN_DECISIONS_CORRECTIONS.get(entry.get("id"))
+    if correction_id is None or entry.get("kind")!="nonvisual" or "decisions" in entry:
+        return None
+    matches=[e for e in entries if e.get("id")==correction_id and e.get("correctionOf")==entry["id"]]
+    if len(matches)!=1:
+        return None
+    c=matches[0]
+    if (c.get("kind")!="nonvisual" or c.get("paths")!=entry.get("paths")
+            or not all(c.get(k) for k in ("reason","target","decisions","validation","limitations"))):
+        return None
+    return c["decisions"]
+
 def main():
     before, after=sys.argv[1:3]
     if not before or set(before)=={"0"}:
@@ -57,7 +76,7 @@ def main():
     coverage=set()
     for e in entries:
         if e["id"] in previous: continue
-        if not e.get("target") or not e.get("decisions") or not e.get("validation") or not e.get("limitations"):
+        if not e.get("target") or not (e.get("decisions") or corrected_decisions(e,entries)) or not e.get("validation") or not e.get("limitations"):
             raise ValueError("Incomplete design evidence: "+e["id"])
         if e.get("kind")=="design":
             if not e.get("assetRights") or not e.get("sources") or not all(s.get("url","").startswith("https://") and s.get("type") and s.get("version") for s in e["sources"]):

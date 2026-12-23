@@ -5883,6 +5883,77 @@
       "validation": "Native EL/EN UI smoke and Node source checks authored; Windows and installed certification pending.",
       "limitations": "Provider availability unchanged; no app-wide dedup completion claimed. Current settings UI label refresh and navigation await exact CI.",
       "assetRights": "Existing application UI, local settings and provider metadata; no new assets."
+    },
+    {
+      "id": "R5-OPS-RESPONSIVE-SMOKE-DECISIONS-LINK-20261223",
+      "kind": "nonvisual",
+      "target": "Native UI smoke for actual module and widget catalog",
+      "paths": [
+        "src/UI/MainWindow.ModulePreview.cs",
+        "src/UI/MainWindow.WidgetCatalog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "reason": "Assign stable control identities and extend existing native smoke; no design changes beyond previously recorded implementation.",
+      "validation": "English/Greek widget empty state and actual module viewport at four sizes, restore full inventory; pending Windows execution.",
+      "limitations": "Does not establish photographic fidelity or actual mixed-DPI acceptance.",
+      "correctionOf": "R5-OPS-RESPONSIVE-NATIVE-VISUAL-SMOKE-20261223",
+      "decisions": "Assign stable automation identities and exercise the real native module viewport and widget catalog in the existing smoke, including English/Greek empty states and restoration. Preserve previous layout and artwork."
+    },
+    {
+      "id": "R5-OPS-WEATHER-5MIN-DECISIONS-LINK-20261223",
+      "kind": "nonvisual",
+      "target": "Shared native and wallpaper weather cadence",
+      "paths": [
+        "src/Widgets/WeatherService.cs",
+        "src/Widgets/WallpaperWindow.cs",
+        "src/Widgets/WidgetEngine.cs",
+        "src/Widgets/wallpaper/index.html",
+        "tests/WeatherFreshness.test.cjs",
+        ".github/workflows/weather-spatial.yml",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "reason": "One five-minute polling/cache policy for built-in weather consumers; remove the widget-only interval setting to avoid a second owner; retain provider-specific Expires rules and one-minute failure retry.",
+      "validation": "Weather freshness/offline and source-policy checks added to existing Windows workflow. Native compilation and execution pending.",
+      "limitations": "Provider observation update times and rate limits are independent of polling; paused or suspended consumers resume according to existing policy. Other third-party widget data APIs not changed.",
+      "correctionOf": "R5-OPS-WEATHER-5MIN-20261223",
+      "decisions": "Use one five-minute built-in weather refresh/cache policy, existing bridge and in-flight deduplication; retain provider-specific expiry, stale observation handling and bounded failure retry. Remove redundant per-widget frequency override."
+    },
+    {
+      "id": "R5-OPS-CORE-VIDEO-WINDOWS-UTF8-GATE-20261223",
+      "kind": "nonvisual",
+      "reason": "Correct test encoding and append exact historical evidence links; no product visuals or runtime code changed.",
+      "target": "Core-video installer regression and design-reference completeness",
+      "paths": [
+        "tools/wallpaper/test_weather_video_recovery.py",
+        "tools/audit-design-references.py",
+        "tools/test-design-reference-correction.py",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "decisions": "Use explicit UTF-8 for all Weather recovery test text IO. Preserve two historical missing-decisions records; permit only the two exact linked complete corrections with identical paths and original nonvisual kind. Keep existing reason correction, append-only check and all other checks. Parallel commit 3e731d7 already corrects obsolete Weather Depth assertion; do not duplicate.",
+      "validation": "Installer run 51299634514 failed on default Windows charmap decoding of Greek manifest. Reproduced under Python UTF8=0 LC_ALL=C (6/7); corrected exact local test blob 2555103c947d5f953c699f1fedfc9159c5b0c321 passes all 17 stage/recovery tests in the same environment. Design run 51294787859 failed missing decisions in responsive smoke; second omission identified in five-minute weather entry. Added narrow negative/positive tests; current candidate CI pending.",
+      "limitations": "Local encoding reproduction uses ASCII locale rather than Windows code page. Native .NET test, accumulated design gate and installer actual recovery not yet certified; no new asset admission or video quality claim.",
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51299634514",
+          "type": "Exact observed CI or current runtime contract",
+          "version": "3e731d71f101e05d8e19f7ad0e4817d5eb1e83cd"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51294787859",
+          "type": "Exact observed CI or current runtime contract",
+          "version": "3e731d71f101e05d8e19f7ad0e4817d5eb1e83cd"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/commit/3e731d71f101e05d8e19f7ad0e4817d5eb1e83cd",
+          "type": "Exact observed CI or current runtime contract",
+          "version": "3e731d71f101e05d8e19f7ad0e4817d5eb1e83cd"
+        }
+      ],
+      "assetRights": "No asset changes."
     }
   ]
 }
