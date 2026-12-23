@@ -200,7 +200,8 @@ function update(dt, weather, quality, noMotion, scene) {
     gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);
     const uniform=(name,value)=>gl.uniform1f(landscapeUniforms[name],value);
     uniform('aspect',canvas.width/canvas.height);
-    uniform('angle', (scene.id==='rioantirrio'?.12:.32)+.035*Math.sin(weather.seconds*.08));
+    // Fixed camera for the unattended desktop; weather animates lighting and particles, not architecture.
+    uniform('angle', scene.id==='rioantirrio'?.12:.32);
     uniform('distanceToScene',Math.max(scene.id==='rioantirrio'?12:8,
       (scene.id==='rioantirrio'?13:5)*canvas.height/canvas.width));
     uniform('seconds',weather.seconds); uniform('snowCover',scene.snowCover);

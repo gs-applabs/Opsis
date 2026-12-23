@@ -5333,6 +5333,40 @@
       "validation": "Local Mesa EGL actual shader fragments: 30/30 at 960x540 and 30/30 at 1920x1080; neutral recenter exact; 27/30 neutral initial frames byte-identical to baseline at each size; all six photo and fallback paths pointer-invariant. Sampled Dunes foreground and Meteor hill temporally unchanged, all scenes time-varying. Candidate source blobs 3669c3e829adcabe726a51cabc5d8ecd90b36ca6 and 9b0c0935ed1aa2460742980fa5485dd8641ae19d. Added source contracts and all-30 published WebView fixed-time sweep; exact new CI pending.",
       "limitations": "Sampled tests are not full-duration optical-flow, physical GPU, aesthetic acceptance, ultrawide/portrait or 4K. Other wallpaper engines and all weather locations require distinct runtime sweeps. Canyon/Fireflies photorealistic replacement still unapproved. No release/main promotion.",
       "assetRights": "Existing admitted assets only; no external imports or new artwork."
+    },
+    {
+      "id": "R5-OPS-WEATHER-STATIC-GEOMETRY-20261223",
+      "kind": "design",
+      "target": "Weather 2D hills, photographic coastal water and native 3D camera",
+      "paths": [
+        "src/Widgets/wallpaper/weather.js",
+        "src/Widgets/wallpaper/weather-atmosphere.js",
+        "src/Widgets/wallpaper/weather-spatial.js",
+        "tests/weather-spatial/weather-spatial.test.cjs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/a19157841502845509ecf82b46ec412d1a1d79c5/src/Widgets/wallpaper/weather.js",
+          "type": "Exact existing runtime implementation and material/motion reference",
+          "version": "13209a9b625615ce4a77e17456277fe19f6e48c5"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/a19157841502845509ecf82b46ec412d1a1d79c5/src/Widgets/wallpaper/weather-atmosphere.js",
+          "type": "Exact existing runtime implementation and material/motion reference",
+          "version": "b2c85c7ecdeb82c78a1edb8daf3cb2cb501f2109"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/a19157841502845509ecf82b46ec412d1a1d79c5/src/Widgets/wallpaper/weather-spatial.js",
+          "type": "Exact existing runtime implementation and material/motion reference",
+          "version": "801ce3e648ee638b41d2fb1f436d0e97287dd849"
+        }
+      ],
+      "decisions": "Anchor mountain ranges and rooted vegetation; preserve foliage motion and atmospheric effects. Fix the unattended 3D camera angle instead of temporal orbit. Replace photo-row displacement with low-amplitude animated lighting within the existing water polygons, retaining glints and avoiding sampling quay/building pixels.",
+      "validation": "Exact source from published Windows bundle normalized to LF and matched Git blob hashes. Local Chromium Canvas: 9/9 synthetic photo-water comparisons (3 locations x 3 aspect ratios) show temporal changes and zero changed pixels above the water test boundary; isolated actual hills function yields identical RGBA at 0 and 90 km/h, times 0 and 50 s. Node syntax checks 3/3. WebGL2 context unavailable locally (4 attempted scene tests not passed). Source regression tests authored; CI pending.",
+      "limitations": "Photo test uses synthetic texture, not full actual city imagery or polygon accuracy proof. Fixed camera not yet validated in WebView2; physical AMD/4K, full weather-location runtime and visual quality remain open. No new renderer or artwork; no release promotion.",
+      "assetRights": "Existing authored renderer and masks; no new assets."
     }
   ]
 }

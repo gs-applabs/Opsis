@@ -174,3 +174,28 @@ test('runtime governor updates the existing scene without saving preferences or 
   assert.ok(html.includes('window.OpsisWeatherSpatial?.resolveMode('));
   assert.ok(html.includes('spatialMode: effectiveWeatherDepth()'));
 });
+
+
+test('weather mountains retain fixed anchors and the native 3D camera stays stationary',()=>{
+  const weather=fs.readFileSync(path.join(__dirname,'../../src/Widgets/wallpaper/weather.js'),'utf8');
+  const hills=weather.slice(weather.indexOf('function drawHillsLayer('),weather.indexOf('let snowTab = null;'));
+  assert.ok(hills.length>1000);
+  assert.doesNotMatch(hills,/g\.translate\(/);
+  assert.match(hills,/const sway =/);
+  assert.match(hills,/g\.rect\(x - th/);
+  assert.match(src,/uniform\('angle', scene\.id==='rioantirrio'\?\.12:\.32\);/);
+});
+test('photo-water animation never copies source pixels and remains clipped at every aspect ratio',()=>{
+  const sandbox={window:{}};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../src/Widgets/wallpaper/weather-atmosphere.js'),'utf8'),sandbox);
+  for(const [w,h] of [[960,540],[540,960],[1600,450]])for(const id of ['patras','patras-harbor','whitetower']){
+    const calls=[];
+    let clipped=false;
+    const g={save(){},restore(){clipped=false;},translate(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},
+      clip(){clipped=true;},drawImage(){assert.fail('Photo-water must never resample static source pixels');},
+      fillRect(...a){assert.ok(clipped);assert.ok(a.every(Number.isFinite));calls.push([this.globalAlpha,...a]);}};
+    const draw=t=>{calls.length=0;sandbox.window.OpsisWeatherAtmosphere.drawPhotoWater(g,id,{},0,0,w,h,null,{wind:35,fog:0},t,true);return JSON.stringify(calls);};
+    const a=draw(0),b=draw(5);
+    assert.notEqual(a,b);assert.equal(calls.length,54);assert.ok(calls.every(c=>c[0]>=0&&c[0]<=.034));
+  }
+});

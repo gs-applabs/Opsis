@@ -764,9 +764,8 @@ function drawHillsLayer(sky, graded) {
         col = mix(col, [212, 222, 238].map(v => v * (0.3 + 0.7 * amb)), clamp(S.snowCover * 0.75, 0, 0.8));
         if (flash > 0) col = mix(col, [200, 210, 235], clamp(flash * 0.5, 0, 0.6));
         const n = h.pts.length - 1;
-        // slow parallax drift: the nearer the range, the more it moves (a few pixels, driven by time and wind)
-        const dx = Math.sin(animTime * 0.05 + h.seed) * (2 + h.depth * 5) * K + S.windX * 0.01 * h.depth;
-        g.save(); g.translate(dx, 0);
+        // Mountains and rooted vegetation share a fixed world anchor. Wind moves foliage, not the range.
+        g.save();
         const key = W + 'x' + H + 'x' + HORIZON;
         if (h.pathKey !== key) {                                          // the outline is rebuilt only when the size changes (no per-frame allocation)
             h.path = new Path2D(); h.path.moveTo(-20, HORIZON + 2);

@@ -96,12 +96,13 @@
         const sourceX = light ? (light.x-x)/w : .5;
         for (let i=0;i<rows;i++) {
             const depth=(i+.5)/rows, v=first+depth*(last-first);
-            const band=h*(last-first)/rows;
             const phase=seconds*(.65+wind*.95)+i*.83;
-            const drift=Math.sin(phase)*(.25+1.3*depth)*w/1280;
-            g.globalAlpha=.48;
-            g.drawImage(image,0,v*image.height,image.width,band*image.height/h,
-                drift,v*h,w,band+.4);
+            // Animate water illumination inside the authored polygon. Never sample
+            // displaced photo rows: even a destination clip can pull in quay pixels.
+            const wave=Math.sin(phase);
+            g.globalAlpha=(.012+.022*depth)*(.4+.6*wind)*Math.abs(wave);
+            g.fillStyle=wave>=0 ? "#c5e8f4" : "#102d40";
+            g.fillRect(0,v*h,w,Math.max(.5,h*(last-first)/rows*.55));
             if (!light || light.power<=.03) continue;
             const glint=Math.max(0,Math.sin(i*19.3+seconds*.85))**3;
             const breadth=.017+depth*.065;
