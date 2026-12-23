@@ -6744,6 +6744,44 @@
       "decisions": "Generate one Windows 2025 job from existing canonical workflow steps, 13 phases, per-phase temporary roots, exact source checks, original artifact outputs and acceptance assertions. Continue other independent phases after a failure; final summary fails on any failed or unexpectedly skipped step. Retain Windows 2022 gates on their separate OS and independent design/continuity. Preserve original workflows for manual and other branches. Fix stale Explorer capture count to require both 4 live and 6 compact records.",
       "validation": "Deterministic generation and 10 focused structural checks in session; Windows execution and actual YAML admission pending.",
       "limitations": "Same hosted OS across sequential phases, not fresh VM per phase; shared machine state may affect results. 360-minute GitHub job ceiling may leave later phases incomplete. Windows 2022, physical AMD, aesthetic acceptance and previous exact-SHA runs remain independent; existing queued runs not cancelled."
+    },
+    {
+      "id": "R5-OPS-VOLOS-V7-EXACT-CORE-ADMISSION-20261223",
+      "kind": "nonvisual",
+      "reason": "Preserve exact previously approved V7 video; no visual modifications.",
+      "target": "Volos Lantern Spectrum V7 incremental core admission",
+      "paths": [
+        "tools/wallpaper/approved-core-additions.json",
+        "installer.iss",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "tools/wallpaper/approved_video_additions.py",
+        "tools/wallpaper/test_approved_video_additions.py",
+        ".github/workflows/3750-installer-upgrade.yml",
+        ".github/workflows/r5-serial-windows-vm.yml",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/194be61215aa558602e3a8db88c56e8031652400/addons/opsis-100/authoring/GAMING-CINEMATIC-PRODUCTION-QUEUE.md",
+          "type": "Historical owner approval recorded in production queue",
+          "version": "194be61215aa558602e3a8db88c56e8031652400"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/194be61215aa558602e3a8db88c56e8031652400/addons/opsis-100/authoring/cinematic-engine-r9/Install-Wallpapers-review.ps1",
+          "type": "Exact original Volos SHA-256 and historical overlay identity",
+          "version": "194be61215aa558602e3a8db88c56e8031652400"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/33b3ec38a517de025c4d1ab84b7184c014318c42/addons/opsis-100/authoring/RECOVERY-RESULT-3600.json",
+          "type": "Historical exact media recovery and unresolved original creator/source",
+          "version": "33b3ec38a517de025c4d1ab84b7184c014318c42"
+        }
+      ],
+      "decisions": "Admit exact previously owner-approved Volos Lantern Spectrum V7 under its stable ID and Fantasy category into existing incremental main-installer staging. Preserve exact 30 FPS and reject any other newly admitted 30 FPS revision. Require video and attribution record at installer compilation; extend Windows installed gallery smoke to nine stable IDs and verify Volos SHA-256. Add local ledger tests to canonical installer workflow and its serial Windows VM counterpart. No visual changes, new artwork approval or publication.",
+      "validation": "Actual curated ZIP member extracted: 22720794 bytes, SHA-256 01a9aa5e757a148b9f5d9865a4b5b87df98682bb50dbe39b4ec72aa997f6b775 matches historical Install-Wallpapers-review.ps1 and RECOVERY-RESULT-3600.json. FFprobe VP9 1920x1080 30 FPS 30 seconds; FFmpeg 900/900 frames decoded, progress=end. Five local Python tests passed, including wrong 30 FPS identities and exclusion/approval gates. Tested Git blob eadef01c85e82d6dda96dd4f90db92a4e8942b2f, test 34689333b068363f72426077fc098bf1dffbc201; actual decode via amended module passed. Windows installer/smoke and serial generator check pending.",
+      "limitations": "Original source plate/creator/production layers and third-party license if applicable remain unverified; metadata explicitly discloses this and overall distribution rights remain pending. Fantasy classification carried forward from prior inventory. Historical poster/index/manifest hashes are documented but this pipeline derives a new poster and safe local wrapper. No fresh installer binary or Windows playback certification, no claimed 60 FPS, no rights clearance. Inox exact V4 and R6 still unresolved.",
+      "assetRights": "Historical artwork owner approval is not a license grant; provenance record explicitly marks original creator/source/license as unverified. No new external material; distribution rights remain pending."
     }
   ]
 }

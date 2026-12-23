@@ -35,6 +35,12 @@
   #error Publish with --self-contained true: the installer no longer installs .NET
 #endif
 #ifdef RequireCoreVideoPack
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-volos-lantern-spectrum\wallpaper.webm")
+  #error Missing required approved Volos Lantern Spectrum V7 video.
+#endif
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-volos-lantern-spectrum\attribution.txt")
+  #error Missing Volos Lantern V7 provenance record.
+#endif
 #if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-cinematic-mechanical-time\wallpaper.webm")
   #error Missing required approved Mechanical Time R2 video.
 #endif

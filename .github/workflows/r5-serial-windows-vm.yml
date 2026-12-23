@@ -2240,6 +2240,8 @@ jobs:
         run: |
           $env:RUNNER_TEMP = Join-Path $env:RUNNER_TEMP ('r5-serial-' + $env:GITHUB_RUN_ID + '-' + $env:GITHUB_RUN_ATTEMPT + '/installer')
           New-Item -ItemType Directory -Force $env:RUNNER_TEMP | Out-Null
+          python -m unittest discover -s tools/wallpaper -p test_approved_video_additions.py -v
+          if ($LASTEXITCODE -ne 0) { throw 'Approved additions ledger tests failed' }
           python -m unittest discover -s tools/wallpaper -p test_stage_core_videos.py -v
           if ($LASTEXITCODE -ne 0) { throw 'Core video staging regression' }
           python -m unittest discover -s tools/wallpaper -p test_weather_video_recovery.py -v

@@ -8,13 +8,13 @@ if (args.Length == 2 && args[0] == "--verify-builtin-video-gallery")
 {
     string installRoot = Path.GetFullPath(args[1]);
     string videoRoot = Path.Combine(installRoot,"wallpapers","builtin-video");
-    var expected = new[]{"autumn","carnival","easter","spring","summer","winter"}.Select(x=>"opsis-review-reconstructed-"+x+"-spectrum").Append("opsis-100-066").Append("opsis-cinematic-mechanical-time").ToArray();
+    var expected = new[]{"autumn","carnival","easter","spring","summer","winter"}.Select(x=>"opsis-review-reconstructed-"+x+"-spectrum").Append("opsis-100-066").Append("opsis-cinematic-mechanical-time").Append("opsis-volos-lantern-spectrum").ToArray();
     var report = WallpaperGalleryCatalog.Inspect(installRoot);
     if (report.BuiltInVideoScenes != expected.Length) throw new InvalidOperationException("Built-in video scene count differs.");
     foreach(string id in expected)
     {
         var entry=report.Entries.Single(x=>x.Id==id);
-        if (entry.Category!=(id=="opsis-100-066"?"Weather":id=="opsis-cinematic-mechanical-time"?"Cinematic":"Seasonal") || !string.Equals(entry.IndexPath,Path.Combine(videoRoot,id,"index.html"),StringComparison.OrdinalIgnoreCase) ||
+        if (entry.Category!=(id=="opsis-100-066"?"Weather":id=="opsis-cinematic-mechanical-time"?"Cinematic":id=="opsis-volos-lantern-spectrum"?"Fantasy":"Seasonal") || !string.Equals(entry.IndexPath,Path.Combine(videoRoot,id,"index.html"),StringComparison.OrdinalIgnoreCase) ||
             !File.Exists(Path.Combine(videoRoot,id,"wallpaper.webm")) || !File.Exists(entry.PosterPath))
             throw new InvalidOperationException("Missing installed core video "+id);
     }
@@ -23,7 +23,12 @@ if (args.Length == 2 && args[0] == "--verify-builtin-video-gallery")
         if (!Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).Equals("b0fb3f5b024ed6a1fc250e6e395bc08ac01dc37adb59266f50223c201bf2ab40",StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Installed Mechanical Time R2 digest mismatch");
     if (!File.Exists(Path.Combine(mechanical,"attribution.txt"))) throw new InvalidOperationException("Mechanical Time provenance missing");
-    Console.WriteLine("PASS 8/8 built-in video gallery entries, stable IDs and local files");
+    string volos = Path.Combine(videoRoot,"opsis-volos-lantern-spectrum");
+    using (var stream = File.OpenRead(Path.Combine(volos,"wallpaper.webm")))
+        if (!Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).Equals("01a9aa5e757a148b9f5d9865a4b5b87df98682bb50dbe39b4ec72aa997f6b775",StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Installed Volos Lantern V7 digest mismatch");
+    if (!File.Exists(Path.Combine(volos,"attribution.txt"))) throw new InvalidOperationException("Volos Lantern provenance record missing");
+    Console.WriteLine("PASS 9/9 built-in video gallery entries, stable IDs and local files");
     return;
 }
 

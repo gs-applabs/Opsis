@@ -10,6 +10,8 @@ from fractions import Fraction
 
 HELD = {'opsis-100-004', *[f'opsis-100-{i:03d}' for i in range(32,41)]}
 CATEGORIES = {'Seasonal','Weather','Gaming','Cinematic','Tech','Nature','Abstract','Space','Fantasy','Neon','City / Night','Minimal','Greek Landmarks','Historical Cities'}
+# Preserve the exact historically approved 30 FPS version; never silently interpolate it.
+LEGACY_30 = {('opsis-volos-lantern-spectrum','V7','01a9aa5e757a148b9f5d9865a4b5b87df98682bb50dbe39b4ec72aa997f6b775',22720794,1920,1080,30,900)}
 
 def unsafe(p):
     return p.is_symlink() or bool(getattr(p,'is_junction',lambda:False)())
@@ -37,7 +39,8 @@ def load(path):
             raise ValueError('Missing approved metadata')
         if not all(row[k].startswith('https://') for k in ('source','approval','canonicalApproval')):
             raise ValueError('Missing evidence links')
-        if row['codec']!='vp9' or (row['width'],row['height']) not in {(1920,1080),(2560,1440),(3840,2160)} or row['fps']!=60 or not 0<row['seconds']<=180 or row['frames']!=row['fps']*row['seconds']:
+        legacy=(key,row['revision'],row['sha256'],row['bytes'],row['width'],row['height'],row['seconds'],row['frames']) in LEGACY_30
+        if row['codec']!='vp9' or (row['width'],row['height']) not in {(1920,1080),(2560,1440),(3840,2160)} or (row['fps']!=60 and not (row['fps']==30 and legacy)) or not 0<row['seconds']<=180 or row['frames']!=row['fps']*row['seconds']:
             raise ValueError('Unexpected approved video format')
         result[key]=row
     return result

@@ -25,6 +25,30 @@
       "frames": 1800,
       "description": "Approved R2 · synchronized gears · Full HD / 60 FPS · GS App Labs",
       "descriptionEl": "Εγκεκριμένο R2 · συγχρονισμένα γρανάζια · Full HD / 60 FPS · GS App Labs"
+    },
+    {
+      "id": "opsis-volos-lantern-spectrum",
+      "revision": "V7",
+      "sha256": "01a9aa5e757a148b9f5d9865a4b5b87df98682bb50dbe39b4ec72aa997f6b775",
+      "bytes": 22720794,
+      "name": "Volos Lantern Spectrum V7",
+      "nameEl": "Volos Lantern Spectrum V7 — Φανάρι του Βόλου",
+      "category": "Fantasy",
+      "author": "GS App Labs package; original artwork creator unverified",
+      "ownerApproved": true,
+      "sourceRelease": "wallpapers-addon-v1.4.6",
+      "approval": "https://github.com/gs-applabs/Opsis/blob/194be61215aa558602e3a8db88c56e8031652400/addons/opsis-100/authoring/GAMING-CINEMATIC-PRODUCTION-QUEUE.md",
+      "canonicalApproval": "https://github.com/gs-applabs/Opsis/blob/194be61215aa558602e3a8db88c56e8031652400/addons/opsis-100/authoring/cinematic-engine-r9/Install-Wallpapers-review.ps1",
+      "source": "https://github.com/gs-applabs/Opsis/blob/33b3ec38a517de025c4d1ab84b7184c014318c42/addons/opsis-100/authoring/RECOVERY-RESULT-3600.json",
+      "provenance": "Exact owner-approved historical V7 WebM from pinned 1.4.6 archive. Original source plate, creator, production layers and third-party license (if applicable) have not been independently recovered; do not infer license clearance. Distribution rights remain pending. No new external material or visual modification. Poster is derived from the exact approved video by the existing build pipeline.",
+      "codec": "vp9",
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "seconds": 30,
+      "frames": 900,
+      "description": "Approved historical V7 · Full HD / original 30 FPS · provenance review pending",
+      "descriptionEl": "Εγκεκριμένο ιστορικό V7 · Full HD / αρχικά 30 FPS · εκκρεμεί πλήρης τεκμηρίωση προέλευσης"
     }
   ]
 }

@@ -40,6 +40,8 @@ jobs:
           python-version: '3.12'
       - name: Core video staging regression tests
         run: |
+          python -m unittest discover -s tools/wallpaper -p test_approved_video_additions.py -v
+          if ($LASTEXITCODE -ne 0) { throw 'Approved additions ledger tests failed' }
           python -m unittest discover -s tools/wallpaper -p test_stage_core_videos.py -v
           if ($LASTEXITCODE -ne 0) { throw 'Core video staging regression' }
           python -m unittest discover -s tools/wallpaper -p test_weather_video_recovery.py -v
