@@ -5691,6 +5691,44 @@
       "validation": "Existing native UI smoke captures bounded actual clock bitmap in EN/EL; fullscreen and embedded rendering need Windows regression.",
       "limitations": "Native screenshot and actual saved image/fit mode and DPI acceptance pending; not live Windows screenshot.",
       "assetRights": "Existing native drawing and user local image only; no new assets or external sources."
+    },
+    {
+      "id": "R5-OPS-UNIFIED-WALLPAPER-SETTINGS-20261223",
+      "kind": "design",
+      "target": "Wallpaper gallery and single settings owner",
+      "paths": [
+        "src/UI/MainWindow.WallpaperGallery.cs",
+        "src/UI/MainWindow.cs",
+        "src/UI/MainWindow.WallpaperMedia.cs",
+        "src/Widgets/WallpaperWindow.cs",
+        "src/Widgets/wallpaper/weather-spatial.js",
+        "src/Widgets/wallpaper/index.html",
+        "src/Widgets/wallpaper/weather.js",
+        "tests/weather-spatial/weather-spatial.test.cjs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/7d33afaa02753888ee3148a825af2fc4524cc840/src/UI/MainWindow.WallpaperGallery.cs",
+          "type": "Existing gallery",
+          "version": "7d33afaa02753888ee3148a825af2fc4524cc840"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/7d33afaa02753888ee3148a825af2fc4524cc840/src/UI/MainWindow.cs",
+          "type": "Existing details and overlay owner",
+          "version": "7d33afaa02753888ee3148a825af2fc4524cc840"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/7d33afaa02753888ee3148a825af2fc4524cc840/src/Widgets/wallpaper/weather-spatial.js",
+          "type": "Existing adaptive renderer",
+          "version": "7d33afaa02753888ee3148a825af2fc4524cc840"
+        }
+      ],
+      "decisions": "Remove both manual depth pickers. Use existing runtime policy only, ignoring legacy depth selections; keep compatible serialization/API. Consolidate pointer control in Studio scene settings and weather overlay in existing info section. Preserve native scene selection and resource ceilings.",
+      "validation": "Source tests for duplicate controls, old values, hardware tiers, battery, reduced motion and unavailable WebGL. Native Windows and mixed-DPI verification pending.",
+      "limitations": "This pass reconciles confirmed wallpaper duplicates only. App-wide setting inventory, actual physical GPU and visual certification still pending. No new rendering backend.",
+      "assetRights": "Existing controls, engine and assets only."
     }
   ]
 }

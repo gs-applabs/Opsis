@@ -319,7 +319,7 @@ namespace MotionDesk.Widgets
                 timeSim = settings.TimeSimulation,
                 weatherGlass = settings.WeatherGlass,
                 signatureWeatherCard = settings.WeatherInfoCard && !SystemInformation.HighContrast,
-                weatherSpatialMode = WallpaperSettings.NormalizeSpatialPreference(settings.WeatherSpatialMode),
+                weatherSpatialMode = "Auto", // Legacy wire field: depth is managed internally.
                 rainLandscapeIntensity = Math.Clamp(settings.RainLandscapeIntensity, 0, 200) / 100.0,
                 rainGlassIntensity = Math.Clamp(settings.RainGlassIntensity, 0, 200) / 100.0,
                 weatherPhotoFocusX = Math.Clamp(settings.WeatherPhotoFocusX, 0, 100) / 100.0,
@@ -603,14 +603,11 @@ namespace MotionDesk.Widgets
         // "Auto" = live wind. Otherwise Calm|LightBreeze|FreshBreeze|Strong|Gale (Beaufort 1/3/5/7/9) — drives waves and cloud speed
         public string WindSimulation { get; set; } = "Auto";
         public bool WeatherGlass { get; set; } = true;   // raindrops on a window pane while it rains
-        // 2.5D = depth-separated sky parallax; 3D also adds GPU perspective weather particles.
-        // Missing fields in old profiles retain their historical Off behavior.
-        // Fresh profiles use Auto, resolved at runtime by the existing renderer.
-        public string WeatherSpatialMode { get; set; } = "Off";
-        internal static string NormalizeSpatialPreference(string? value) =>
-            value is "Auto" or "2.5D" or "3D" ? value : "Off";
+        // Compatibility property; old manual choices cannot override the engine.
+        public string WeatherSpatialMode { get => "Auto"; set { } }
+        internal static string NormalizeSpatialPreference(string? value) => "Auto";
         internal static WallpaperSettings FreshDefaults(string performanceMode) =>
-            new() { PerformanceMode = performanceMode, WeatherSpatialMode = "Auto" };
+            new() { PerformanceMode = performanceMode };
         public int RainLandscapeIntensity { get; set; } = 100; // 0..200 percent, independent of actual weather data
         public int RainGlassIntensity { get; set; } = 100;     // 0..200 percent; 0 disables window droplets
         public int WeatherPhotoFocusX { get; set; } = 50;     // 0..100, subject placement in portrait photo crop
@@ -2574,15 +2571,8 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Count);
             _ = RefreshAllAsync();
         }
 
-        public void SetWeatherSpatialMode(string mode)
-        {
-            mode = WallpaperSettings.NormalizeSpatialPreference(mode);
-            var settings = WallpaperSettings.Load();
-            if (settings.WeatherSpatialMode == mode) return;
-            settings.WeatherSpatialMode = mode;
-            settings.Save();
-            _ = RefreshAllAsync();
-        }
+        // Legacy API retained for binary/source compatibility, with no manual override.
+        public void SetWeatherSpatialMode(string mode) { }
 
         public void SetWeatherSkylinePreview(bool enabled)
         {

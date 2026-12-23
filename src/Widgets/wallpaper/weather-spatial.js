@@ -152,14 +152,10 @@ function buildParticles(quality) {
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW);
 }
-// Resolve the saved preference against the existing runtime budget.
- // Auto never allocates a GPU on a low/unknown profile; explicit preferences
- // remain available, while the existing reduced-motion/power guards still apply.
-function resolveMode(preference, perf, quality, noMotion) {
+// Internal renderer tier only; legacy user choices are intentionally ignored.
+function resolveMode(_legacyPreference, perf, quality, noMotion) {
   if (noMotion || quality === 'Battery' || quality === 'Low Power') return 'Off';
-  if (preference === 'Off' || preference === '2.5D' || preference === '3D') return preference;
-  if (preference !== 'Auto') return 'Off';
-  if (perf?.tier === 'High' && perf.allow3D === true) return '3D';
+  if (perf?.tier === 'High' && perf.allow3D === true && !blocked) return '3D';
   if (perf?.tier === 'Balanced' || perf?.tier === 'High') return '2.5D';
   return 'Off';
 }

@@ -6,31 +6,6 @@ namespace MotionDesk.UI;
 
 public sealed partial class MainWindow
 {
-    private FlowLayoutPanel WeatherDepthPicker(string selected)
-    {
-        var spatialRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 5, 0, 8) };
-        spatialRow.Controls.Add(new Label { Text = StudioText("Weather scene depth", "Βάθος καιρού / σκηνής"),
-            Width = 190, Height = 30, TextAlign = ContentAlignment.MiddleLeft,
-            ForeColor = UiTheme.TextSecondary, Font = UiTheme.FontBody });
-        var spatialModes = new[] { "Auto", "Off", "2.5D", "3D" };
-        var spatialLabels = new[] {
-            StudioText("Automatic — recommended", "Αυτόματο — προτεινόμενο"),
-            StudioText("Off — classic 2D", "Κλειστό — κλασικό 2D"),
-            StudioText("2.5D — parallax", "2.5D — παράλλαξη βάθους"),
-            StudioText("3D — landscapes and monuments", "3D — τοπία και μνημεία")
-        };
-        var spatialPicker = new FlatComboBox { Width = 330 };
-        var currentSpatial = Array.IndexOf(spatialModes, selected);
-        spatialPicker.SetItems(spatialLabels, spatialLabels[currentSpatial < 0 ? 1 : currentSpatial]);
-        spatialPicker.SelectedIndexChanged += (_, _) =>
-        {
-            if (spatialPicker.SelectedIndex >= 0 && spatialPicker.SelectedIndex < spatialModes.Length)
-                WallpaperHostEngine.Instance.SetWeatherSpatialMode(spatialModes[spatialPicker.SelectedIndex]);
-        };
-        spatialRow.Controls.Add(spatialPicker);
-        return spatialRow;
-    }
-
     private void ShowWallpaper()
     {
         _currentPageKey = "Wallpaper";
@@ -45,29 +20,6 @@ public sealed partial class MainWindow
         var details = StudioButton(StudioText("Wallpaper settings", "Ρυθμίσεις φόντου"), ShowWallpaperDetails, 194);
         controls.Controls.AddRange([power, details]);
         page.Controls.Add(controls);
-        var pointerRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 5, 0, 8) };
-        string pointerCaption = StudioText("Studio mouse response", "Αντίδραση Studio στο ποντίκι");
-        pointerRow.Controls.Add(new Label { Text = pointerCaption, Width = 190, Height = 30,
-            TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextSecondary, Font = UiTheme.FontBody });
-        int[] strengths = [0, 25, 50, 100];
-        string[] strengthLabels = [StudioText("Off", "Κλειστό"), StudioText("Gentle", "Ήπια"),
-            StudioText("Standard", "Κανονική"), StudioText("Strong", "Έντονη")];
-        var pointerPicker = new FlatComboBox { Width = 250, AccessibleName = pointerCaption };
-        int storedStrength = Math.Clamp(WallpaperSettings.Load().StudioPointerStrength, 0, 100);
-        int selectedStrength = Enumerable.Range(0, strengths.Length).MinBy(i => Math.Abs(strengths[i] - storedStrength));
-        pointerPicker.SetItems(strengthLabels, strengthLabels[selectedStrength]);
-        pointerPicker.SelectedIndexChanged += (_, _) =>
-        {
-            int index = pointerPicker.SelectedIndex;
-            if (index < 0 || index >= strengths.Length) return;
-            var settings = WallpaperSettings.Load();
-            settings.StudioPointerStrength = strengths[index];
-            settings.Save();
-            host.RefreshAll();
-        };
-        pointerRow.Controls.Add(pointerPicker);
-        page.Controls.Add(pointerRow);
-        var weatherDepth = WeatherDepthPicker(WallpaperSettings.Load().WeatherSpatialMode);
         var featured = NewGrid();
         var library = NewGrid();
         var tiles = new List<WallpaperTile>();
@@ -171,7 +123,6 @@ public sealed partial class MainWindow
         AddTile(library, "Desktop", StudioText("Windows wallpaper", "Φόντο Windows"), StudioText("Show your system wallpaper", "Εμφάνιση του φόντου των Windows"), null);
         AddTile(library, "Waves", StudioText("Waves", "Κύματα"), StudioText("Audio-reactive ribbons", "Κορδέλες που αντιδρούν στον ήχο"), null);
         AddTile(library, "Particles", StudioText("Particles", "Σωματίδια"), StudioText("Floating particles", "Αιωρούμενα σωματίδια"), null);
-        page.Controls.Add(weatherDepth);
         page.Controls.Add(library);
         AddSection(page, StudioText("All wallpapers — Standard, Weather and add-ons", "Όλα τα φόντα — Βασική συλλογή, Καιρός και πρόσθετα"));
         AddText(page, StudioText("Pack folders: ", "Φάκελοι πακέτου: ") + packReport.PackFolders +
@@ -256,7 +207,6 @@ public sealed partial class MainWindow
             if (page.IsDisposed) return;
             var settings = WallpaperSettings.Load();
             var mode = settings.Mode;
-            weatherDepth.Visible = mode == "Weather";
             power.Text = host.IsEnabled ? StudioText("Disable wallpaper", "Απενεργοποίηση φόντου")
                 : StudioText("Enable wallpaper", "Ενεργοποίηση φόντου");
             details.Text = mode == "Weather" ? StudioText("Weather settings", "Ρυθμίσεις Weather") : StudioText("Wallpaper settings", "Ρυθμίσεις φόντου");

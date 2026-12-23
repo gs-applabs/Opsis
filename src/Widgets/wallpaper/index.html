@@ -123,7 +123,7 @@ function clearStudioMotion() {
 }
 function effectiveWeatherDepth() {
     return isWeatherMode(cfg.mode) ? (window.OpsisWeatherSpatial?.resolveMode(
-        cfg.weatherSpatialMode, cfg.perf, cfg.performanceMode, reduceWallpaperMotion()) || 'Off') : 'Off';
+        "Auto", cfg.perf, cfg.performanceMode, reduceWallpaperMotion()) || 'Off') : 'Off';
 }
 function syncWeatherDepth() {
     const mode = effectiveWeatherDepth();

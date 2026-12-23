@@ -1627,6 +1627,9 @@ function draw(target, dt, profile) {
         profile?.id || 'Balanced', cfg.reducedMotion === true,
         location ? { id: location.id, city: landmarkScene.city, ambient: sky.amb,
             horizon: graded.hor, fog: S.fog, snowCover: S.snowCover, lightSide: t < (sr + ss) / 2 ? -1 : 1 } : null);
+    // Retain the canvas fallback when WebGL initialization or context fails.
+    if (cfg.spatialMode === '3D' && window.OpsisWeatherSpatial?.supported() === false)
+        cfg.spatialMode = '2.5D';
     const photograph = historical || (!mesh && photoReady);
     const cityPhoto = historical || (photograph && !photoState.landscape);
     drawStarsLayer(sky, 1 - S.cloud * 0.8 - S.fog * 0.5);

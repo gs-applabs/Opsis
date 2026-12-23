@@ -2010,6 +2010,34 @@ namespace MotionDesk.UI
                     label => WallpaperHostEngine.Instance.SetAthensPhase(phases[Array.IndexOf(labels, label)]));
             }
 
+            var rendering = AddCardSection(panel, StudioText("Unified wallpaper engine", "Ενιαίος διαχειριστής φόντων"));
+            AddText(rendering, StudioText("Scene depth and rendering quality adapt automatically to the hardware, power profile and reduced-motion preferences.", "Το βάθος της σκηνής και η ποιότητα προσαρμόζονται αυτόματα στον εξοπλισμό, στην κατανάλωση και στις προτιμήσεις μειωμένης κίνησης."));
+            if (StudioWallpaperCatalog.Find(settings.Mode) != null)
+            {
+                var pointerRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 5, 0, 8) };
+                string pointerCaption = StudioText("Studio mouse response", "Αντίδραση Studio στο ποντίκι");
+                pointerRow.Controls.Add(new Label { Text = pointerCaption, Width = 190, Height = 30,
+                    TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.TextSecondary, Font = UiTheme.FontBody });
+                int[] strengths = [0, 25, 50, 100];
+                string[] strengthLabels = [StudioText("Off", "Κλειστό"), StudioText("Gentle", "Ήπια"),
+                    StudioText("Standard", "Κανονική"), StudioText("Strong", "Έντονη")];
+                var pointerPicker = new FlatComboBox { Width = 250, AccessibleName = pointerCaption };
+                int storedStrength = Math.Clamp(WallpaperSettings.Load().StudioPointerStrength, 0, 100);
+                int selectedStrength = Enumerable.Range(0, strengths.Length).MinBy(i => Math.Abs(strengths[i] - storedStrength));
+                pointerPicker.SetItems(strengthLabels, strengthLabels[selectedStrength]);
+                pointerPicker.SelectedIndexChanged += (_, _) =>
+                {
+                    int index = pointerPicker.SelectedIndex;
+                    if (index < 0 || index >= strengths.Length) return;
+                    var current = WallpaperSettings.Load();
+                    current.StudioPointerStrength = strengths[index];
+                    current.Save();
+                    WallpaperHostEngine.Instance.RefreshAll();
+                };
+                pointerRow.Controls.Add(pointerPicker);
+                pointerRow.Name = "wallpaper-studio-pointer-settings";
+                rendering.Controls.Add(pointerRow);
+            }
             if (WallpaperSettings.IsWeatherMode(settings.Mode)) BuildWeatherWallpaperSection(panel, settings);
             if (settings.Mode is "Desktop" or "Waves" or "Particles")
             {
@@ -2374,10 +2402,7 @@ namespace MotionDesk.UI
             host.Controls.Add(ComboRow("Wallpaper.WindSimLabel", WindSimIds, "Wallpaper.Wind.", settings.WindSimulation, id => WallpaperHostEngine.Instance.SetWindSimulation(id)));
             host.Controls.Add(ComboRow("Wallpaper.TimeSimLabel", TimeSimIds, "Wallpaper.Time.", settings.TimeSimulation, id => WallpaperHostEngine.Instance.SetTimeSimulation(id)));
 
-            host.Controls.Add(WeatherDepthPicker(settings.WeatherSpatialMode));
-            AddText(host, StudioText(
-                "3D needs WebGL2 hardware support and is reduced on low-power profiles; the normal 2D engine remains the automatic fallback.",
-                "Το 3D χρειάζεται WebGL2 και περιορίζεται στα προφίλ χαμηλής κατανάλωσης. Ο κλασικός 2D renderer παραμένει διαθέσιμος ως fallback."));
+
 
             var glass = new FlatToggle { RowWidth = 700, Text = LocalizationManager.T("Wallpaper.WeatherGlass"), Checked = settings.WeatherGlass, BackColor = UiTheme.PageBackground, Margin = new Padding(0, 6, 0, 10) };
             glass.CheckedChanged += (_, _) => WallpaperHostEngine.Instance.SetWeatherGlass(glass.Checked);
@@ -2657,7 +2682,7 @@ namespace MotionDesk.UI
                 if (infoX == null || infoY == null || infoScale == null || infoShow == null || infoF == null || infoAll == null) return;
                 WallpaperHostEngine.Instance.SetWeatherInfo(infoShow.Checked, infoAll.Checked, infoX.Value, infoY.Value, infoScale.Value, infoF.Checked);
             }
-            infoShow = new FlatToggle { RowWidth = 700, Text = LocalizationManager.T("Wallpaper.WeatherInfo"), Checked = settings.WeatherShowInfo, BackColor = UiTheme.PageBackground, Margin = new Padding(0, 8, 0, 4) };
+            infoShow = new FlatToggle { Name = "wallpaper-weather-info-visible", RowWidth = 700, Text = LocalizationManager.T("Wallpaper.WeatherInfo"), Checked = settings.WeatherShowInfo, BackColor = UiTheme.PageBackground, Margin = new Padding(0, 8, 0, 4) };
             infoF = new FlatToggle { RowWidth = 700, Text = LocalizationManager.T("Wallpaper.Fahrenheit"), Checked = settings.WeatherFahrenheit, BackColor = UiTheme.PageBackground, Margin = new Padding(0, 0, 0, 6) };
             infoAll = new FlatToggle { RowWidth = 700, Text = LocalizationManager.T("Wallpaper.InfoAllModes"), Checked = settings.InfoOnAllModes, BackColor = UiTheme.PageBackground, Margin = new Padding(0, 0, 0, 4) };
             infoShow.CheckedChanged += (_, _) => CommitInfo();
@@ -2666,7 +2691,7 @@ namespace MotionDesk.UI
             host.Controls.Add(infoShow);
             host.Controls.Add(infoAll);
             host.Controls.Add(infoF);
-            var infoCard = new FlatToggle { RowWidth = 700, Text = StudioText("Show as a glass card instead of letters", "Εμφάνιση ως πλαίσιο glass αντί για γράμματα"), Checked = settings.WeatherInfoCard, BackColor = UiTheme.PageBackground, Margin = new Padding(0, 0, 0, 6) };
+            var infoCard = new FlatToggle { Name = "wallpaper-weather-info-card", RowWidth = 700, Text = StudioText("Show as a glass card instead of letters", "Εμφάνιση ως πλαίσιο glass αντί για γράμματα"), Checked = settings.WeatherInfoCard, BackColor = UiTheme.PageBackground, Margin = new Padding(0, 0, 0, 6) };
             infoCard.CheckedChanged += (_, _) => WallpaperHostEngine.Instance.SetInfoCard(infoCard.Checked);
             host.Controls.Add(infoCard);
             // ---- font of the overlay: common Windows fonts that are installed, plus "More…" for any other installed font

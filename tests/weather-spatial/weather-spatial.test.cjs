@@ -153,17 +153,42 @@ test('ready-to-use Weather Auto resolves existing hardware tiers and power limit
     assert.equal(resolve('Auto',{tier:'High',allow3D:true},power,false),'Off');
   assert.equal(resolve('Auto',{tier:'High',allow3D:true},'High',true),'Off');
 });
-test('ready-to-use Weather respects explicit depth, applies safety ceilings and never mutates preference',()=>{
+test('legacy depth preferences cannot override the unified automatic engine',()=>{
   const sandbox={window:{},document:{}};
   vm.runInNewContext(src,sandbox);
   const resolve=sandbox.window.OpsisWeatherSpatial.resolveMode;
   const perf=Object.freeze({tier:'High',allow3D:true});
-  for(const value of ['Off','2.5D','3D']) {
-    assert.equal(resolve(value,perf,'High',false),value);
+  for(const value of ['Auto','Off','2.5D','3D','invalid',undefined]) {
+    assert.equal(resolve(value,perf,'High',false),'3D');
+    assert.equal(resolve(value,{tier:'Balanced'},'Balanced',false),'2.5D');
+    assert.equal(resolve(value,{tier:'Low'},'Balanced',false),'Off');
     assert.equal(resolve(value,perf,'Battery',false),'Off');
     assert.equal(resolve(value,perf,'High',true),'Off');
   }
-  assert.equal(resolve('invalid',perf,'High',false),'Off');
+});
+test('failed GPU resolves to depth-separated canvas on the next policy evaluation',()=>{
+  const el={style:{},setAttribute(){},remove(){},getContext(){return null;}};
+  const waves={parentNode:{insertBefore(){}},nextSibling:null};
+  const sandbox={window:{innerWidth:1920,innerHeight:1080},document:{getElementById(){return waves;},createElement(){return el;}},Math,Float32Array};
+  vm.runInNewContext(src,sandbox);
+  const spatial=sandbox.window.OpsisWeatherSpatial;
+  const perf={tier:'High',allow3D:true};
+  spatial.setMode(spatial.resolveMode('Auto',perf,'High',false));
+  spatial.update(.016,{rain:1,seconds:2},'High',false);
+  assert.equal(spatial.supported(),false);
+  assert.equal(spatial.resolveMode('Auto',perf,'High',false),'2.5D');
+});
+test('wallpaper UI has one owner for weather overlay and no manual depth picker',()=>{
+  const read=p=>fs.readFileSync(path.join(__dirname,'../../',p),'utf8');
+  const gallery=read('src/UI/MainWindow.WallpaperGallery.cs');
+  const main=read('src/UI/MainWindow.cs');
+  const elements=read('src/UI/MainWindow.WallpaperMedia.cs');
+  assert.ok(!gallery.includes('WeatherDepthPicker')&&!main.includes('WeatherDepthPicker'));
+  assert.ok(!gallery.includes('StudioPointerStrength'));
+  assert.equal((main.match(/wallpaper-studio-pointer-settings/g)||[]).length,1);
+  assert.equal((main.match(/wallpaper-weather-info-visible/g)||[]).length,1);
+  assert.equal((main.match(/wallpaper-weather-info-card/g)||[]).length,1);
+  assert.ok(!elements.includes('SetWeatherBlock('));
 });
 test('runtime governor updates the existing scene without saving preferences or restarting video rotation',()=>{
   const html=fs.readFileSync(path.join(__dirname,'../../src/Widgets/wallpaper/index.html'),'utf8');
