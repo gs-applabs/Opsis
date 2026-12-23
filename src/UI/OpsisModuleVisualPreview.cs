@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Linq;
 using System.Windows.Forms;
 using MotionDesk.Services;
 
@@ -33,6 +34,79 @@ public static class OpsisModuleVisualPreview
         "safety.compat-guard" or "safety.recovery-hub" or "plugin.sdk" or "control.opsis-center" => "workflow",
         _ => throw new ArgumentOutOfRangeException(nameof(id))
     };
+
+    // A read-only view of the existing Start owner, with no executable lookup
+    // and no launch or modification of the saved shortcut order.
+    internal static void DrawStartSnapshot(Graphics g, Rectangle area, StartStudioPreferences.Data? launcher,
+        System.Collections.Generic.IReadOnlyDictionary<string,int?>? native, bool greek)
+    {
+        if(area.Width<60||area.Height<40)return;
+        var state=g.Save();
+        try
+        {
+            g.SetClip(area,CombineMode.Intersect);
+            g.TranslateTransform(area.X,area.Y);
+            g.ScaleTransform(area.Width/600f,area.Height/200f);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            bool hc=SystemInformation.HighContrast;
+            Color bg=hc?SystemColors.Window:UiTheme.PageBackground;
+            Color fg=hc?SystemColors.WindowText:UiTheme.TextPrimary;
+            Color accent=hc?SystemColors.WindowText:UiTheme.AccentCyan;
+            using var back=new SolidBrush(bg);using var ink=new SolidBrush(fg);
+            using var surface=new SolidBrush(hc?SystemColors.Window:UiTheme.Surface);
+            using var edge=new Pen(accent);
+            using var font=new Font("Segoe UI",13,GraphicsUnit.Pixel);
+            using var title=new Font("Segoe UI",15,FontStyle.Bold,GraphicsUnit.Pixel);
+            using var fmt=new StringFormat{Trimming=StringTrimming.EllipsisCharacter,FormatFlags=StringFormatFlags.NoWrap};
+            string T(string en,string el)=>greek?el:en;
+            void Text(string value,int x,int y,int w,bool bold=false)=>
+                g.DrawString(value,bold?title:font,ink,new RectangleF(x,y,w,22),fmt);
+            g.FillRectangle(back,0,0,600,200);
+            if(launcher!=null)
+            {
+                g.FillRectangle(surface,8,8,360,182);g.DrawRectangle(edge,8,8,360,182);
+                Text(T("Saved pins","Αποθηκευμένα pins")+" · "+launcher.PinnedShortcuts.Count,18,14,340,true);
+                var pins=launcher.PinnedShortcuts.Take(6).ToArray();
+                if(pins.Length==0)Text(T("No pinned shortcuts","Δεν υπάρχουν καρφιτσωμένες συντομεύσεις"),18,58,340);
+                for(int n=0;n<pins.Length;n++)
+                {
+                    string name=System.IO.Path.GetFileNameWithoutExtension(pins[n]);
+                    int x=launcher.DisplayStyle=="Tiles"?18+(n%2)*172:18;
+                    int y=launcher.DisplayStyle=="Tiles"?42+(n/2)*45:42+n*23;
+                    int w=launcher.DisplayStyle=="Tiles"?162:340;
+                    g.DrawRectangle(edge,x,y,w,launcher.DisplayStyle=="Tiles"?36:20);
+                    Text((n+1)+". "+name,x+5,y+2,w-10);
+                }
+                OpsisStartButtonArt.Draw(g,new Rectangle(389,14,48,48),launcher.StartButtonStyle);
+                Text(launcher.StartButtonStyle,445,29,148);
+                Text(T("View: ","Προβολή: ")+launcher.DisplayStyle,383,80,209);
+                Text(T("Menu: ","Μενού: ")+launcher.CompanionMenuStyle,383,104,209);
+                Text(T("Grouping: ","Ομαδοποίηση: ")+(launcher.GroupByFolder?T("On","Ναι"):T("Off","Όχι")),383,128,209);
+                Text(T("Power actions: ","Ενέργειες: ")+launcher.PowerActions.Length,383,152,209);
+                if(launcher.PinnedShortcuts.Count>6)Text(T("First 6 shown","Εμφάνιση πρώτων 6"),383,175,209);
+            }
+            else if(native!=null)
+            {
+                Text(T("Current-user Windows preferences","Ρυθμίσεις Windows τρέχοντος χρήστη"),12,9,575,true);
+                string Value(string key)
+                {
+                    if(!native.TryGetValue(key,out var v)||v==null)return T("Not set","Δεν έχει οριστεί");
+                    if(key=="Start_Layout")return v switch{0=>T("Default","Προεπιλογή"),1=>T("More pins","Περισσότερα pins"),2=>T("More recommendations","Περισσότερες προτάσεις"),_=>T("Unknown","Άγνωστο")};
+                    return v==1?T("On","Ναι"):T("Off","Όχι");
+                }
+                var rows=new[]{("Start_Layout",T("Layout","Διάταξη")),("ShowAllPinsList",T("Show all pins","Όλα τα pins")),
+                    ("Start_IrisRecommendations",T("Recommendations","Προτάσεις")),("ShowRecentList",T("Recently installed","Πρόσφατες εφαρμογές")),
+                    ("Start_TrackDocs",T("Recent files","Πρόσφατα αρχεία"))};
+                for(int n=0;n<rows.Length;n++)
+                {
+                    int y=39+n*26;g.FillRectangle(surface,10,y,580,24);
+                    Text(rows[n].Item2,18,y+3,270);Text(Value(rows[n].Item1),300,y+3,280);
+                }
+                Text(T("Windows build or policy can override these preferences.","Η έκδοση ή πολιτική Windows μπορεί να παρακάμψει τις ρυθμίσεις."),12,175,575);
+            }
+        }
+        finally{g.Restore(state);}
+    }
 
     public static void Draw(Graphics g, Rectangle area, string id, bool greek, string style = "Spectrum Original",
         OpsisTaskbarDesigner.Profile? profile = null)

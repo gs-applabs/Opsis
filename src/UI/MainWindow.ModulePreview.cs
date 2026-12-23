@@ -46,6 +46,8 @@ namespace MotionDesk.UI
             string zoneCaption = "";
             System.Collections.Generic.Dictionary<string,int>? explorerOptions = null;
             bool nativeSettingsUnavailable = false;
+            StartStudioPreferences.Data? launcherSnapshot = null;
+            System.Collections.Generic.Dictionary<string,int?>? nativeStartSnapshot = null;
             string startStyle = "Spectrum Original";
             OpsisTaskbarDesigner.Profile? taskbarProfile = null;
             visual.Disposed += (_, _) => { widgetPreview?.Dispose(); widgetPreview = null; screensaverPreview?.Dispose(); screensaverPreview = null; };
@@ -56,13 +58,28 @@ namespace MotionDesk.UI
                 screensaverPreview?.Dispose(); screensaverPreview = null; screensaverUnavailable = false;
                 zoneLayout = null; zoneWorkArea = Rectangle.Empty; zoneCaption = "";
                 explorerOptions = null; nativeSettingsUnavailable = false;
+                launcherSnapshot = null; nativeStartSnapshot = null;
                 taskbarPlacement.Visible = false; taskbarPlacement.SetPlacement(null);
                 TaskbarPlacementPreview.Placement? taskbarGeometry = null;
                 if (module != null)
                 {
                     try
                     {
-                        if (module.Group is "Start" or "Taskbar") startStyle = StartStudioPreferences.Read().StartButtonStyle;
+                        if (module.Id == "start.launcher")
+                        {
+                            nativeSettingsUnavailable = true;
+                            launcherSnapshot = StartStudioPreferences.Read();
+                            startStyle = launcherSnapshot.StartButtonStyle;
+                            nativeSettingsUnavailable = false;
+                        }
+                        else if (module.Id == "start.native-preferences")
+                        {
+                            nativeSettingsUnavailable = true;
+                            if (!NativeStartPreferences.IsSupported) throw new PlatformNotSupportedException("Native Start settings unavailable.");
+                            nativeStartSnapshot = NativeStartPreferences.Read();
+                            nativeSettingsUnavailable = false;
+                        }
+                        else if (module.Group is "Start" or "Taskbar") startStyle = StartStudioPreferences.Read().StartButtonStyle;
                         if (module.Group == "Taskbar") taskbarProfile = OpsisTaskbarDesigner.Read();
                         if (module.Id is "taskbar.designer" or "taskbar.animation" or "taskbar.opsis-replacement")
                         {
@@ -126,6 +143,8 @@ namespace MotionDesk.UI
                     catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
                 }
                 heading.Text = module == null ? StudioText("No module selected", "Δεν επιλέχθηκε λειτουργία") :
+                    launcherSnapshot != null ? StudioText("Start Studio — saved launcher preferences and pins", "Start Studio — αποθηκευμένες ρυθμίσεις και pins") :
+                    nativeStartSnapshot != null ? StudioText("Start — current-user preferences, not live Windows Start", "Έναρξη — ρυθμίσεις χρήστη, όχι ζωντανή Έναρξη Windows") :
                     taskbarGeometry != null ? StudioText("Taskbar — calculated placement, sample items", "Γραμμή εργασιών — υπολογισμένη τοποθέτηση, ενδεικτικά στοιχεία") :
                     zoneLayout != null ? StudioText("DeskZones — actual layout geometry", "DeskZones — πραγματική γεωμετρία διάταξης") :
                     explorerOptions != null ? StudioText("Explorer — current settings diagram, sample files", "Explorer — διάγραμμα τρεχουσών ρυθμίσεων, ενδεικτικά αρχεία") :
@@ -254,7 +273,14 @@ namespace MotionDesk.UI
                 var g = e.Graphics;
                 var rect = Rectangle.Inflate(visual.ClientRectangle, -8, -8);
                 if (rect.Width < 60 || rect.Height < 40) return;
-                if (zoneLayout != null && zoneWorkArea.Width > 0 && zoneWorkArea.Height > 0)
+                if (launcherSnapshot != null || nativeStartSnapshot != null)
+                {
+                    int width = Math.Min(rect.Width, rect.Height * 3);
+                    int height = width / 3;
+                    OpsisModuleVisualPreview.DrawStartSnapshot(g, new Rectangle(rect.X+(rect.Width-width)/2,rect.Y+(rect.Height-height)/2,width,height),
+                        launcherSnapshot,nativeStartSnapshot,el);
+                }
+                else if (zoneLayout != null && zoneWorkArea.Width > 0 && zoneWorkArea.Height > 0)
                 {
                     var viewport = new Rectangle(rect.X, rect.Y + 24, rect.Width, Math.Max(1, rect.Height - 24));
                     float scale = Math.Min(viewport.Width / (float)zoneWorkArea.Width, viewport.Height / (float)zoneWorkArea.Height);

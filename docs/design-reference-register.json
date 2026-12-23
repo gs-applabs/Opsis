@@ -6168,6 +6168,39 @@
       "validation": "EN/EL native smoke checks real control, screenshot and unchanged profile data. Exact Windows execution pending.",
       "limitations": "This is calculated geometry with sample items, not actual replacement taskbar pixels or proof of physical monitor placement. No new artwork; Start remains separate.",
       "assetRights": "Existing native controls and renderer, no new sources."
+    },
+    {
+      "id": "R5-OPS-START-SAVED-PREFERENCES-PREVIEW-20261223",
+      "kind": "design",
+      "target": "Existing module gallery Start Studio and native Start preference snapshots",
+      "paths": [
+        "src/UI/OpsisModuleVisualPreview.cs",
+        "src/UI/MainWindow.ModulePreview.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9371a2ae5854679daff3095e6daf8aaa38a9a0d7/src/UI/OpsisModuleVisualPreview.cs",
+          "type": "Existing original diagram renderer and production start artwork",
+          "version": "9371a2ae5854679daff3095e6daf8aaa38a9a0d7"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9371a2ae5854679daff3095e6daf8aaa38a9a0d7/src/Services/StartStudioPreferences.cs",
+          "type": "Existing read-only launcher preferences and pinned order",
+          "version": "9371a2ae5854679daff3095e6daf8aaa38a9a0d7"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9371a2ae5854679daff3095e6daf8aaa38a9a0d7/src/UI/NativeStartSettingsForm.cs",
+          "type": "Existing supported preference options",
+          "version": "9371a2ae5854679daff3095e6daf8aaa38a9a0d7"
+        }
+      ],
+      "decisions": "Use existing diagram owner to display read-only saved launcher pin names/order, view mode, actual selected start art and menu preferences. For native Start show observed HKCU preference values with explicit not-set state and policy caveat, never synthetic pins or live shell claim. Planned replacement remains separate.",
+      "validation": "EN/EL native smoke for selection and unchanged preferences, screenshot export; exact Windows execution pending.",
+      "limitations": "This is a saved-settings snapshot/diagram, not live Start Studio or Windows shell pixels. No certification of shell policies or physical UI.",
+      "assetRights": "Existing actual product artwork and local saved metadata; no new external assets."
     }
   ]
 }

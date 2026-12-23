@@ -2042,6 +2042,22 @@ internal static class Program
                         moduleVisual.DrawToBitmap(explorerFrame,new Rectangle(Point.Empty,explorerFrame.Size));
                         explorerFrame.Save(Path.Combine(output,$"module-explorer-native-{locale}.png"));
                     }
+                    string beforeLauncher=JsonSerializer.Serialize(StartStudioPreferences.Read());
+                    moduleSearch.Text="start.launcher";
+                    Application.DoEvents();
+                    Verify(moduleGallery.Controls.Count==1 && moduleVisual.AccessibleName.Contains("Start Studio"),
+                        "R5 launcher module shows stored preferences: "+locale);
+                    using(var launcherFrame=new Bitmap(moduleVisual.Width,moduleVisual.Height))
+                    {
+                        moduleVisual.DrawToBitmap(launcherFrame,new Rectangle(Point.Empty,launcherFrame.Size));
+                        launcherFrame.Save(Path.Combine(output,$"module-start-launcher-{locale}.png"));
+                    }
+                    Verify(beforeLauncher==JsonSerializer.Serialize(StartStudioPreferences.Read()),
+                        "R5 launcher preview does not edit pinned order: "+locale);
+                    moduleSearch.Text="start.native-preferences";
+                    Application.DoEvents();
+                    Verify(moduleGallery.Controls.Count==1 && !string.IsNullOrWhiteSpace(moduleVisual.AccessibleName),
+                        "R5 native Start preview explicit state: "+locale);
                     string beforeTaskbar=JsonSerializer.Serialize(OpsisTaskbarDesigner.ReadMonitorProfiles());
                     moduleSearch.Text="taskbar.designer";
                     Application.DoEvents();
