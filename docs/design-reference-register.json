@@ -5987,6 +5987,20 @@
       "validation": "Add four-branch native policy assertion and run existing resource cleanup gates; exact Windows UI and audio acceptance pending.",
       "limitations": "This is one owner per supported configuration, not removal of standalone functionality. No physical audio or actual installed context-menu certification yet. Other duplicate settings require source audit.",
       "assetRights": "Existing controls, localized text and settings only."
+    },
+    {
+      "id": "R5-OPS-AUDIO-SMOKE-TYPE-ALIAS-20261223",
+      "kind": "nonvisual",
+      "target": "Native audio owner policy smoke compile readiness",
+      "paths": [
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "reason": "Exact source readback detected missing MotionDesk.Widgets.WidgetWindow type alias in smoke program. Test-only compile fix; no runtime/UI changes.",
+      "decisions": "Add the explicit type alias consistent with the two existing wallpaper aliases. Retain all assertions.",
+      "validation": "12/12 focused source checks on d99e78f passed; explicit import inspected and corrected; Windows compile pending.",
+      "limitations": "Source check does not execute Windows behavior or establish successful compilation."
     }
   ]
 }

@@ -2,6 +2,7 @@ using System.Text.Json;
 using MotionDesk.Services;
 using WallpaperSettings = MotionDesk.Widgets.WallpaperSettings;
 using WallpaperHostEngine = MotionDesk.Widgets.WallpaperHostEngine;
+using WidgetWindow = MotionDesk.Widgets.WidgetWindow;
 
 if (args.Length == 2 && args[0] == "--verify-builtin-video-gallery")
 {
