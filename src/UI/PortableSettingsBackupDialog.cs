@@ -153,7 +153,11 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
             fittingStatus=true;
             try
             {
-                var area=body.DisplayRectangle;
+                // ClientSizeChanged may precede the cached DisplayRectangle
+                // update. Compute from the current client bounds and padding.
+                var area=Rectangle.FromLTRB(body.Padding.Left,body.Padding.Top,
+                    Math.Max(body.Padding.Left,body.ClientSize.Width-body.Padding.Right),
+                    Math.Max(body.Padding.Top,body.ClientSize.Height-body.Padding.Bottom));
                 if(area.Width<=0||area.Height<=0)return;
                 int width=area.Width;
                 int textWidth=Math.Max(1,width-status.Padding.Horizontal-4);
@@ -185,10 +189,26 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
             finally{fittingStatus=false;}
         }
         void Status(string text){status.Text=text;status.AccessibleDescription=text;FitStatus();}
-        body.ClientSizeChanged+=(_,_)=>FitStatus();
-        status.FontChanged+=(_,_)=>FitStatus();
-        progress.VisibleChanged+=(_,_)=>FitStatus();
-        Shown+=(_,_)=>FitStatus();
+        bool fitQueued=false;
+        void FitAfterResize()
+        {
+            FitStatus();
+            if(fitQueued||IsDisposed||Disposing||!IsHandleCreated)return;
+            fitQueued=true;
+            try
+            {
+                BeginInvoke(new Action(() =>
+                {
+                    fitQueued=false;
+                    if(!IsDisposed&&!Disposing)FitStatus();
+                }));
+            }
+            catch(InvalidOperationException){fitQueued=false;}
+        }
+        body.ClientSizeChanged+=(_,_)=>FitAfterResize();
+        status.FontChanged+=(_,_)=>FitAfterResize();
+        progress.VisibleChanged+=(_,_)=>FitAfterResize();
+        Shown+=(_,_)=>FitAfterResize();
         bool Ready()=>!string.IsNullOrWhiteSpace(path.Text)&&
             Path.GetExtension(path.Text).Equals(extension,StringComparison.OrdinalIgnoreCase)&&
             (!differential||(!string.IsNullOrWhiteSpace(basePath.Text)&&

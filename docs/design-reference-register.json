@@ -5367,6 +5367,34 @@
       "validation": "Exact source from published Windows bundle normalized to LF and matched Git blob hashes. Local Chromium Canvas: 9/9 synthetic photo-water comparisons (3 locations x 3 aspect ratios) show temporal changes and zero changed pixels above the water test boundary; isolated actual hills function yields identical RGBA at 0 and 90 km/h, times 0 and 50 s. Node syntax checks 3/3. WebGL2 context unavailable locally (4 attempted scene tests not passed). Source regression tests authored; CI pending.",
       "limitations": "Photo test uses synthetic texture, not full actual city imagery or polygon accuracy proof. Fixed camera not yet validated in WebView2; physical AMD/4K, full weather-location runtime and visual quality remain open. No new renderer or artwork; no release promotion.",
       "assetRights": "Existing authored renderer and masks; no new assets."
+    },
+    {
+      "id": "R5-OPS-RECOVERY-CLIENT-RESIZE-20261223",
+      "kind": "design",
+      "target": "Portable backup result bounds after resize",
+      "paths": [
+        "src/UI/PortableSettingsBackupDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        ".github/workflows/r5-workspace-review.yml",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51263134205",
+          "type": "Exact Windows failure and rectangle diagnostics",
+          "version": "0d781cb2bf1078d150544113ac5a9cb79b43eefc"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/6abfab5abb67a26d9921781f4dcc123a827bdb2b/src/UI/PortableSettingsBackupDialog.cs",
+          "type": "Existing dialog layout",
+          "version": "6abfab5abb67a26d9921781f4dcc123a827bdb2b"
+        }
+      ],
+      "decisions": "Calculate from current ClientSize minus padding; coalesce one UI callback after resize to handle reentrant layout, strengthen export repeated resize and import staged resize regression. Stage on exact active descendant without cancelling parallel texture and native gates.",
+      "validation": "Actual prior log read; source fix and expanded English/Greek runtime tests authored, targeted existing workspace review workflow pending.",
+      "limitations": "Root-cause candidate requires real Windows acceptance; no visual or physical DPI pass claimed. Temporary stage not promoted to active branch.",
+      "assetRights": "Existing controls only."
     }
   ]
 }
