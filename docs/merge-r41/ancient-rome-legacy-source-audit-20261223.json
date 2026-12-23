@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "scope": "Assess older Ancient Rome as potential editable cinematic repair base, per owner conditional request. No approval inferred.",
+  "legacy": {
+    "id": "ancient-rome-320",
+    "release": "wallpapers-addon-v1.3.0",
+    "recoveryRun": 46298111131,
+    "bytesArtifact": 15324679055,
+    "evidenceArtifact": 15325665280,
+    "files": [
+      {
+        "name": "index.html",
+        "bytes": 493,
+        "sha256": "b836457f77bfc616b415bf9c944c418c04e82963916c4cd7dbf16c95847a83ad"
+      },
+      {
+        "name": "opsis-wallpaper.json",
+        "bytes": 529,
+        "sha256": "c0b6d2d5688f7efd015be7b300e04c869d745da83f7fd0514da5607ff86c79df"
+      },
+      {
+        "name": "poster.png",
+        "bytes": 250368,
+        "sha256": "c79a0862f3c200ef9f823cc808535c3639249ad6c5d490e364c578ee386a61af",
+        "width": 480,
+        "height": 270,
+        "frames": 1
+      },
+      {
+        "name": "scene.webp",
+        "bytes": 2361178,
+        "sha256": "9eb494d4ded4b17166a9195dd466178067e9598a197dc69c85fc483cd4aa5380",
+        "width": 1672,
+        "height": 941,
+        "frames": 1
+      }
+    ],
+    "checks": "Both actual artifacts downloaded; all four file lengths and SHA-256 values independently matched to historical inventory. Pillow confirms both images are single-frame. HTML contains a single img element, no script, video, canvas, model or animation. Original manifest explicitly identifies offline static AI artistic landscape with live weather disabled.",
+    "disposition": "Not a repairable existing animated cinematic source. Preserve unchanged in historical archive; do not promote as Cinematic."
+  },
+  "v15": {
+    "id": "opsis-review-ancient-rome-v15",
+    "sha256": "d27048a62900c16dc0ed04dcbb3624cc1fc29b89bdb52bd55dc83746a42b93a1",
+    "disposition": "Owner-rejected GIF-like visual result, existing admission and Gallery rejection retained."
+  },
+  "search": {
+    "historical146InventoryRomeIds": [
+      "ancient-rome-320",
+      "opsis-review-ancient-rome-v15"
+    ],
+    "sourceTheme": "addons/opsis-100/authoring/ancient-rome.theme.json",
+    "sourceThemeStatus": "Specification only, assetsPresent=false, releaseEligible=false; proposed image interpolation and weather layers, not a 3D production scene.",
+    "additionalExactArtifactNamesChecked": [
+      "ancient-rome-review",
+      "ancient-rome-v15-review",
+      "opsis-ancient-rome",
+      "ancient-rome-v14",
+      "ancient-rome-v13",
+      "ancient-rome-v12"
+    ],
+    "additionalExactArtifactMatches": 0
+  },
+  "conclusion": "Older recovered release is literally static, not a GIF and not an editable animated scene. No usable older 3D production source identified in inspected material. A genuinely directed animated 3D scene would require separate production and owner acceptance; no panning, interpolation or image-effect substitute. No new render, no admission, no change to 11 approved media. Exact-name queries do not prove other historical versions do not exist."
+}
