@@ -2160,6 +2160,17 @@ try
     var generatedIconPath = Path.Combine(folder,"generated-folder.ico");
     File.WriteAllBytes(generatedIconPath,folderIco);
     ShellAssetPack.ValidateLocalAsset(generatedIconPath,false);
+    using (var exactIcon = ShellAssetPack.ReadIconPreview(generatedIconPath))
+    {
+        Check(exactIcon.Width > 0 && exactIcon.Height > 0 && exactIcon.Width <= 256 && exactIcon.Height <= 256,
+            "R5 IconAtlas decodes exact validated local icon bytes");
+    }
+    var invalidIconPreview = Path.Combine(folder,"invalid-preview.ico");
+    File.WriteAllBytes(invalidIconPreview,new byte[]{1,2,3,4});
+    bool invalidPreviewRejected=false;
+    try { using var image=ShellAssetPack.ReadIconPreview(invalidIconPreview); }
+    catch (InvalidDataException) { invalidPreviewRejected=true; }
+    Check(invalidPreviewRejected,"R5 IconAtlas rejects malformed icon preview");
     Check(true,"Generated folder ICO passes shared icon validation");
     var folderColorFixture = Path.Combine(folder, "actual-folder-color-fixture");
     Directory.CreateDirectory(folderColorFixture);

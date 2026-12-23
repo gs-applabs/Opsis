@@ -177,6 +177,16 @@ internal static class ShellAssetPack
             using var bitmap = image.ToBitmap();
         }
     }
+    // Decode the exact validated local ICO bytes, never ask the shell to
+    // resolve an association or load an executable icon resource.
+    internal static Bitmap ReadIconPreview(string path)
+    {
+        var bytes = ReadAsset(path, false);
+        using var stream = new MemoryStream(bytes, writable: false);
+        using var icon = new Icon(stream, new Size(48,48));
+        return icon.ToBitmap();
+    }
+
     internal static void ValidateLocalAsset(string path, bool cursor, bool allowAnimated = false)
     {
         _ = ReadAsset(path, cursor, allowAnimated);

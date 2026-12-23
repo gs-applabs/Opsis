@@ -6299,6 +6299,39 @@
       "validation": "EN/EL native card fixture with 3 widths, action routing and screenshot; actual listener, permissions and privacy transition tests pending.",
       "limitations": "No actual notification screenshots or physical DPI verification. Existing WinRT capability and consent remain; no expansion of access. Notification text limited in local view, not logged or exported.",
       "assetRights": "Existing native UI and user-local notifications, no external assets."
+    },
+    {
+      "id": "R5-OPS-ICONATLAS-EXACT-RESPONSIVE-PREVIEW-20261223",
+      "kind": "design",
+      "target": "Existing IconAtlas six desktop icon slots and native file preview",
+      "paths": [
+        "src/Services/ShellAssetPack.cs",
+        "src/UI/MainWindow.cs",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/0b5f615a5a4a4bc3310027b1dd33e1bf27478b43/src/UI/MainWindow.cs",
+          "type": "Existing fixed IconAtlas rows and associated icon extraction",
+          "version": "0b5f615a5a4a4bc3310027b1dd33e1bf27478b43"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/0b5f615a5a4a4bc3310027b1dd33e1bf27478b43/src/Services/ShellAssetPack.cs",
+          "type": "Existing bounded local ICO admission and validation",
+          "version": "0b5f615a5a4a4bc3310027b1dd33e1bf27478b43"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/0b5f615a5a4a4bc3310027b1dd33e1bf27478b43/src/Widgets/IconAtlasEngine.cs",
+          "type": "Existing registry preference and reset owner",
+          "version": "0b5f615a5a4a4bc3310027b1dd33e1bf27478b43"
+        }
+      ],
+      "decisions": "Keep six admitted roles and explicit choose/reset. Use responsive wrapped native rows, separate visible default/custom/unavailable state, decode the same bounded validated local ICO bytes instead of a shell-associated icon, and preserve existing settings when preview unavailable. Do not depict an invented Windows default icon or load resource DLLs from registry strings.",
+      "validation": "Add exact ICO decode and malformed input tests to existing native smoke; actual Windows UI and DPI review pending.",
+      "limitations": "Custom non-ICO resource paths are explicitly unavailable, not changed; default Windows icon pixels are not captured. No external icon pack added.",
+      "assetRights": "Existing controls, local user-supplied icon bytes and original shell owner; no new external assets."
     }
   ]
 }

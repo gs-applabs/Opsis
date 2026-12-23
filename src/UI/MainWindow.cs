@@ -4698,45 +4698,85 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
 
                 Control BuildIconSlotRow(string labelKey, Func<string?> get, Action<string?> set)
                 {
-                    var row = new Panel { Width = 720, Height = 44, Margin = new Padding(0, 0, 0, 8) };
-                    var preview = new PictureBox { Location = new Point(0, 4), Size = new Size(32, 32), SizeMode = PictureBoxSizeMode.StretchImage, BackColor = Color.Transparent };
-
-                    void RefreshPreview()
-                    {
-                        preview.Image?.Dispose();
-                        preview.Image = null;
-                        var p = get();
-                        if (!string.IsNullOrEmpty(p) && File.Exists(p))
-                        {
-                            try { using var ic = Icon.ExtractAssociatedIcon(p); if (ic != null) preview.Image = ic.ToBitmap(); }
-                            catch (Exception) { }
-                        }
-                    }
-                    RefreshPreview();
-                    preview.Disposed += (_, _) => { preview.Image?.Dispose(); preview.Image = null; };
-                    row.Controls.Add(preview);
-
-                    row.Controls.Add(new Label { Text = LocalizationManager.T(labelKey), ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody, AutoSize = true, Location = new Point(42, 13) });
-
-                    var chooseBtn = new HoverButton { Text = LocalizationManager.T("Personalization.ChooseIcon"), Width = 160, Height = 30, Location = new Point(320, 7), FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.Surface, Cursor = Cursors.Hand };
-                    chooseBtn.FlatAppearance.BorderSize = 0;
-                    chooseBtn.Click += (_, _) =>
+                    string caption = LocalizationManager.T(labelKey);
+                    var row = new FlowLayoutPanel { Name = "iconatlas-slot-" + labelKey, Width = 720, AutoSize = true,
+                        FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(0,0,0,12) };
+                    var summary = new FlowLayoutPanel { Width = 700, AutoSize = true, WrapContents = true,
+                        Margin = Padding.Empty };
+                    var preview = new PictureBox { Size = new Size(48,48), SizeMode = PictureBoxSizeMode.Zoom,
+                        BackColor = UiTheme.SurfaceHover, AccessibleName = caption,
+                        Margin = new Padding(0,0,10,4) };
+                    var description = new FlowLayoutPanel { Width = 600, AutoSize = true, FlowDirection = FlowDirection.TopDown,
+                        WrapContents = false, Margin = Padding.Empty };
+                    var title = new Label { Text = caption, ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody,
+                        AutoSize = true, UseMnemonic = false };
+                    var state = new Label { Name = "iconatlas-slot-state", AutoSize = true,
+                        ForeColor = UiTheme.TextSecondary, Font = UiTheme.FontBody, UseMnemonic = false };
+                    description.Controls.AddRange(new Control[]{title,state});
+                    summary.Controls.AddRange(new Control[]{preview,description});
+                    row.Controls.Add(summary);
+                    var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Width = 700, Margin = Padding.Empty };
+                    var chooseBtn = StudioButton(LocalizationManager.T("Personalization.ChooseIcon"), () =>
                     {
                         using var dlg = new OpenFileDialog { Filter = LocalizationManager.T("Filter.Icons"), Title = LocalizationManager.T("Personalization.ChooseIcon") };
-                        if (dlg.ShowDialog(this) == DialogResult.OK)
+                        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                        try { set(dlg.FileName); RefreshPreview(); _statusLabel.Text = LocalizationManager.T("Personalization.IconAppliedStatus"); }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "IconAtlas", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                    }, 180);
+                    var resetBtn = StudioButton(LocalizationManager.T("Personalization.Reset"), () =>
+                    {
+                        try { set(null); RefreshPreview(); _statusLabel.Text = LocalizationManager.T("Personalization.IconResetStatus"); }
+                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "IconAtlas"); }
+                    }, 120);
+                    chooseBtn.AccessibleName = caption + " · " + chooseBtn.Text;
+                    resetBtn.AccessibleName = caption + " · " + resetBtn.Text;
+                    actions.Controls.AddRange(new Control[]{chooseBtn,resetBtn});
+                    row.Controls.Add(actions);
+                    void RefreshPreview()
+                    {
+                        var old = preview.Image;
+                        preview.Image = null;
+                        old?.Dispose();
+                        state.Text = StudioText("Windows default (no custom override)", "Προεπιλογή Windows (χωρίς προσαρμογή)");
+                        state.AccessibleDescription = "";
+                        resetBtn.Enabled = false;
+                        try
                         {
-                            try { set(dlg.FileName); RefreshPreview(); _statusLabel.Text = LocalizationManager.T("Personalization.IconAppliedStatus"); }
-                            catch (Exception ex) { MessageBox.Show(this, ex.Message, "IconAtlas", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                            var path = get();
+                            if (string.IsNullOrEmpty(path)) return;
+                            resetBtn.Enabled = true;
+                            state.AccessibleDescription = path;
+                            state.Text = StudioText("Custom override · ", "Προσαρμογή · ") + Path.GetFileName(path);
+                            preview.Image = ShellAssetPack.ReadIconPreview(path);
                         }
-                    };
-                    row.Controls.Add(chooseBtn);
-
-                    var resetBtn = new HoverButton { Text = LocalizationManager.T("Personalization.Reset"), Width = 90, Height = 30, Location = new Point(490, 7), FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextSecondary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand };
-                    resetBtn.FlatAppearance.BorderSize = 0;
-                    resetBtn.Click += (_, _) => { try { set(null); RefreshPreview(); _statusLabel.Text = LocalizationManager.T("Personalization.IconResetStatus"); }
-                        catch (Exception ex) { MessageBox.Show(this, ex.Message, "IconAtlas"); } };
-                    row.Controls.Add(resetBtn);
-
+                        catch (Exception)
+                        {
+                            state.Text = StudioText("Icon preview unavailable · existing setting retained",
+                                "Μη διαθέσιμη προεπισκόπηση · διατηρείται η υπάρχουσα ρύθμιση");
+                        }
+                        finally { preview.AccessibleDescription = state.Text; }
+                    }
+                    bool fitting = false;
+                    void FitSlot()
+                    {
+                        if(fitting || row.IsDisposed || iconCard.IsDisposed) return;
+                        fitting = true;
+                        try
+                        {
+                            int width = Math.Max(1, iconCard.ClientSize.Width - row.Margin.Horizontal);
+                            row.Width = width;
+                            summary.Width = width;
+                            actions.Width = width;
+                            description.Width = Math.Max(1,width-preview.Width-preview.Margin.Horizontal-8);
+                            title.MaximumSize = new Size(description.Width,0);
+                            state.MaximumSize = new Size(description.Width,0);
+                        }
+                        finally { fitting = false; }
+                    }
+                    iconCard.ClientSizeChanged += (_,_)=>FitSlot();
+                    row.Disposed += (_,_)=> { var image=preview.Image; preview.Image=null; image?.Dispose(); };
+                    RefreshPreview();
+                    FitSlot();
                     return row;
                 }
 
