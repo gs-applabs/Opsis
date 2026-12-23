@@ -6185,7 +6185,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
         {
             _currentPageKey = "About";
             var panel = CreatePagePanel();
-            var appCard = AddCardSection(panel, "Opsis - Desktop Customization");
+            var appCard = AddCardSection(panel, "OPSIS Spectrum");
             AddText(appCard, string.Format(LocalizationManager.T("About.VersionLine"), AppVersion.Label));
             AddText(appCard, LocalizationManager.T("About.Body"));
             // what this version brings (the family section is further down, from the shared catalogue; the full history is behind the button)
@@ -6206,7 +6206,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             FitActionGrid(appCard, capabilityActions, 225, 32, 42);
 
             var buildCard = AddCardSection(panel, StudioText("Build and updates", "Έκδοση και ενημερώσεις"));
-            AddText(buildCard, $"Opsis - Desktop Customization {AppVersion.Label}");
+            AddText(buildCard, $"OPSIS Spectrum {AppVersion.Label}");
             AddOpsisUpdateAction(buildCard);
             AddText(buildCard, StudioText("System dependencies are managed in Settings.", "Οι εξαρτήσεις συστήματος βρίσκονται στις Ρυθμίσεις."));
 
@@ -6723,7 +6723,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                             row.MaximumSize = new Size(cap, original.Maximum.Height);
                             bool narrow = original.Width > room;
                             row.WrapContents = original.Wrap || narrow;
-                            row.AutoSize = original.AutoSize || narrow;
+                            row.AutoSize = !row.AutoScroll && (original.AutoSize || narrow);
                             if (!row.AutoSize) row.Size = new Size(Math.Min(original.Width, room), original.Height);
                             else if (row.Width > room) row.Width = room;
                         }

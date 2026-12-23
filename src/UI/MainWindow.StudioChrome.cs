@@ -42,7 +42,7 @@ public sealed partial class MainWindow
             _brandPulseTimer?.Dispose();
             _brandPulseTimer = null; // canonical brand is static; no idle animation timer
         }
-        Text = "Opsis - Desktop Customization";
+        Text = "OPSIS Spectrum";
         ApplyChromeColors();
         UpdateAnimationTimers();
     }
@@ -136,7 +136,7 @@ public sealed partial class MainWindow
             if (!rail)
             {
                 int left = x + brandSize + _studioBrand.LogicalToDeviceUnits(10);
-                TextRenderer.DrawText(e.Graphics, "Opsis", UiTheme.FontSubheading,
+                TextRenderer.DrawText(e.Graphics, top ? "OPSIS" : "OPSIS Spectrum", UiTheme.FontSubheading,
                     new Rectangle(left,0,Math.Max(1,bounds.Width-left-4),bounds.Height),
                     CurrentSkinColors.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
             }

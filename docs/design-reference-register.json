@@ -5614,6 +5614,40 @@
       "validation": "Exact candidate Windows build and UI smoke pending; check keyboard Escape, scrolling, text copying, missing notice fallback, light/dark and DPI.",
       "limitations": "Not a complete historic asset audit; per-pack automatic attribution receipt and additional locale coverage pending.",
       "assetRights": "Existing controls only; source notices include CC0 and CC BY 4.0 review candidates."
+    },
+    {
+      "id": "R5-OPS-RESPONSIVE-MODULE-WIDGET-VISUALS-20261223",
+      "kind": "design",
+      "target": "Actual module gallery, widget catalog, Studio chrome and About title",
+      "paths": [
+        "src/UI/MainWindow.ModulePreview.cs",
+        "src/UI/MainWindow.WidgetCatalog.cs",
+        "src/UI/MainWindow.StudioChrome.cs",
+        "src/UI/MainWindow.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/dbbd21fa65751151c2dd4ce1248cfee51b8cd7e2/src/UI/MainWindow.ModulePreview.cs",
+          "type": "Existing production gallery and renderer",
+          "version": "dbbd21fa65751151c2dd4ce1248cfee51b8cd7e2"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/dbbd21fa65751151c2dd4ce1248cfee51b8cd7e2/src/UI/MainWindow.WidgetCatalog.cs",
+          "type": "Existing production catalog",
+          "version": "dbbd21fa65751151c2dd4ce1248cfee51b8cd7e2"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/dbbd21fa65751151c2dd4ce1248cfee51b8cd7e2/src/UI/MainWindow.StudioChrome.cs",
+          "type": "Existing approved Spectrum chrome and brand artwork",
+          "version": "dbbd21fa65751151c2dd4ce1248cfee51b8cd7e2"
+        }
+      ],
+      "decisions": "Preserve existing module cards and native preview routes, use bounded responsive viewport, selected state text and high contrast colors, readable source metadata rows and disabled unavailable actions. Fix old product name without changing canonical artwork.",
+      "validation": "Targeted Windows build and native UI smoke; verify one/two/three columns, scroll and selection, no match state, widget metadata and action availability, resize and DPI.",
+      "limitations": "No new screenshots or installed certification yet. Module diagrams remain explicitly illustrative, not live OS screenshots. Full visual audit remains open.",
+      "assetRights": "Original existing UI controls, source metadata and exact existing brand artwork; no third-party art imported."
     }
   ]
 }

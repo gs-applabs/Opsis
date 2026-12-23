@@ -25,9 +25,10 @@ namespace MotionDesk.UI
                 Text = StudioText("Selected module — preview", "Επιλεγμένο mod — προεπισκόπηση"), ForeColor = UiTheme.TextPrimary };
             var preview = new TextBox { Name = "opsis-module-preview", Width = 720, Height = 155, Multiline = true,
                 ReadOnly = true, ScrollBars = ScrollBars.Vertical, BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary };
-            var visual = new Panel { Width = 720, Height = 220, BackColor = UiTheme.Surface,
+            var visual = new Panel { Name = "opsis-module-visual", Width = 720, Height = 220, BackColor = UiTheme.Surface,
                 AccessibleName = StudioText("Illustrative preview, not live Windows state", "Ενδεικτική προεπισκόπηση, όχι ζωντανή κατάσταση Windows") };
             var actions = new FlowLayoutPanel { Width = 720, AutoSize = true, WrapContents = true };
+            var countLabel = new Label { Name = "opsis-module-count", AutoSize = true, ForeColor = UiTheme.TextSecondary, UseMnemonic = false };
             var toggle = new Button { AutoSize = true, Enabled = false };
             var settings = new Button { AutoSize = true, Text = StudioText("Open settings category", "Άνοιγμα κατηγορίας ρυθμίσεων") };
             var check = new Button { AutoSize = true, Text = StudioText("Check compatibility", "Έλεγχος συμβατότητας") };
@@ -63,11 +64,12 @@ namespace MotionDesk.UI
                     }
                     catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
                 }
-                heading.Text = widgetPreview != null
+                heading.Text = module == null ? StudioText("No module selected", "Δεν επιλέχθηκε λειτουργία") : widgetPreview != null
                     ? StudioText("Native widget preview — sample data", "Εγγενής προεπισκόπηση widget — ενδεικτικά δεδομένα")
                     : StudioText("Effect diagram — not a live screenshot", "Διάγραμμα αλλαγής — όχι ζωντανό στιγμιότυπο");
                 toggle.Enabled = module != null && OpsisFeatureSwitcher.CanSwitch(module.Id);
                 settings.Enabled = module != null && module.Group is not ("Plugins" or "Control Center");
+                check.Enabled = module != null;
                 if (module == null)
                 {
                     preview.Text = StudioText("No matching module.", "Δεν βρέθηκε αντίστοιχο mod.");
@@ -100,7 +102,9 @@ namespace MotionDesk.UI
                     bool active = Equals(item, module);
                     string implementationLabel = item.HasNativeImplementation
                         ? StudioText("Built-in", "Εγγενές") : StudioText("Planned / partial", "Σχεδιαζόμενο / μερικό");
-                    tile.FlatAppearance.BorderSize = active ? 3 : 1;
+                    tile.FlatAppearance.BorderSize = active ? 2 : 1;
+                    tile.BackColor = SystemInformation.HighContrast ? (active ? SystemColors.Highlight : SystemColors.Window) : (active ? UiTheme.SurfaceHover : UiTheme.Surface);
+                    tile.ForeColor = SystemInformation.HighContrast ? (active ? SystemColors.HighlightText : SystemColors.WindowText) : UiTheme.TextPrimary;
                     tile.FlatAppearance.BorderColor = active
                         ? (SystemInformation.HighContrast ? SystemColors.Highlight : UiTheme.TextPrimary)
                         : UiTheme.Surface;
@@ -121,9 +125,11 @@ namespace MotionDesk.UI
                         (query.Length == 0 || (m.Id + " " + m.Label + " " + m.Group + " " + OpsisModulePreview.Describe(m.Id, el))
                             .Contains(query, StringComparison.CurrentCultureIgnoreCase)))
                         .OrderBy(m => m.Group).ThenBy(m => m.Label).ToArray();
+                    countLabel.Text = $"{modules.Length} / {OpsisModCore.Catalog.Count} " + StudioText("modules", "λειτουργίες");
                     foreach (var m in modules)
                     {
-                        var tile = new Button { Name = "module-" + m.Id, Tag = m, Width = 216, Height = 94,
+                        var tile = new Button { Name = "module-" + m.Id, Tag = m, Width = 216, Height = 104,
+                            TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(9), UseMnemonic = false,
                             Margin = new Padding(5), FlatStyle = FlatStyle.Flat, BackColor = UiTheme.Surface,
                             ForeColor = UiTheme.TextPrimary, AccessibleName = m.Label,
                             Text = m.Group + Environment.NewLine + m.Label + Environment.NewLine +
@@ -132,13 +138,50 @@ namespace MotionDesk.UI
                         gallery.Controls.Add(tile);
                     }
                     SelectModule(modules.Contains(selected) ? selected : modules.FirstOrDefault());
+                    FitModuleLayout();
                 }
                 finally { gallery.ResumeLayout(); }
             }
+            bool fitting = false;
+            void FitModuleLayout()
+            {
+                if (fitting || card.IsDisposed || gallery.IsDisposed) return;
+                fitting = true;
+                try
+                {
+                    int room = Math.Max(1, card.ClientSize.Width - card.Padding.Horizontal);
+                    foreach (Control child in new Control[] { filters, gallery, visual, preview, actions })
+                        child.Width = Math.Max(1, room - child.Margin.Horizontal);
+                    gallery.AutoSize = false;
+                    gallery.WrapContents = true;
+                    gallery.Height = gallery.LogicalToDeviceUnits(326);
+                    int inside = Math.Max(1, gallery.ClientSize.Width - gallery.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth);
+                    int columns = Math.Clamp(inside / Math.Max(1, gallery.LogicalToDeviceUnits(235)), 1, 3);
+                    foreach (Button tile in gallery.Controls.OfType<Button>())
+                    {
+                        tile.Width = Math.Max(1, inside / columns - tile.Margin.Horizontal);
+                        tile.Height = tile.LogicalToDeviceUnits(104);
+                    }
+                    search.Width = Math.Min(search.LogicalToDeviceUnits(300), Math.Max(1, filters.Width - search.Margin.Horizontal));
+                    group.Width = Math.Min(group.LogicalToDeviceUnits(200), Math.Max(1, filters.Width - group.Margin.Horizontal));
+                    visual.Height = Math.Clamp(visual.Width / 3 + visual.LogicalToDeviceUnits(16), visual.LogicalToDeviceUnits(100), visual.LogicalToDeviceUnits(260));
+                    heading.MaximumSize = new Size(room, 0);
+                    countLabel.MaximumSize = new Size(room, 0);
+                }
+                finally { fitting = false; }
+            }
+            card.ClientSizeChanged += (_, _) => FitModuleLayout();
+            gallery.ClientSizeChanged += (_, _) => FitModuleLayout();
             visual.SizeChanged += (_, _) => visual.Invalidate();
             visual.Paint += (_, e) =>
             {
-                if (selected == null) return;
+                if (selected == null)
+                {
+                    TextRenderer.DrawText(e.Graphics, StudioText("Choose a module to see its preview.", "Επίλεξε λειτουργία για προεπισκόπηση."), UiTheme.FontBody, visual.ClientRectangle,
+                        SystemInformation.HighContrast ? SystemColors.WindowText : UiTheme.TextSecondary,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+                    return;
+                }
                 var g = e.Graphics;
                 var rect = Rectangle.Inflate(visual.ClientRectangle, -8, -8);
                 if (rect.Width < 60 || rect.Height < 40) return;
@@ -208,7 +251,7 @@ namespace MotionDesk.UI
                 }
                 catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Core", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             };
-            card.Controls.AddRange([filters, gallery, heading, visual, preview, actions]);
+            card.Controls.AddRange([filters, countLabel, gallery, heading, visual, preview, actions]);
             search.TextChanged += (_, _) => Rebuild(); group.SelectedIndexChanged += (_, _) => Rebuild();
             Rebuild();
         }
