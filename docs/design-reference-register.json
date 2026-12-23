@@ -4966,6 +4966,28 @@
       "validation": "Producer current 360 mock draw combinations and lifecycle API smoke passed. Both-host native feedback gates pending.",
       "limitations": "No new physical or actual native feedback certification yet.",
       "assetRights": "Existing first-party MIT source; no new assets."
+    },
+    {
+      "id": "R5-OPS-QUICKSETTINGS-ACTIVATION-20261223",
+      "kind": "design",
+      "target": "Existing Quick Settings brightness activation and stale readback protection",
+      "paths": [
+        "src/Widgets/WidgetEngine.cs",
+        "tests/QuickSettingsR41.test.cjs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/d333d81ff6f0aa7ec5cc385d91801617d5f0e6b4/src/Widgets/WidgetEngine.cs",
+          "type": "Existing single-flight WMI and widget activity owner",
+          "version": "d333d81ff6f0aa7ec5cc385d91801617d5f0e6b4"
+        }
+      ],
+      "decisions": "Reuse UpdateNativeTimers for activation changes including fullscreen, visibility, monitor and policy changes; retire pending values and old generation readbacks; disable until fresh reading; queue one fresh read on resume if previous worker still in flight; no extra activity subscription or timer.",
+      "validation": "Source contract added; previous actual Windows host and installer success at c73acec recorded separately. New CI pending.",
+      "limitations": "Native WMI call already in flight cannot be recalled; do not claim physical brightness or pixel verification.",
+      "assetRights": "Original first-party implementation."
     }
   ]
 }

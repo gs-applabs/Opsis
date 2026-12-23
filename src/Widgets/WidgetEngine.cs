@@ -259,11 +259,12 @@ namespace MotionDesk.Widgets
         internal int PrivateFontCount => _widgetFonts.Count;
         private bool _movingWithGuides;
         private Action? _clockStyleSubscription, _weatherLocationSubscription, _additionalWidgetChanged;
+        private Action<bool>? _quickSettingsActivity;
         private readonly CancellationTokenSource _widgetLifetime = new();
         private bool OwnerClosed => _widgetResourcesDisposed || IsDisposed || Disposing || RuntimeSessionPolicy.IsTerminating;
         internal bool ResourcesReleased => _widgetResourcesDisposed && !_perfHooked &&
             _clockStyleSubscription == null && _weatherLocationSubscription == null && _additionalWidgetChanged == null &&
-            _themeHandler == null && _presentationPrivacyChanged == null &&
+            _themeHandler == null && _presentationPrivacyChanged == null && _quickSettingsActivity == null &&
             _nativeMonitorTimer == null && _weatherAnimation == null && _audioSpectrum == null && _webView == null && _glassPane == null &&
             _widgetFonts.Count == 0;
         public int RefreshPercent { get; private set; } = 100;
@@ -415,6 +416,7 @@ namespace MotionDesk.Widgets
             _audioSpectrum?.SetActive(active);
             if (_nativeMonitorTimer != null) _nativeMonitorTimer.Enabled = active;
             if (_weatherAnimation != null) _weatherAnimation.Enabled = active;
+            _quickSettingsActivity?.Invoke(active);
         }
 
         protected override void Dispose(bool disposing)
@@ -429,6 +431,7 @@ namespace MotionDesk.Widgets
             // Revoke producers and subscribers first. Close and direct Dispose
             // take the same path; one failing resource cannot skip the rest.
             AppActivity.FullscreenChanged -= ActivityChanged;
+            _quickSettingsActivity = null;
             if (_presentationPrivacyChanged != null) AppSettings.SettingsSaved -= _presentationPrivacyChanged;
             _presentationPrivacyChanged = null;
             if (_perfHooked) { PerformanceGovernor.EffectiveChanged -= OnPerfChanged; _perfHooked = false; }
@@ -1341,6 +1344,8 @@ namespace MotionDesk.Widgets
             var brightnessLabel = Readout();
             bool updatingBrightness = false;
             bool brightnessWorker = false;
+            bool brightnessActive = false, brightnessRefreshRequested = false;
+            int brightnessEpoch = 0;
             int brightnessRevision = 0;
             int? pendingBrightness = null;
             SystemControlService.BrightnessReading? displayedBrightness = null;
@@ -1371,17 +1376,19 @@ namespace MotionDesk.Widgets
                 brightnessWorker = true;
                 try
                 {
+                    int epoch = brightnessEpoch;
                     if (!pendingBrightness.HasValue)
                     {
+                        brightnessRefreshRequested = false;
                         var reading = await Task.Run(SystemControlService.GetBrightnessTarget, brightnessLifetime);
-                        if (!BrightnessOwnerActive()) return;
+                        if (!BrightnessOwnerActive() || epoch != brightnessEpoch) return;
                         if (!pendingBrightness.HasValue) ApplyBrightnessReading(reading);
                     }
                     while (pendingBrightness.HasValue && BrightnessOwnerActive())
                     {
                         int revision = brightnessRevision;
                         await Task.Delay(180, brightnessLifetime);
-                        if (!BrightnessOwnerActive() || !pendingBrightness.HasValue) return;
+                        if (!BrightnessOwnerActive() || epoch != brightnessEpoch || !pendingBrightness.HasValue) return;
                         if (revision != brightnessRevision || brightnessSlider.Capture) continue;
                         int requested = pendingBrightness.Value;
                         var expected = displayedBrightness;
@@ -1393,7 +1400,7 @@ namespace MotionDesk.Widgets
                                 SystemControlService.TrySetBrightness(expected, requested);
                             return (Verified: verified, Reading: SystemControlService.GetBrightnessTarget());
                         }, brightnessLifetime);
-                        if (!BrightnessOwnerActive()) return;
+                        if (!BrightnessOwnerActive() || epoch != brightnessEpoch) return;
                         ApplyBrightnessReading(result.Reading);
                         status.Text = result.Verified ? MainWindow.StudioText("Brightness verified", "Η φωτεινότητα επαληθεύτηκε") :
                             MainWindow.StudioText("Brightness not confirmed; review", "Μη επιβεβαιωμένη φωτεινότητα· έλεγχος");
@@ -1403,21 +1410,34 @@ namespace MotionDesk.Widgets
                 catch (Exception ex)
                 {
                     if (!OwnerClosed) MotionDesk.Services.RotatingLogger.WriteException("Quick Settings brightness", ex);
-                    if (BrightnessOwnerActive()) ApplyBrightnessReading(null);
+                    if (BrightnessOwnerActive() && !brightnessRefreshRequested) ApplyBrightnessReading(null);
                 }
                 finally
                 {
                     brightnessWorker = false;
                     if (!BrightnessOwnerActive()) pendingBrightness = null;
+                    else if (brightnessRefreshRequested) _ = RunBrightnessAsync();
                 }
             }
 
-            void RefreshBrightnessUi() { if (BrightnessOwnerActive()) _ = RunBrightnessAsync(); }
-            Shown += (_, _) => RefreshBrightnessUi();
-            VisibleChanged += (_, _) =>
+            void RefreshBrightnessUi()
             {
-                if (!Visible) { pendingBrightness = null; brightnessRevision++; }
-                else RefreshBrightnessUi();
+                if (BrightnessOwnerActive() && !brightnessWorker) _ = RunBrightnessAsync();
+            }
+            // Existing activity owner covers visibility, monitor changes, fullscreen,
+            // lock and power policy. Never apply a readback from a retired activation.
+            _quickSettingsActivity = active =>
+            {
+                if (brightnessActive == active) return;
+                brightnessActive = active;
+                brightnessEpoch++;
+                pendingBrightness = null;
+                brightnessRevision++;
+                brightnessSlider.Enabled = false;
+                brightnessLabel.Text = "—";
+                displayedBrightness = null;
+                brightnessRefreshRequested = active;
+                if (active) _ = RunBrightnessAsync();
             };
             brightnessSlider.ValueChanged += (_, _) =>
             {

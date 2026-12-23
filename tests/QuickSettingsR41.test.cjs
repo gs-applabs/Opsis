@@ -57,7 +57,8 @@ test('Quick Settings brightness coalesces edits and keeps read/write WMI off the
   assert.match(widget,/if \(revision != brightnessRevision \|\| brightnessSlider.Capture\) continue;/);
   assert.match(widget,/brightnessSlider.Enabled = false;\s*var result = await Task.Run/);
   assert.match(widget,/if \(!pendingBrightness.HasValue\) ApplyBrightnessReading\(reading\)/);
-  assert.match(widget,/if \(!Visible\) \{ pendingBrightness = null; brightnessRevision\+\+; \}/);
+  assert.match(widget,/_quickSettingsActivity = active =>/);
+  assert.match(widget,/brightnessEpoch\+\+;\s*pendingBrightness = null;\s*brightnessRevision\+\+/);
   assert.match(widget,/!brightnessLifetime.IsCancellationRequested && expected != null/);
   assert.match(widget,/finally\s*\{\s*brightnessWorker = false;/);
 });
@@ -71,4 +72,14 @@ test('Quick Settings updates themed controls and reuses the existing subscriptio
   assert.match(widget,/foreach \(var label in readouts\) label.ForeColor = UiTheme.TextSecondary/);
   assert.match(widget,/status.AutoEllipsis = false/);
   assert.match(widget,/networkLabel.AutoEllipsis = false/);
+});
+
+test('Quick Settings invalidates pending brightness edits on every inactive transition', () => {
+  assert.match(source, /_quickSettingsActivity\?\.Invoke\(active\)/);
+  assert.match(source, /AppActivity.FullscreenChanged -= ActivityChanged;\s*_quickSettingsActivity = null;/);
+  assert.match(widget, /int epoch = brightnessEpoch;/);
+  assert.match(widget, /if \(!BrightnessOwnerActive\(\) \|\| epoch != brightnessEpoch \|\| !pendingBrightness.HasValue\) return;/);
+  assert.match(widget, /if \(!BrightnessOwnerActive\(\) \|\| epoch != brightnessEpoch\) return;\s*ApplyBrightnessReading\(result.Reading\)/);
+  assert.match(widget, /brightnessRefreshRequested = active;\s*if \(active\) _ = RunBrightnessAsync\(\);/);
+  assert.match(widget, /else if \(brightnessRefreshRequested\) _ = RunBrightnessAsync\(\);/);
 });
