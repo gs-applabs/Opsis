@@ -4784,6 +4784,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                     summary.Controls.AddRange(new Control[]{preview,description});
                     row.Controls.Add(summary);
                     var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Width = 700, Margin = Padding.Empty };
+                    // Both button callbacks capture RefreshPreview. Initialize the
+                    // captured reset reference before constructing either callback.
+                    Button? resetBtn = null;
                     var chooseBtn = StudioButton(LocalizationManager.T("Personalization.ChooseIcon"), () =>
                     {
                         using var dlg = new OpenFileDialog { Filter = LocalizationManager.T("Filter.Icons"), Title = LocalizationManager.T("Personalization.ChooseIcon") };
@@ -4791,7 +4794,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         try { set(dlg.FileName); RefreshPreview(); _statusLabel.Text = LocalizationManager.T("Personalization.IconAppliedStatus"); }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "IconAtlas", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
                     }, 180);
-                    var resetBtn = StudioButton(LocalizationManager.T("Personalization.Reset"), () =>
+                    resetBtn = StudioButton(LocalizationManager.T("Personalization.Reset"), () =>
                     {
                         try { set(null); RefreshPreview(); _statusLabel.Text = LocalizationManager.T("Personalization.IconResetStatus"); }
                         catch (Exception ex) { MessageBox.Show(this, ex.Message, "IconAtlas"); }
@@ -4807,12 +4810,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                         old?.Dispose();
                         state.Text = StudioText("Windows default (no custom override)", "Προεπιλογή Windows (χωρίς προσαρμογή)");
                         state.AccessibleDescription = "";
-                        resetBtn.Enabled = false;
+                        if (resetBtn != null) resetBtn.Enabled = false;
                         try
                         {
                             var path = get();
                             if (string.IsNullOrEmpty(path)) return;
-                            resetBtn.Enabled = true;
+                            if (resetBtn != null) resetBtn.Enabled = true;
                             state.AccessibleDescription = path;
                             state.Text = StudioText("Custom override · ", "Προσαρμογή · ") + Path.GetFileName(path);
                             preview.Image = ShellAssetPack.ReadIconPreview(path);

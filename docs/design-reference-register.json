@@ -6853,6 +6853,21 @@
       "validation": "Actual local SHA-256 and length match historical inventory for both accepted videos and rejected V15. Historical CI full decode Inox 3600/3600 and Santo 2160/2160; not newly decoded in this session. Local Python admission suite 8/8 PASS, includes three added tests for rejection by ID, rejection by digest even if relabelled, and both accepted IDs together. Tested loader blob 09ce2792f7db261b64b80d4b388156d65f529b49; tests 15c3c52acb4e578910df5db8cb4829d4cf9cf843. C# Gallery fixture and installed 11-entry Windows assertions authored; Windows execution and new installer pending.",
       "limitations": "No new artwork or new media binary uploaded. Existing build-time pinned release extraction reused; no addon for end user. Unverified original creators/source layers and third-party/game rights explicitly recorded; development candidate only, no public release/rights certification. Tech and Gaming classification selected using existing supported categories. Rome V15 rejection applies to the specific version; no newly rendered Rome scene. No physical GPU/playback or actual installer PASS claimed.",
       "assetRights": "Owner approval of appearance does not establish third-party rights; provenance incomplete and publication held. No new external assets."
+    },
+    {
+      "id": "R5-OPS-SERIAL-FIRST-FAILURE-CORRECTION-20261223",
+      "kind": "nonvisual",
+      "target": "Compile correction in existing IconAtlas and serial certification routing assertion",
+      "paths": [
+        "src/UI/MainWindow.cs",
+        "tests/AboutUpdateActions.test.cjs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "reason": "Actual serial Windows run 51327934158 and later candidate run 51335955073 failed 12 of 13 phases. Logs identify CS0165 for the captured reset button and obsolete AboutUpdateActions trigger assertions; no new visual behavior is introduced.",
+      "decisions": "Initialize reset button reference before construction of the callbacks and guard only the pre-construction reference; retain existing behavior after construction. Update test to require one active serial runner and both original canonical compatibility jobs and exact Signature pin/command; retain every existing ABI and provider guard.",
+      "validation": "Actual prior logs inspected; 8 source/route checks passed and JS syntax checked. New Windows compile and complete serial execution pending.",
+      "limitations": "No new runtime or visual PASS yet. Older successful Media Suite phase applies to its exact candidate; other phases blocked/failed. Parallel approved wallpaper changes retained."
     }
   ]
 }
