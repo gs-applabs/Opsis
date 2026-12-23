@@ -519,8 +519,11 @@ internal static class Program
                             var footer=AllControls(importDialog).Single(x=>x.Name=="portable-footer");
                             var editor=AllControls(importDialog).Single(x=>x.Name=="portable-content");
                             int innerWidth=status.Parent!.ClientSize.Width-status.Parent.Padding.Horizontal;
-                            Verify(status.Width==innerWidth&&footer.Width==innerWidth&&editor.Width==innerWidth&&
+                            var close=AllControls(importDialog).Single(x=>x.Name=="portable-close");
+                            Console.WriteLine($"TRACE portable import resize {language} {width}: inner={innerWidth}, editor={editor.Bounds}, status={status.Bounds}, footer={footer.Bounds}, action={action.Bounds}, close={close.Bounds}, staged={importDialog.ImportedSnapshot!=null}, enabled={action.Enabled}, result={importDialog.DialogResult}");
+                            Verify(footer is TableLayoutPanel&&status.Width==innerWidth&&footer.Width==innerWidth&&editor.Width==innerWidth&&
                                 editor.Bottom<=status.Top&&status.Bottom<=footer.Top&&footer.ClientRectangle.Contains(action.Bounds)&&
+                                footer.ClientRectangle.Contains(close.Bounds)&&!action.Bounds.IntersectsWith(close.Bounds)&&
                                 importDialog.ImportedSnapshot!=null&&action.Enabled&&importDialog.DialogResult!=DialogResult.OK,
                                 "actual "+language+" staged portable import survives resize "+width);
                         }

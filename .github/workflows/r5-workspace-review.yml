@@ -1,7 +1,7 @@
 name: R5 workspace review evidence
 on:
   push:
-    branches: [roadmap/r41-5-spectrum-brand, 'staged/r5-pass33-recovery-resize']
+    branches: [roadmap/r41-5-spectrum-brand, 'staged/r5-pass33-recovery-resize', 'staged/r5-pass36-recovery-footer']
     paths:
       - 'src/Services/WorkspaceProfileService.cs'
       - 'src/Services/OpsisRecoveryHub.cs'
