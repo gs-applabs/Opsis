@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "target": "Assassin's Creed Rome / AC03 Rome Tiber (Renaissance-inspired Gaming scene)",
+  "ownerClarification": "Owner wants the previously presented Assassin's Creed Rome scene, not ancient-rome-320 or the GIF-like V15. Recover the actual older scene and editable production files before attempting corrections. No specific revision is newly approved by this clarification.",
+  "priorPresentationDate": "2026-12-07",
+  "historicalFilenames": [
+    "AC03-Rome-motion-preview-1080p60.webm",
+    "AC03-Rome-Renaissance.png",
+    "AC03-Rome-Tiber-master.png",
+    "AC03-Rome-Tiber-V10-1080p60.webm",
+    "AC03-Rome-Tiber-V11-1080p60.webm",
+    "AC03-Rome-Tiber-V12-1080p60.webm",
+    "AC03-Rome-Tiber-V13-1080p60.webm",
+    "AC03-Rome-Tiber-V14-1080p60.webm"
+  ],
+  "productionFilesToRecover": [
+    "render.py in OPSIS-AC03-V11 or later revision directories",
+    "wheel3d.py in applicable historical revision directory",
+    "original master image and layered assets"
+  ],
+  "ownerMotionRequirements": [
+    "Keep original Rome Tiber composition: bridge, boats, water/reflections and waterwheel; seated protagonist accepted as composition.",
+    "Moving sky/smoke; entire waterwheel rotates consistently.",
+    "Dockside boat drifts with current, encounters post, changes heading and continues naturally; correct water contact and shadows.",
+    "Do not substitute GIF conversion, static pan/zoom or unrelated Ancient Rome 320."
+  ],
+  "exclusions": [
+    {
+      "id": "ancient-rome-320",
+      "reason": "Different historical static scene, not the requested gaming scene."
+    },
+    {
+      "id": "opsis-review-ancient-rome-v15",
+      "sha256": "d27048a62900c16dc0ed04dcbb3624cc1fc29b89bdb52bd55dc83746a42b93a1",
+      "reason": "Owner-rejected GIF-like V15; existing rejection stays in force."
+    }
+  ],
+  "searchResults": {
+    "libraryAndConversationFilenameSearch": "No matching files returned for AC03-Rome, OPSIS-AC03, Rome-Tiber, Assassin’s Creed Rome.",
+    "currentGitTree": "No matching AC03, Assassin, Tiber or Renaissance filenames in inspected active Opsis and Opsis.UI-public trees.",
+    "branchSearch": "No matches for ac03, assassin, tiber or gaming in Opsis branch search.",
+    "exactArtifactNameSearch": [
+      {
+        "name": "OPSIS-AC03",
+        "matches": 0
+      },
+      {
+        "name": "opsis-ac03-v10",
+        "matches": 0
+      },
+      {
+        "name": "opsis-ac03-v11",
+        "matches": 0
+      },
+      {
+        "name": "opsis-ac03-v12",
+        "matches": 0
+      },
+      {
+        "name": "opsis-ac03-v13",
+        "matches": 0
+      },
+      {
+        "name": "opsis-ac03-v14",
+        "matches": 0
+      },
+      {
+        "name": "AC03-Rome-Tiber-V11",
+        "matches": 0
+      }
+    ],
+    "localArchivesInspected": [
+      {
+        "name": "original-wallpaper-recovered-bytes.zip",
+        "entries": 808,
+        "result": "Only ancient-rome-320 files match Rome."
+      },
+      {
+        "name": "historical-146-rome-santo.zip",
+        "entries": 9,
+        "result": "Only rejected Rome V15 files match Rome."
+      },
+      {
+        "name": "Cinematic-Engine-Source-413.zip",
+        "entries": 414,
+        "result": "No matching AC03/Tiber/Assassin/Rome paths."
+      }
+    ]
+  },
+  "status": "Historical scene and candidate filenames identified from previous conversation; actual earlier binary and editable source not recovered. V13 and V14 previously rejected; no final revision accepted. No new render or core admission. Search is bounded, not proof of absence across all archives. No change to eleven previously admitted core media."
+}
