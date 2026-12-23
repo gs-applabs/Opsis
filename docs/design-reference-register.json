@@ -5586,6 +5586,34 @@
       "validation": "Latest playback candidate 5e47acd CI 10/10 success. Local 7/7 checker unit tests on temporary fixture files and simulated decoder results, exact Python source blobs d6bcc93064f6820bb7fb4c84126ae89890c96758 and 6200a20cb0d64e768fd0a10bc10cd0b46d75c74f. Historical staging hashes 6/6 agreement. Actual release binary retrieval, extraction, decode and rights/visual checks pending.",
       "limitations": "Container cannot resolve github.com; no actual recovered video bytes yet. Unpacker and FFmpeg are QA-only temporary dependencies; compatibility with exact installer to be established. Recovery artifact is review-only, no automatic product admission, no rights or physical GPU certification, no gaming recovery claim. The approved R5 are owner-approved reconstructions, not earlier historical originals.",
       "assetRights": "Existing owner-approved historical R5 only; no new art, no redistribution release, other archive contents not exported."
+    },
+    {
+      "id": "R5-OPS-ABOUT-SOURCES-LICENSES-20261223",
+      "kind": "design",
+      "target": "About license section — visible source notices",
+      "paths": [
+        "src/UI/MainWindow.cs",
+        "Opsis.csproj",
+        "ATTRIBUTION.md",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/b9596d9472b384bd15c9c48975c69112ca8556d4/src/UI/MainWindow.cs",
+          "type": "Existing About and themed dialog design",
+          "version": "b9596d9472b384bd15c9c48975c69112ca8556d4"
+        },
+        {
+          "url": "https://creativecommons.org/licenses/by/4.0/",
+          "type": "Attribution requirements",
+          "version": "4.0"
+        }
+      ],
+      "decisions": "Reuse About card, existing Studio button, native themed accessible read-only notice dialog; no network or new engine. Distinguish review from shipped.",
+      "validation": "Exact candidate Windows build and UI smoke pending; check keyboard Escape, scrolling, text copying, missing notice fallback, light/dark and DPI.",
+      "limitations": "Not a complete historic asset audit; per-pack automatic attribution receipt and additional locale coverage pending.",
+      "assetRights": "Existing controls only; source notices include CC0 and CC BY 4.0 review candidates."
     }
   ]
 }

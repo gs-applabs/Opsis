@@ -6154,6 +6154,33 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             DesktopIconVisibilityEngine.Instance.ApplyKeepSettings();
         }
 
+        private void ShowSourceCredits()
+        {
+            using var dialog = new Form { Text = StudioText("Sources & licenses — OPSIS Spectrum", "Πηγές και άδειες — OPSIS Spectrum"), StartPosition = FormStartPosition.CenterParent, Size = new Size(900, 660), MinimumSize = new Size(480, 340), ShowInTaskbar = false, BackColor = UiTheme.Background, ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody };
+            var sections = new[] { "ATTRIBUTION.md", "THIRD_PARTY_NOTICES.md", "LICENSE", Path.Combine("widgets", "wallpaper", "landmarks", "ATTRIBUTION.md"), Path.Combine("widgets", "wallpaper", "scenes", "ATTRIBUTION.md") };
+            var text = new System.Text.StringBuilder();
+            foreach (var relative in sections)
+            {
+                text.AppendLine(relative).AppendLine(new string('─', 42));
+                try
+                {
+                    var path = Path.Combine(AppContext.BaseDirectory, relative);
+                    if (!File.Exists(path) || new FileInfo(path).Length > 4L * 1024 * 1024) throw new IOException("Notice unavailable");
+                    MotionDesk.Containers.NativeMigration.RejectReparsePath(path);
+                    text.AppendLine(File.ReadAllText(path));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    text.AppendLine(StudioText("Notice unavailable in this installation.", "Η αναφορά δεν είναι διαθέσιμη σε αυτή την εγκατάσταση."));
+                }
+                text.AppendLine();
+            }
+            var body = new RichTextBox { Dock = DockStyle.Fill, ReadOnly = true, DetectUrls = false, WordWrap = true, BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody, Text = text.ToString(), AccessibleName = dialog.Text };
+            var close = new Button { Dock = DockStyle.Bottom, Height = 40, Text = StudioText("Close", "Κλείσιμο"), DialogResult = DialogResult.Cancel };
+            dialog.Controls.Add(body); dialog.Controls.Add(close); dialog.CancelButton = close;
+            dialog.ShowDialog(this);
+        }
+
         private void ShowAbout()
         {
             _currentPageKey = "About";
@@ -6408,6 +6435,9 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             AddSection(appCard, LocalizationManager.T("About.SectionLicense"));
             AddText(appCard, LocalizationManager.T("About.LicenseSummary"));
             AddText(appCard, LocalizationManager.T("About.LandmarkCredits"));
+            AddSection(appCard, StudioText("Sources & third-party credits", "Πηγές και αναφορές δημιουργών"));
+            AddText(appCard, StudioText("View external assets, authors, sources, licenses and modifications. Review-only cinematic assets are distinguished from distributed content.", "Προβολή εξωτερικού υλικού, δημιουργών, πηγών, αδειών και τροποποιήσεων. Το δοκιμαστικό κινηματογραφικό υλικό διακρίνεται από το διανεμόμενο."));
+            appCard.Controls.Add(StudioButton(StudioText("Sources & licenses", "Πηγές και άδειες"), ShowSourceCredits, 260));
             SetPage("Page.About.Title", panel);
         }
 
