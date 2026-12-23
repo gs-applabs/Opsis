@@ -2014,6 +2014,37 @@ internal static class Program
                     moduleSearch.Clear();
                     Application.DoEvents();
                     Verify(moduleGallery.Controls.Count == OpsisModCore.Catalog.Count, "R5 module search restores complete inventory: " + locale);
+                    var workArea = new Rectangle(2,2,191,109);
+                    var layoutFixture = MotionDesk.Widgets.ZoneLayoutStore.BuildTemplate("Columns",3,2);
+                    var mapped = layoutFixture.Zones.Select(z=>MotionDesk.Widgets.ZonePreviewPanel.PreviewBounds(z,workArea)).ToArray();
+                    Verify(mapped.Length==3 && mapped[0].Left==workArea.Left && mapped[2].Right==workArea.Right &&
+                        mapped[0].Right==mapped[1].Left && mapped[1].Right==mapped[2].Left,
+                        "R5 shared zone renderer exact adjacent edges: " + locale);
+                    var zoneDevice=Screen.FromControl(themeFixture).DeviceName;
+                    string beforeZone=JsonSerializer.Serialize(MotionDesk.Widgets.ZoneLayoutStore.CaptureExplicit(new[]{zoneDevice}));
+                    moduleSearch.Text="desktop.snap-layouts";
+                    Application.DoEvents();
+                    Verify(moduleGallery.Controls.Count==1 && moduleVisual.AccessibleName.Contains("DeskZones"),
+                        "R5 module uses actual zone layout geometry: " + locale);
+                    using(var zoneFrame=new Bitmap(moduleVisual.Width,moduleVisual.Height))
+                    {
+                        moduleVisual.DrawToBitmap(zoneFrame,new Rectangle(Point.Empty,zoneFrame.Size));
+                        zoneFrame.Save(Path.Combine(output,$"module-deskzones-{locale}.png"));
+                    }
+                    Verify(beforeZone==JsonSerializer.Serialize(MotionDesk.Widgets.ZoneLayoutStore.CaptureExplicit(new[]{zoneDevice})),
+                        "R5 module preview does not persist or adopt zone layouts: " + locale);
+                    moduleSearch.Text="explorer.native";
+                    Application.DoEvents();
+                    Verify(moduleGallery.Controls.Count==1 && !string.IsNullOrWhiteSpace(moduleVisual.AccessibleName),
+                        "R5 Explorer preference module has an explicit preview state: " + locale);
+                    using(var explorerFrame=new Bitmap(moduleVisual.Width,moduleVisual.Height))
+                    {
+                        moduleVisual.DrawToBitmap(explorerFrame,new Rectangle(Point.Empty,explorerFrame.Size));
+                        explorerFrame.Save(Path.Combine(output,$"module-explorer-native-{locale}.png"));
+                    }
+                    moduleSearch.Clear();
+                    Application.DoEvents();
+
                     using (var sceneFrame = OpsisScreensaverPreviewForm.RenderCatalogPreview(new OpsisScreensaverStudio.Profile { Mode = "Clock" }, new Size(960, 540), new DateTime(2026, 12, 23, 12, 30, 0)))
                     {
                         Verify(sceneFrame.Size == new Size(960, 540) && sceneFrame.GetPixel(0,0).GetBrightness() < .15f,

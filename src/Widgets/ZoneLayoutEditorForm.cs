@@ -562,37 +562,56 @@ namespace MotionDesk.Widgets
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
-            using var bg = new SolidBrush(UiTheme.Background);
-            using var bgPath = UiTheme.RoundedPath(ClientRectangle, 6);
-            g.FillPath(bg, bgPath);
-
-            // ΔΙΟΡΘΩΣΗ "η προεπισκόπηση κόβεται ελαφρά στα δεξιά": ζώνες που ακουμπάνε στην άκρη
-            // (X+Width=1 ή Y+Height=1) έδιναν rect.Right/Bottom == Width/Height ακριβώς, οπότε το
-            // πάχος 1.4px του περιγράμματος (μισό εκατέρωθεν της γραμμής) ζωγραφιζόταν ΜΙΣΟ έξω
-            // από το ClientRectangle και κοβόταν. Λύση: 1px εσωτερικό περιθώριο γύρω-γύρω πριν
-            // μετατραπούν τα fractional X/Y/Width/Height σε pixels.
-            const int previewInset = 1;
-            int drawW = Math.Max(1, Width - previewInset * 2);
-            int drawH = Math.Max(1, Height - previewInset * 2);
-            for (int zoneIndex = 0; zoneIndex < _layout.Zones.Count; zoneIndex++)
-            {
-                var z = _layout.Zones[zoneIndex];
-                var rect = new Rectangle(previewInset + (int)(z.X * drawW), previewInset + (int)(z.Y * drawH), (int)(z.Width * drawW), (int)(z.Height * drawH));
-                if (rect.Width <= 2 || rect.Height <= 2) continue;
-                bool chosen = zoneIndex == _selectedZone;
-                using var fill = new SolidBrush(Color.FromArgb(chosen ? 145 : 70, UiTheme.AccentCyan));
-                using var border = new Pen(chosen ? Color.White : UiTheme.AccentCyan, chosen ? 3f : 1.4f);
-                using var path = UiTheme.RoundedPath(rect, 4);
-                g.FillPath(fill, path);
-                g.DrawPath(border, path);
-            }
-            if (_layout.Zones.Count == 0)
-            {
-                using var mutedPen = new Pen(UiTheme.Border, 1.4f) { DashStyle = DashStyle.Dash };
-                g.DrawRectangle(mutedPen, 4, 4, Width - 9, Height - 9);
-            }
+            DrawLayout(e.Graphics, ClientRectangle, _layout, _selectedZone);
         }
+
+        // Shared drawing path for the real editor, template cards, workspace
+        // review and the read-only module preview. Use the same edge rounding
+        // as the snap engine rather than rounding zone widths independently.
+        internal static Rectangle PreviewBounds(ZoneRect zone, Rectangle area)
+            => Rectangle.Intersect(area, zone.ToAbsolute(area));
+
+        internal static void DrawLayout(Graphics g, Rectangle area, ZoneLayoutData layout, int selectedZone = -1)
+        {
+            if (area.Width < 10 || area.Height < 10) return;
+            var state = g.Save();
+            try
+            {
+                g.SetClip(area, CombineMode.Intersect);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                bool hc = SystemInformation.HighContrast;
+                var surface = hc ? SystemColors.Window : UiTheme.Background;
+                var accent = hc ? SystemColors.Highlight : UiTheme.AccentCyan;
+                var text = hc ? SystemColors.WindowText : UiTheme.TextPrimary;
+                using var bg = new SolidBrush(surface);
+                using var bgPath = UiTheme.RoundedPath(area, 6);
+                g.FillPath(bg, bgPath);
+                var inner = Rectangle.Inflate(area, -2, -2);
+                for (int n = 0; n < layout.Zones.Count; n++)
+                {
+                    var rect = PreviewBounds(layout.Zones[n], inner);
+                    if (rect.Width <= 2 || rect.Height <= 2) continue;
+                    bool chosen = n == selectedZone;
+                    using var fill = new SolidBrush(hc ? (chosen ? SystemColors.Highlight : SystemColors.Window) : Color.FromArgb(chosen ? 145 : 70, accent));
+                    using var border = new Pen(chosen ? (hc ? SystemColors.WindowText : Color.White) : accent, chosen ? 2f : 1.4f);
+                    using var path = UiTheme.RoundedPath(rect, Math.Min(4, Math.Min(rect.Width, rect.Height) / 2));
+                    g.FillPath(fill, path);
+                    g.DrawPath(border, path);
+                    if (rect.Width >= 32 && rect.Height >= 26)
+                        TextRenderer.DrawText(g, (n + 1).ToString(), UiTheme.FontBody, rect,
+                            hc && chosen ? SystemColors.HighlightText : text,
+                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                }
+                if (layout.Zones.Count == 0)
+                {
+                    var outline = Rectangle.Inflate(area, -4, -4);
+                    using var mutedPen = new Pen(hc ? SystemColors.WindowText : UiTheme.Border, 1.4f) { DashStyle = DashStyle.Dash };
+                    g.DrawRectangle(mutedPen, outline);
+                }
+            }
+            finally { g.Restore(state); }
+        }
+
     }
 
     // Πλήρως στρογγυλεμένο ("pill") κουμπί — ζητήθηκε ρητά ώστε τα ορθογώνια κουμπιά να γίνουν pills.

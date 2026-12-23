@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using MotionDesk.Services;
+using MotionDesk.Widgets;
 
 namespace MotionDesk.UI
 {
@@ -38,6 +39,11 @@ namespace MotionDesk.UI
             Bitmap? widgetPreview = null;
             Bitmap? screensaverPreview = null;
             bool screensaverUnavailable = false;
+            ZoneLayoutData? zoneLayout = null;
+            Rectangle zoneWorkArea = Rectangle.Empty;
+            string zoneCaption = "";
+            System.Collections.Generic.Dictionary<string,int>? explorerOptions = null;
+            bool nativeSettingsUnavailable = false;
             string startStyle = "Spectrum Original";
             OpsisTaskbarDesigner.Profile? taskbarProfile = null;
             visual.Disposed += (_, _) => { widgetPreview?.Dispose(); widgetPreview = null; screensaverPreview?.Dispose(); screensaverPreview = null; };
@@ -46,12 +52,36 @@ namespace MotionDesk.UI
                 selected = module;
                 widgetPreview?.Dispose(); widgetPreview = null; taskbarProfile = null;
                 screensaverPreview?.Dispose(); screensaverPreview = null; screensaverUnavailable = false;
+                zoneLayout = null; zoneWorkArea = Rectangle.Empty; zoneCaption = "";
+                explorerOptions = null; nativeSettingsUnavailable = false;
                 if (module != null)
                 {
                     try
                     {
                         if (module.Group is "Start" or "Taskbar") startStyle = StartStudioPreferences.Read().StartButtonStyle;
                         if (module.Group == "Taskbar") taskbarProfile = OpsisTaskbarDesigner.Read();
+                        if (module.Id == "desktop.snap-layouts")
+                        {
+                            nativeSettingsUnavailable = true;
+                            var screen = Screen.FromControl(this);
+                            zoneWorkArea = screen.WorkingArea;
+                            // CaptureExplicit never adopts an orphan or saves a profile.
+                            var saved = ZoneLayoutStore.CaptureExplicit(new[] { screen.DeviceName })[screen.DeviceName];
+                            zoneLayout = saved ?? ZoneLayoutStore.RecommendedLayout(zoneWorkArea.Width, zoneWorkArea.Height);
+                            zoneCaption = screen.DeviceName + " · " + (saved == null ?
+                                StudioText("Recommended layout", "Προτεινόμενη διάταξη") : StudioText("Saved layout", "Αποθηκευμένη διάταξη")) +
+                                " · " + zoneLayout.Zones.Count + " " + StudioText("zones", "ζώνες");
+                            nativeSettingsUnavailable = false;
+                        }
+                        if (module.Id == "explorer.native")
+                        {
+                            nativeSettingsUnavailable = true;
+                            var observed = ExplorerViewProfiles.ReadOptions();
+                            if (observed.Any(pair => !ExplorerViewProfiles.IsValid(pair.Key, pair.Value)))
+                                throw new InvalidOperationException("Unsupported Explorer preference.");
+                            explorerOptions = observed;
+                            nativeSettingsUnavailable = false;
+                        }
                         if (module.Id is "screensaver.creator" or "screensaver.preview")
                         {
                             screensaverUnavailable = true;
@@ -74,11 +104,15 @@ namespace MotionDesk.UI
                     catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
                 }
                 heading.Text = module == null ? StudioText("No module selected", "Δεν επιλέχθηκε λειτουργία") :
+                    zoneLayout != null ? StudioText("DeskZones — actual layout geometry", "DeskZones — πραγματική γεωμετρία διάταξης") :
+                    explorerOptions != null ? StudioText("Explorer — current settings diagram, sample files", "Explorer — διάγραμμα τρεχουσών ρυθμίσεων, ενδεικτικά αρχεία") :
+                    nativeSettingsUnavailable ? StudioText("Current settings unavailable", "Μη διαθέσιμες τρέχουσες ρυθμίσεις") :
                     screensaverPreview != null ? StudioText("Native screensaver — saved profile snapshot", "Εγγενής προφύλαξη — στιγμιότυπο αποθηκευμένου προφίλ") :
                     screensaverUnavailable ? StudioText("Saved screensaver preview unavailable", "Μη διαθέσιμη προεπισκόπηση αποθηκευμένου προφίλ") : widgetPreview != null
                     ? StudioText("Native widget preview — sample data", "Εγγενής προεπισκόπηση widget — ενδεικτικά δεδομένα")
                     : StudioText("Effect diagram — not a live screenshot", "Διάγραμμα αλλαγής — όχι ζωντανό στιγμιότυπο");
                 visual.AccessibleName = heading.Text;
+                visual.AccessibleDescription = zoneLayout != null ? zoneCaption : heading.Text;
                 toggle.Enabled = module != null && OpsisFeatureSwitcher.CanSwitch(module.Id);
                 settings.Enabled = module != null && module.Group is not ("Plugins" or "Control Center");
                 check.Enabled = module != null;
@@ -197,7 +231,29 @@ namespace MotionDesk.UI
                 var g = e.Graphics;
                 var rect = Rectangle.Inflate(visual.ClientRectangle, -8, -8);
                 if (rect.Width < 60 || rect.Height < 40) return;
-                if (screensaverPreview != null)
+                if (zoneLayout != null && zoneWorkArea.Width > 0 && zoneWorkArea.Height > 0)
+                {
+                    var viewport = new Rectangle(rect.X, rect.Y + 24, rect.Width, Math.Max(1, rect.Height - 24));
+                    float scale = Math.Min(viewport.Width / (float)zoneWorkArea.Width, viewport.Height / (float)zoneWorkArea.Height);
+                    int width = Math.Max(1, (int)(zoneWorkArea.Width * scale)), height = Math.Max(1, (int)(zoneWorkArea.Height * scale));
+                    var fit = new Rectangle(viewport.X + (viewport.Width - width) / 2, viewport.Y + (viewport.Height - height) / 2, width, height);
+                    TextRenderer.DrawText(g, zoneCaption, UiTheme.FontBody, new Rectangle(rect.X, rect.Y, rect.Width, 24),
+                        SystemInformation.HighContrast ? SystemColors.WindowText : UiTheme.TextPrimary,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                    ZonePreviewPanel.DrawLayout(g, fit, zoneLayout);
+                }
+                else if (explorerOptions != null)
+                {
+                    int width = Math.Min(rect.Width, rect.Height * 300 / 165);
+                    int height = width * 165 / 300;
+                    ExplorerPreferencePreview.Draw(g, new Rectangle(rect.X + (rect.Width - width) / 2, rect.Y + (rect.Height - height) / 2, width, height),
+                        explorerOptions, StudioText("Current preferences", "Τρέχουσες ρυθμίσεις"));
+                }
+                else if (nativeSettingsUnavailable)
+                    TextRenderer.DrawText(g, heading.Text, UiTheme.FontBody, rect,
+                        SystemInformation.HighContrast ? SystemColors.WindowText : UiTheme.TextSecondary,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+                else if (screensaverPreview != null)
                 {
                     float scale = Math.Min((float)rect.Width / screensaverPreview.Width, (float)rect.Height / screensaverPreview.Height);
                     int width = Math.Max(1, (int)(screensaverPreview.Width * scale)), height = Math.Max(1, (int)(screensaverPreview.Height * scale));

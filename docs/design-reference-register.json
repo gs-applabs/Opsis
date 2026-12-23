@@ -6096,6 +6096,44 @@
       "validation": "Local Python 5/5 synthetic fixture tests for exact allowlist, tampering, missing media, decode failure and existing destination preservation. Exact tested script blobs a5e364db42da8b2eb118e3eeb1f4ddeaf8d65ed8 and 2284d8ea5c990469c15840bc41314573c9916716. Actual earlier installer run 51301668482 completed successfully; fresh inventory confirms six Seasonal and Fog V2. New real extraction pending CI.",
       "limitations": "Historical staging identity is not proof of exact earlier V4/V7/R2 approval equivalence, asset provenance, commercial rights or aesthetic acceptance. Three new videos not yet recovered; Gaming/Cinematic R9 and other uncertain material not admitted. No main/release promotion.",
       "assetRights": "Existing historical material reviewed separately; no new assets or redistribution release."
+    },
+    {
+      "id": "R5-OPS-REAL-DESKZONES-EXPLORER-PREVIEWS-20261223",
+      "kind": "design",
+      "target": "Existing module gallery and shared DeskZones geometry renderer",
+      "paths": [
+        "src/Widgets/ZoneLayoutEditorForm.cs",
+        "src/UI/MainWindow.ModulePreview.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/06d6d2741761938d8cde114a0d358408ca67bf74/src/Widgets/ZoneLayoutEditorForm.cs",
+          "type": "Existing editor and workspace preview owner",
+          "version": "06d6d2741761938d8cde114a0d358408ca67bf74"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/06d6d2741761938d8cde114a0d358408ca67bf74/src/Widgets/ZoneLayoutStore.cs",
+          "type": "Existing snap edge rounding and read-only capture",
+          "version": "06d6d2741761938d8cde114a0d358408ca67bf74"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/06d6d2741761938d8cde114a0d358408ca67bf74/src/UI/ExplorerPreferencePreview.cs",
+          "type": "Existing Explorer preferences illustration",
+          "version": "06d6d2741761938d8cde114a0d358408ca67bf74"
+        },
+        {
+          "url": "https://learn.microsoft.com/windows/powertoys/fancyzones",
+          "type": "Previously reconciled Microsoft layout editor and zone reference",
+          "version": "R5 Source-first reconciliation"
+        }
+      ],
+      "decisions": "Share existing ZonePreviewPanel drawing with module gallery; use actual screen aspect, explicit saved layout or clearly identified recommendation without write-on-read adoption, exact snap-edge rounding, numbered zones and system high-contrast colors. Reuse existing Explorer diagram with actual read-only preferences and explicit sample-file caption; unavailable states must not imply successful observation. No new renderer/OS changes.",
+      "validation": "EN/EL native smoke for exact adjacent geometry, actual preview selection, unchanged explicit layout and screenshot output. Windows execution pending.",
+      "limitations": "Not a live shell screenshot; Explorer uses sample files. No native mixed-DPI or physical monitor certification yet. Start/Taskbar remain separate.",
+      "assetRights": "Existing original controls and prior public design references, no imported assets."
     }
   ]
 }
