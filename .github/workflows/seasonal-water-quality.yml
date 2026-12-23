@@ -1,11 +1,5 @@
-name: Seasonal R5 full-duration water refinement (review only)
+name: Seasonal R5 rejected water-light experiment (manual reproduction only)
 on:
-  push:
-    branches: ['roadmap/r41-5-spectrum-brand']
-    paths:
-      - 'tools/wallpaper/refine_seasonal_water.py'
-      - 'tools/wallpaper/test_refine_seasonal_water.py'
-      - '.github/workflows/seasonal-water-quality.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,7 +31,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           & tools/wallpaper/Get-ApprovedSeasonalR5.ps1 -Destination (Join-Path $env:RUNNER_TEMP 'seasonal-quality-source')
-      - name: Render and decode all three full-duration review candidates
+      - name: Reproduce historical rejected outputs for diagnostics only
         run: |
           $source = Join-Path $env:RUNNER_TEMP 'seasonal-quality-source'
           $out = Join-Path $env:RUNNER_TEMP 'seasonal-quality-review'
@@ -48,7 +42,7 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: seasonal-water-refined-fhd60-review-only
+          name: seasonal-water-rejected-diagnostics-only
           path: ${{ runner.temp }}/seasonal-quality-review/
           if-no-files-found: error
           compression-level: 0

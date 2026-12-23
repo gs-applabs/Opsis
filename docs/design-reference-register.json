@@ -6365,6 +6365,33 @@
       "validation": "EN/EL native smoke checks effective actual background color, screenshot and unchanged settings. Exact Windows execution pending.",
       "limitations": "Color readout is not live shell/material screenshot, physical display or complete contrast certification. Header selection behavior preserved; other duplicate settings remain open.",
       "assetRights": "Existing GS App Labs theme tokens, no new artwork or external assets."
+    },
+    {
+      "id": "R5-OPS-SEASONAL-MOTION-OWNER-REJECTION-20261223",
+      "kind": "nonvisual",
+      "reason": "Withdraw failed visual experiment from candidate production, preserve original evidence. No new art or runtime behavior admitted.",
+      "target": "Autumn, Spring, Summer Seasonal R5 quality disposition",
+      "paths": [
+        ".github/workflows/seasonal-water-quality.yml",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "decisions": "Owner rejects Water Refined revisions: Autumn rock motion at depth and arbitrary sphere truncation/reappearance; Summer mixed static and moving wave crests; Spring discontinuous water motion resembling sea swell, and moving left rock edge. Withdraw the three refined outputs as replacement candidates; retain exact installed review originals for technical continuity only, not visual acceptance. Convert prior luminance workflow to manual historical reproduction only and label outputs rejected. Preserve recovery of other approved media. Future visual acceptance requires clean terrain and water material layers, downstream river and falling cascade flow, coherent sea wave field, stationary solid boundaries, one continuous sphere trajectory with scene-consistent occlusion, whole-duration visual inspection and loop continuity. No additive luminance-only repair or whole-image remap as quality closure.",
+      "validation": "Local review sampled 120 frames per scene at 2 fps from original videos. Interior rigid-region optical flow was near zero in those sampled ROIs; this does not establish boundary or submerged rock stability. Autumn timeline shows sphere disappears and returns elsewhere; cannot infer physically valid occlusion. A local experimental static-plate and texture-advection reconstruction was also rejected after inspecting rendered frames: Autumn retained a baked sphere in its plate, resulting in two spheres; Spring produced petal ghosting and softened water texture. No new replacement video accepted.",
+      "limitations": "Layered original authoring assets were not recovered in current search. New physical-motion reconstruction remains unresolved; no installer release or main promotion, no actual visual quality PASS. Manual-only workflow change does not cancel already queued historical runs.",
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/commit/6e64eb3da42956cf2a142335056d31ce2066e403",
+          "type": "Withdrawn candidate production and prior technical checks",
+          "version": "6e64eb3da42956cf2a142335056d31ce2066e403"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51301668482",
+          "type": "Prior seven-video technical installer acceptance only",
+          "version": "9bb9fade0015efc2ac30fec695802035e763da58"
+        }
+      ],
+      "assetRights": "No new assets; existing source rights checks retained."
     }
   ]
 }
