@@ -1,0 +1,42 @@
+import io
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from find_ac03 import audit, candidate
+
+
+class RecoveryTests(unittest.TestCase):
+    def test_exact_media(self):
+        self.assertTrue(candidate('AC03-Rome-Tiber-V14-1080p60.webm'))
+        self.assertTrue(candidate('AC03-Rome-Tiber-master.png'))
+        self.assertTrue(candidate('AC03-Rome-Renaissance.png'))
+    def test_reject_unrelated(self):
+        for name in ['ancient-rome-320/scene.webp', 'opsis-review-ancient-rome-v15.webm', 'AC03-Rome-Tiber-V15-1080p60.webm', 'other/render.py']:
+            self.assertFalse(candidate(name))
+    def test_production_folder(self):
+        self.assertTrue(candidate('OPSIS-AC03-V11/render.py'))
+        self.assertTrue(candidate('OPSIS-AC03-V14.zip/wheel3d.py'))
+    def test_nested_zip_and_duplicates(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            inner = io.BytesIO()
+            with zipfile.ZipFile(inner, 'w') as z:
+                z.writestr('wheel3d.py', b'fixture')
+            with zipfile.ZipFile(root/'archive.zip', 'w') as z:
+                z.writestr('OPSIS-AC03-V14.zip', inner.getvalue())
+                z.writestr('AC03-Rome-Tiber-master.png', b'fixture')
+                z.writestr('other/render.py', b'not a candidate')
+            r = audit([root, root/'archive.zip'])
+            self.assertEqual(len(r['matches']), 2)
+            self.assertFalse(r['errors'])
+            self.assertEqual(list(root.iterdir()), [root/'archive.zip'])
+    def test_corrupt_zip(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)/'broken.zip'
+            p.write_bytes(b'broken')
+            self.assertTrue(audit([p])['errors'])
+
+
+if __name__ == '__main__':
+    unittest.main()

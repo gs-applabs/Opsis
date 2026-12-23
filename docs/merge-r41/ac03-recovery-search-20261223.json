@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "scope": "AC03 Rome Tiber recovery only; no new scene, no installer change",
+  "historicalSearch": {
+    "date": "2026-12-07",
+    "workflowRunsListed": 44,
+    "relevantRuns": [
+      47771323992,
+      47768874546,
+      47746086730,
+      47745442354
+    ],
+    "artifactNamesInspected": 15,
+    "sourceTreesChecked": [
+      "09b919fe65087cc8bebaaf7513287b16a2d9530b",
+      "74c11de524a162d900e6305c7641e750ac604d6e",
+      "14b422b35726cc7eeae667970fe47bb4b9067268"
+    ],
+    "matchesByName": 0,
+    "limitations": "Artifact metadata only; unrelated artifact contents not downloaded in this session. Default-branch commit date query returned no entries; not an all-ref search."
+  },
+  "priorConversationFiles": [
+    "AC03-Rome-Tiber-V10-1080p60.webm",
+    "AC03-Rome-Tiber-master.png",
+    "AC03-Rome-Tiber-V11-1080p60.webm",
+    "AC03-Rome-Tiber-V14-1080p60.webm",
+    "render.py",
+    "wheel3d.py",
+    "QA-video.json"
+  ],
+  "exactFilenameLibrarySearchMatches": 0,
+  "localScan": {
+    "filesSeen": 17,
+    "zipEntriesSeen": 2029,
+    "matches": 0,
+    "errors": 0,
+    "scope": "Current mounted session, not user's Windows filesystem. Filename matching, one nested ZIP level; renamed, RAR/7z or deeper entries not searched."
+  },
+  "tool": {
+    "path": "tools/wallpaper/find_ac03.py",
+    "blob": "e4b8d73e45c96e047aba08234915623c366fb7d2",
+    "testBlob": "a336a7155cf84f664625a5c77eed1f1d662e14e9",
+    "testsPassed": 5,
+    "testsTotal": 5,
+    "usage": "python find_ac03.py \"C:\\Users\\YOURNAME\\Downloads\" \"E:\\\" --report ac03-found.json",
+    "python": "3.11+; read-only input; report created only if path does not exist."
+  },
+  "status": "Actual original media and editable source remain unrecovered. Do not substitute static or GIF-like material; no new approval, no claimed render."
+}
