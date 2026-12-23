@@ -1,7 +1,7 @@
 name: OPSIS 3800 core foundation (development only)
 on:
   push:
-    branches: [develop/3.6.0.3750, develop/3.6.0.3800, codex/3750-09-sdk2-diagnostics, codex/3750-10-durable-recovery, codex/3750-11-lifecycle, codex/3750-12-spectrum, codex/3750-13-lifecycle, codex/3750-14-terminal, codex/3750-15-resources, codex/3750-16-regression, codex/3750-17-resource-owners, codex/3750-18-widget-audio, codex/3750-19-media-lifecycle, codex/3750-20-resource-hotspots, codex/3750-21-shell-owners, codex/3750-22-consent-shell-snapshot, codex/3750-23-float-media-coexistence, codex/3750-24-live-media-matrix, codex/3750-27-physical-qa, fix/3750-about-updates-20261209, codex/3750-r3-next-12-unified, roadmap/r41-5-spectrum-brand]
+    branches: [develop/3.6.0.3750, develop/3.6.0.3800, codex/3750-09-sdk2-diagnostics, codex/3750-10-durable-recovery, codex/3750-11-lifecycle, codex/3750-12-spectrum, codex/3750-13-lifecycle, codex/3750-14-terminal, codex/3750-15-resources, codex/3750-16-regression, codex/3750-17-resource-owners, codex/3750-18-widget-audio, codex/3750-19-media-lifecycle, codex/3750-20-resource-hotspots, codex/3750-21-shell-owners, codex/3750-22-consent-shell-snapshot, codex/3750-23-float-media-coexistence, codex/3750-24-live-media-matrix, codex/3750-27-physical-qa, fix/3750-about-updates-20261209, codex/3750-r3-next-12-unified]
   workflow_dispatch:
 permissions:
   contents: read

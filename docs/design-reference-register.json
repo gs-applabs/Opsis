@@ -6718,6 +6718,32 @@
       "validation": "Actual downloaded curated artifact 17651768813: Mechanical R2 45,084,361 bytes, SHA-256 b0fb3f5b024ed6a1fc250e6e395bc08ac01dc37adb59266f50223c201bf2ab40, VP9 FHD60 29.999 seconds, FFmpeg complete 1800/1800 decoded frames in this session. Three new staging regression cases authored; execution and Windows installer tests pending.",
       "limitations": "No new installer binary or actual Windows install/playback certified yet. No visual reconstruction or new external material. Source acquisition for future approved additions from different sources must be wired or supplied to the build. Clean staging required for a differently pinned revision; no automatic overwrite of unknown media. No claim of rights clearance for unapproved external assets.",
       "assetRights": "Original GS App Labs procedural artwork, retained source and authorship. Existing dependency notices preserved; no external artwork added."
+    },
+    {
+      "id": "R5-OPS-SERIAL-WINDOWS-VM-20261223",
+      "kind": "nonvisual",
+      "target": "Existing certification orchestration only",
+      "paths": [
+        ".github/workflows/3750-core-foundation.yml",
+        ".github/workflows/r5-workspace-review.yml",
+        ".github/workflows/historical-taskbar-preview-vm.yml",
+        ".github/workflows/3750-splash-visual.yml",
+        ".github/workflows/r41-signature-host-preview.yml",
+        ".github/workflows/weather-spatial.yml",
+        ".github/workflows/plugin-compatibility.yml",
+        ".github/workflows/3750-resource-regression.yml",
+        ".github/workflows/3600-container-recovery-gate.yml",
+        ".github/workflows/3750-shell-restart-vm.yml",
+        ".github/workflows/3750-installer-upgrade.yml",
+        "tools/generate-r5-serial-vm.cjs",
+        ".github/workflows/r5-serial-windows-vm.yml",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "reason": "Owner requests all outstanding Windows checks in a single sequential GitHub VM. No application graphics, runtime features or approved assets are changed.",
+      "decisions": "Generate one Windows 2025 job from existing canonical workflow steps, 13 phases, per-phase temporary roots, exact source checks, original artifact outputs and acceptance assertions. Continue other independent phases after a failure; final summary fails on any failed or unexpectedly skipped step. Retain Windows 2022 gates on their separate OS and independent design/continuity. Preserve original workflows for manual and other branches. Fix stale Explorer capture count to require both 4 live and 6 compact records.",
+      "validation": "Deterministic generation and 10 focused structural checks in session; Windows execution and actual YAML admission pending.",
+      "limitations": "Same hosted OS across sequential phases, not fresh VM per phase; shared machine state may affect results. 360-minute GitHub job ceiling may leave later phases incomplete. Windows 2022, physical AMD, aesthetic acceptance and previous exact-SHA runs remain independent; existing queued runs not cancelled."
     }
   ]
 }

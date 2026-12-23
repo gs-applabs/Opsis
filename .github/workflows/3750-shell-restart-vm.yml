@@ -1,7 +1,7 @@
 name: 3750 actual Explorer restart (disposable Windows VM)
 on:
   push:
-    branches: [codex/3750-10-explorer-restart, codex/3750-23-float-media-coexistence, roadmap/r41-5-spectrum-brand]
+    branches: [codex/3750-10-explorer-restart, codex/3750-23-float-media-coexistence]
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,7 +35,14 @@ jobs:
             }
           }
           if ($r.source -ne $env:GITHUB_SHA) { throw 'Wrong shell restart evidence source' }
-          if (@($r.captures).Count -ne 4 -or @($r.captures | Where-Object captureKind -ne 'live-owner-rendered-neutral-surface').Count -ne 0) { throw 'Missing or incorrect owner-rendered capture records' }
+          # The same smoke now also captures six actual compact FLOAT controls.
+          $live = @($r.captures | Where-Object captureKind -eq 'live-owner-rendered-neutral-surface')
+          $compact = @($r.captures | Where-Object kind -eq 'actual-control-render')
+          if ($live.Count -ne 4 -or $compact.Count -ne 6 -or @($r.captures).Count -ne 10) { throw 'Missing or incorrect live/compact capture records' }
+          if (@($live | Where-Object { !$_.captured }).Count -ne 0) { throw 'Live capture failed' }
+          foreach ($capture in $compact) {
+            if (!$capture.iconsFit -or !$capture.compactIconAccessible -or !(Test-Path (Join-Path 'compact-float-evidence' $capture.file))) { throw 'Compact FLOAT capture incomplete' }
+          }
           foreach ($edge in 'Left','Right') {
             foreach ($state in 'auto-hide retains target reservation','edge reveals existing dock','keep-alive corridor survives hide delay','dock hides outside corridor','disabling auto-hide restores existing dock','FLOAT still yields after auto-hide cycle') {
               if ($r.results -notcontains "real $edge $state") { throw "Missing exact auto-hide evidence: $edge $state" }
@@ -60,4 +67,5 @@ jobs:
           path: |
             explorer-restart-report.json
             float-runtime-evidence/*.png
+            compact-float-evidence/*.png
           if-no-files-found: warn

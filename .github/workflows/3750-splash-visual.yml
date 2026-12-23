@@ -1,7 +1,7 @@
 name: 3750 Spectrum and historical startup visual evidence
 on:
   push:
-    branches: [codex/3750-12-spectrum, codex/3750-13-lifecycle, codex/3750-14-terminal, roadmap/r41-5-spectrum-brand]
+    branches: [codex/3750-12-spectrum, codex/3750-13-lifecycle, codex/3750-14-terminal]
   workflow_dispatch:
 permissions:
   contents: read
