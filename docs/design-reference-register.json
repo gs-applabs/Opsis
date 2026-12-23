@@ -5110,6 +5110,33 @@
       "validation": "Three behavioral fixture tests and one host source contract authored; JS syntax validated, native CI pending.",
       "limitations": "Iframe navigation error contents and actual compositor pixels are not certified; image decode proof is not native GPU acceptance.",
       "assetRights": "Original first-party runtime, existing user-local backdrop only."
+    },
+    {
+      "id": "R5-OPS-CANVAS-RUNTIME-RECOVERY-20261223",
+      "kind": "design",
+      "target": "Existing procedural canvas runtime failure fallback",
+      "paths": [
+        "src/Widgets/wallpaper/index.html",
+        "tests/WallpaperIdle.test.cjs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/27a3130fe75db8638600d41ace91b99b14ed5429/src/Widgets/wallpaper/index.html",
+          "type": "Existing uncaught frame exception can terminate scheduled animation",
+          "version": "27a3130fe75db8638600d41ace91b99b14ed5429"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/27a3130fe75db8638600d41ace91b99b14ed5429/docs/WALLPAPER_API.md",
+          "type": "Existing runtime, pause and fallback ownership",
+          "version": "27a3130fe75db8638600d41ace91b99b14ed5429"
+        }
+      ],
+      "decisions": "Catch actual renderFrame exceptions in existing frame loop, use palette/desktop backdrop, allow at most three one-second retries through existing timer, restore canvas only after a successful frame and invalidate late native readback. Explicit refresh/resume permits a new budget; no added renderer or periodic loop.",
+      "validation": "Two fixture regressions authored; exact JS and tests syntax checked. Actual compositor pending.",
+      "limitations": "Native WebView, visual recovery and physical GPU pending; no new art claim.",
+      "assetRights": "Original first-party runtime, existing local background only."
     }
   ]
 }

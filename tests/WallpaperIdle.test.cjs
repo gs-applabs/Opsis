@@ -216,3 +216,28 @@ test('failed canvas first frame cannot send readiness', async () => {
     assert.equal(await run("cfg.mode='Waves'; renderFrame=()=>{throw Error('fixture')}; prepareFirstFrame()"),false);
     assert.equal(pending.size,0);
 });
+
+test('canvas rendering failure is bounded and retains fallback rather than spinning', () => {
+    const { run, pending } = fixture();
+    run("cfg.mode='Waves'; bridge=()=>null; renderFrame=()=>{throw Error('fixture')}; applyDesk=()=>{}; setDeskVisible=()=>{}");
+    for(let i=1;i<=4;i++) {
+        pending.clear();
+        run('waveLoop(1000)');
+        assert.equal(run('consecutiveFrameFailures'),i);
+        assert.equal(run('canvasFallbackActive'),true);
+        assert.equal(pending.size,i<=3?1:0);
+    }
+    run('renderFrame=()=>{}; waveLoop(2000)');
+    assert.equal(run('consecutiveFrameFailures'),0);
+    assert.equal(run('canvasFallbackActive'),false);
+});
+test('late native desktop read cannot replace recovered canvas or other scene', async () => {
+    const { run } = fixture();
+    const work=run(`let finishDesk, fallbackWrites=0;
+        bridge=()=>({GetDesktopWallpaperJson:()=>new Promise(r=>finishDesk=r)});
+        canvasFallbackActive=true; applyDesk=()=>fallbackWrites++;
+        readCanvasFallback(canvasRecoveryEpoch)`);
+    run('restoreCanvasAfterFrame(); finishDesk(\'{"color":"#fff"}\')');
+    await work;
+    assert.equal(run('fallbackWrites'),0);
+});
