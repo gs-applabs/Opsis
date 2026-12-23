@@ -6266,6 +6266,39 @@
       "validation": "Extend existing EN/EL native edge review at three widths and four edges; source readback. Windows execution pending.",
       "limitations": "Illustration is not a live dock capture; no physical mixed-DPI or pin-row screenshot acceptance yet. FLOAT runtime unchanged.",
       "assetRights": "Existing controls, theme and local pinned metadata; no external assets."
+    },
+    {
+      "id": "R5-OPS-RESPONSIVE-NOTIFICATION-CARDS-20261223",
+      "kind": "design",
+      "target": "Existing native Notifications widget and actual card component",
+      "paths": [
+        "src/Widgets/NotificationCard.cs",
+        "src/Widgets/WidgetEngine.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/969e47dfa790c69004d7110f47ee2ca64813826c/src/Widgets/WidgetEngine.cs",
+          "type": "Existing notification access, privacy and polling owner",
+          "version": "969e47dfa790c69004d7110f47ee2ca64813826c"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/969e47dfa790c69004d7110f47ee2ca64813826c/src/UI/WidgetTheme.cs",
+          "type": "Existing independent widget theme",
+          "version": "969e47dfa790c69004d7110f47ee2ca64813826c"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/969e47dfa790c69004d7110f47ee2ca64813826c/src/Widgets/GlassLabel.cs",
+          "type": "Existing text rendering and clipping conventions",
+          "version": "969e47dfa790c69004d7110f47ee2ca64813826c"
+        }
+      ],
+      "decisions": "Replace fixed-width notification rows with native responsive cards, bounded wrapping, real creation time, themed keyboard-accessible dismissal, no new listener. Preserve unchanged cards/focus and scroll on identical refresh, one refresh gate for timer and dismiss, recheck privacy after await; clear retained content when presentation policy hides it. Synthetic fixture tests actual card only, no notification permission or private capture.",
+      "validation": "EN/EL native card fixture with 3 widths, action routing and screenshot; actual listener, permissions and privacy transition tests pending.",
+      "limitations": "No actual notification screenshots or physical DPI verification. Existing WinRT capability and consent remain; no expansion of access. Notification text limited in local view, not logged or exported.",
+      "assetRights": "Existing native UI and user-local notifications, no external assets."
     }
   ]
 }

@@ -2224,19 +2224,59 @@ namespace MotionDesk.Widgets
             }
 
             bool accessGranted = false;
+            bool refreshPending = false, refreshAgain = false;
+            long revision = 0;
+            (uint Id,string App,string Text,DateTimeOffset Created)[]? displayed = null;
+            void ClearCards()
+            {
+                displayed = null;
+                DisposeChildren(list);
+            }
+            void FitCards()
+            {
+                if(OwnerClosed || list.IsDisposed)return;
+                int width=Math.Max(1,list.ClientSize.Width-SystemInformation.VerticalScrollBarWidth-8);
+                foreach(var row in list.Controls.OfType<NotificationCard>())
+                    if(row.Width!=width)row.Width=width;
+            }
+            list.ClientSizeChanged += (_,_)=>FitCards();
+            DpiChanged += (_,_)=>FitCards();
+            var frameThemeHandler = _themeHandler;
+            if(frameThemeHandler!=null)
+            {
+                ThemeManager.Changed -= frameThemeHandler;
+                ThemeManager.Repainted -= frameThemeHandler;
+            }
+            _themeHandler=()=>
+            {
+                if(OwnerClosed)return;
+                frameThemeHandler?.Invoke();
+                statusLabel.ForeColor=UiTheme.TextMuted;
+                foreach(var row in list.Controls.OfType<NotificationCard>())row.ApplyTheme();
+                FitCards();
+            };
+            ThemeManager.Changed += _themeHandler;
+            ThemeManager.Repainted += _themeHandler;
             bool HidePrivate()
             {
                 if (!OnPresentationMonitor()) return false;
-                list.Visible = false; DisposeChildren(list);
+                list.Visible = false; ClearCards();
                 statusLabel.Text = MainWindow.StudioText("Hidden on presentation display", "Κρυφό στην οθόνη παρουσίασης");
                 statusLabel.Visible = true;
                 return true;
             }
-            ObservePresentationPrivacy(() => HidePrivate());
+            ObservePresentationPrivacy(() =>
+            {
+                if(HidePrivate()) { revision++; return; }
+                if(Visible && displayed==null) _=RefreshAsync();
+            });
 
             async System.Threading.Tasks.Task RefreshAsync()
             {
-                if (OwnerClosed) return;
+                if (OwnerClosed || !Visible) return;
+                if (refreshPending) { refreshAgain = true; return; }
+                refreshPending = true;
+                var requestedRevision = revision;
                 try
                 {
                     if (HidePrivate()) return;
@@ -2247,24 +2287,23 @@ namespace MotionDesk.Widgets
                         accessGranted = access == WinRTNotificationsMgmt.UserNotificationListenerAccessStatus.Allowed;
                         if (!accessGranted)
                         {
-                            DisposeChildren(list);
-                        statusLabel.Text = LocalizationManager.T("WidgetText.NotificationsAccessDenied");
+                            ClearCards();
+                            statusLabel.Text = LocalizationManager.T("WidgetText.NotificationsAccessDenied");
                             statusLabel.Visible = true; list.Visible = false;
                             return;
                         }
                     }
-                    if (OwnerClosed || HidePrivate()) return;
+                    if (OwnerClosed || !Visible || HidePrivate()) return;
                     var notifications = await listener.GetNotificationsAsync(WinRTNotifications.NotificationKinds.Toast);
-                    if (OwnerClosed || HidePrivate()) return;
+                    if (OwnerClosed || !Visible || HidePrivate() || requestedRevision!=revision) return;
                     if (notifications.Count == 0)
                     {
-                        DisposeChildren(list);
+                        ClearCards();
                         statusLabel.Text = LocalizationManager.T("WidgetText.NotificationsEmpty");
                         statusLabel.Visible = true; list.Visible = false;
                         return;
                     }
-                    statusLabel.Visible = false; list.Visible = true;
-                    DisposeChildren(list);
+                    var next = new List<(uint Id,string App,string Text,DateTimeOffset Created)>();
                     foreach (var n in notifications.OrderByDescending(x => x.CreationTime).Take(8))
                     {
                         string appName = n.AppInfo?.DisplayInfo?.DisplayName ?? "";
@@ -2276,37 +2315,59 @@ namespace MotionDesk.Widgets
                         }
                         catch (Exception) { }
 
-                        int rowWidth = Math.Max(200, list.ClientSize.Width - 4);
-                        var row = new Panel { Width = rowWidth, Height = 54, BackColor = UiTheme.Surface, Margin = new Padding(0, 0, 0, 6) };
-                        UiTheme.ApplyRoundedRegion(row, 8);
-                        row.Controls.Add(new GlassLabel { Text = appName, Location = new Point(10, 6), AutoSize = true, Font = WidgetFont(UiTheme.FontBody.FontFamily.Name, 9f, FontStyle.Bold), ForeColor = UiTheme.TextPrimary });
-                        row.Controls.Add(new GlassLabel { Text = text, Location = new Point(10, 24), Size = new Size(rowWidth - 48, 26), AutoEllipsis = true, Font = UiTheme.FontBody, ForeColor = UiTheme.TextSecondary });
-                        var dismissBtn = new GlassLabel { Text = "✕", Location = new Point(rowWidth - 30, 6), Size = new Size(22, 22), TextAlign = ContentAlignment.MiddleCenter, ForeColor = UiTheme.TextMuted, Cursor = Cursors.Hand, Anchor = AnchorStyles.Top | AnchorStyles.Right };
-                        uint nid = n.Id;
-                        dismissBtn.Click += (_, _) => { try { listener.RemoveNotification(nid); } catch (Exception) { } _ = RefreshAsync(); };
-                        row.Controls.Add(dismissBtn);
-                        list.Controls.Add(row);
+                        // Bound text retained by this local view; never log or export notification content.
+                        next.Add((n.Id, appName.Length>256?appName[..256]:appName,
+                            text.Length>4096?text[..4096]:text,n.CreationTime));
                     }
+                    statusLabel.Visible = false; list.Visible = true;
+                    // Identical refreshes preserve focus, scroll position and control identity.
+                    if(displayed!=null && displayed.SequenceEqual(next))return;
+                    var scroll=list.AutoScrollPosition;
+                    list.SuspendLayout();
+                    try
+                    {
+                        ClearCards();
+                        foreach(var item in next)
+                        {
+                            uint nid=item.Id;
+                            var row=new NotificationCard(item.App,item.Text,item.Created.ToLocalTime().ToString("g"),
+                                WidgetFont(UiTheme.FontBody.FontFamily.Name,9f,FontStyle.Bold),UiTheme.FontBody,
+                                MainWindow.StudioText("Dismiss notification","Απόρριψη ειδοποίησης"),()=>
+                                {
+                                    if(OwnerClosed || OnPresentationMonitor())return;
+                                    try { listener.RemoveNotification(nid); revision++; }
+                                    catch(Exception) { return; }
+                                    _=RefreshAsync();
+                                });
+                            list.Controls.Add(row);
+                        }
+                        displayed=next.ToArray();
+                        FitCards();
+                    }
+                    finally { list.ResumeLayout(true); }
+                    list.AutoScrollPosition=new Point(-scroll.X,-scroll.Y);
                 }
                 catch (Exception)
                 {
                     if (OwnerClosed) return;
                     statusLabel.Text = LocalizationManager.T("WidgetText.NotificationsUnsupported");
-                    statusLabel.Visible = true; list.Visible = false; DisposeChildren(list);
+                    statusLabel.Visible = true; list.Visible = false; ClearCards();
+                }
+                finally
+                {
+                    refreshPending=false;
+                    if(refreshAgain)
+                    {
+                        refreshAgain=false;
+                        if(!OwnerClosed && Visible && !OnPresentationMonitor()) _=RefreshAsync();
+                    }
                 }
             }
 
             await RefreshAsync();
             if (OwnerClosed) return;
             _nativeMonitorTimer = MonitorTimer(5000);
-            bool refreshPending = false;
-            _nativeMonitorTimer.Tick += async (_, _) =>
-            {
-                if (refreshPending) return;
-                refreshPending = true;
-                try { await RefreshAsync(); }
-                finally { refreshPending = false; }
-            };
+            _nativeMonitorTimer.Tick += async (_, _) => await RefreshAsync();
             UpdateNativeTimers();
         }
 

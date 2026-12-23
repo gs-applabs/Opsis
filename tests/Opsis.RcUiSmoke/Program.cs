@@ -1127,6 +1127,35 @@ internal static class Program
                         }
                         previewForm.Close();
                     }
+                    // Actual card layout, synthetic content only: no notification permission or dismissal against Windows.
+                    using(var notificationForm=new Form{ClientSize=new Size(340,220)})
+                    {
+                        int dismissed=0;
+                        using var fixtureCard=new MotionDesk.Widgets.NotificationCard("Fixture app",
+                            "A longer notification message to exercise wrapping and the dismiss control in a compact widget.",
+                            "23/12/2026 10:30",SystemFonts.DefaultFont,SystemFonts.DefaultFont,
+                            "Dismiss fixture",()=>dismissed++);
+                        notificationForm.Controls.Add(fixtureCard);
+                        notificationForm.Show();
+                        foreach(int width in new[]{140,220,320})
+                        {
+                            fixtureCard.Width=width;
+                            Application.DoEvents();
+                            var dismiss=AllControls(fixtureCard).OfType<Button>().Single(x=>x.Name=="notification-dismiss");
+                            var body=AllControls(fixtureCard).OfType<Label>().Single(x=>x.Name=="notification-body");
+                            Verify(dismiss.Right<=fixtureCard.ClientSize.Width && body.Right<=fixtureCard.ClientSize.Width &&
+                                body.Bottom<=fixtureCard.ClientSize.Height && dismiss.TabStop,
+                                "R5 notification card fits width "+width+": "+reviewLanguage);
+                        }
+                        AllControls(fixtureCard).OfType<Button>().Single(x=>x.Name=="notification-dismiss").PerformClick();
+                        Verify(dismissed==1,"R5 notification card keyboard-capable action routes once: "+reviewLanguage);
+                        using(var frame=new Bitmap(fixtureCard.Width,fixtureCard.Height))
+                        {
+                            fixtureCard.DrawToBitmap(frame,new Rectangle(Point.Empty,frame.Size));
+                            frame.Save(Path.Combine(output,$"notification-card-fixture-{reviewLanguage}.png"));
+                        }
+                        notificationForm.Close();
+                    }
                     Console.WriteLine("TRACE launch group construct "+reviewLanguage);
                     using var groupDialog=new DeskStripLaunchGroupDialog("Office",new[]{@"C:\fixture\one.exe",@"C:\fixture\old.exe"},
                         new[]{@"C:\fixture\one.exe",@"C:\fixture\two.exe"},new[]{"Office"});
