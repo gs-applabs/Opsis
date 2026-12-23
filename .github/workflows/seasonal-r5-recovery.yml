@@ -1,0 +1,74 @@
+name: Seasonal R5 exact media recovery (review only)
+on:
+  push:
+    branches: ['roadmap/r41-5-spectrum-brand']
+    paths:
+      - 'tools/wallpaper/verify-seasonal-r5.py'
+      - 'tools/wallpaper/test_verify_seasonal_r5.py'
+      - '.github/workflows/seasonal-r5-recovery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recover-exact-six:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Recovery checker regression suite
+        run: python -m unittest discover -s tools/wallpaper -p test_verify_seasonal_r5.py -v
+      - name: Download and independently hash the historical installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $work=Join-Path $env:RUNNER_TEMP 'seasonal-r5'
+          New-Item -ItemType Directory -Path $work | Out-Null
+          gh release download wallpapers-addon-v1.4.6 --repo $env:GITHUB_REPOSITORY --pattern 'OpsisWallpapersAddOnSetup-1.4.6.exe' --dir $work
+          if ($LASTEXITCODE -ne 0) { throw 'Release download failed' }
+          $installer=Join-Path $work 'OpsisWallpapersAddOnSetup-1.4.6.exe'
+          if ((Get-Item $installer).Length -ne 742602498 -or (Get-FileHash $installer -Algorithm SHA256).Hash -ne 'ffac590e866bec0bb73db1a0b4ca55b183983a3e1ce59f023e596d067647cec8') { throw 'Historical installer hash or length mismatch' }
+          Write-Host 'Historical installer bytes verified; executable will not be run.'
+      - name: Read-only extraction using pinned temporary unpacker
+        run: |
+          $work=Join-Path $env:RUNNER_TEMP 'seasonal-r5'
+          $zip=Join-Path $work 'innounp-2.zip'
+          Invoke-WebRequest -Uri 'https://github.com/jrathlev/InnoUnpacker-Windows-GUI/releases/download/ui_2_2_14/innounp-2.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '078ddb005aa17e669f0b5545980bff92200f7401418174172dca0d75f9e5d8f0') { throw 'Unpacker digest mismatch' }
+          Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $work 'unpacker')
+          $tools=@(Get-ChildItem (Join-Path $work 'unpacker') -Recurse -File -Filter 'innounp*.exe')
+          if ($tools.Count -ne 1) { throw 'Unexpected unpacker archive layout; fail closed' }
+          $extract=Join-Path $work 'extracted'
+          New-Item -ItemType Directory -Path $extract | Out-Null
+          & $tools[0].FullName '-x' '-y' "-d$extract" (Join-Path $work 'OpsisWallpapersAddOnSetup-1.4.6.exe')
+          if ($LASTEXITCODE -ne 0) { throw 'Read-only extraction failed; do not run the installer' }
+      - name: Verify the exact approved six and decode all frames
+        run: |
+          $work=Join-Path $env:RUNNER_TEMP 'seasonal-r5'
+          $packs=@(Get-ChildItem (Join-Path $work 'extracted') -Recurse -Directory -Filter 'opsis-100' | Where-Object { Test-Path (Join-Path $_.FullName 'opsis-review-reconstructed-autumn-spectrum/wallpaper.webm') })
+          if ($packs.Count -ne 1) { throw 'Exact pack root missing or ambiguous' }
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue) -or !(Get-Command ffprobe -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'FFmpeg tool installation failed' }
+          }
+          ffmpeg -version
+          python tools/wallpaper/verify-seasonal-r5.py --root $packs[0].FullName --ledger 'docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json' --report seasonal-r5-audit.json --copy-to seasonal-r5-recovered
+          if ($LASTEXITCODE -ne 0) { throw 'Exact media acceptance failed; do not export' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: seasonal-r5-audit
+          path: seasonal-r5-audit.json
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seasonal-r5-exact-recovered-review-only
+          path: seasonal-r5-recovered/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

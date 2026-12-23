@@ -5547,6 +5547,45 @@
       "validation": "Prior 10/10 active CI, actual staged workspace 51269906870 PASS; exact integrated active candidate pending.",
       "limitations": "Physical DPI and GPU acceptance remain separate.",
       "assetRights": "Existing controls only."
+    },
+    {
+      "id": "R5-OPS-SEASONAL-R5-RECOVERY-20261223",
+      "kind": "nonvisual",
+      "reason": "Recovery and validation only: no artwork, application behavior, user-facing controls or package content changed.",
+      "target": "Recover exact owner-approved seasonal R5 videos from the historical release without installation",
+      "paths": [
+        "tools/wallpaper/verify-seasonal-r5.py",
+        "tools/wallpaper/test_verify_seasonal_r5.py",
+        ".github/workflows/seasonal-r5-recovery.yml",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/b9596d9472b384bd15c9c48975c69112ca8556d4/docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json",
+          "type": "Owner-approved six exact R5 hashes",
+          "version": "b9596d9472b384bd15c9c48975c69112ca8556d4"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/493cfed3f17e0558fd5695ebe90add26f9134d96/addons/opsis-100/authoring/addon-146/staging-report-2026-12-09.json",
+          "type": "Historical staging report, all six hashes agree; source blob d6c206eb4af49b54217c4c15353af0f9692c9bbf",
+          "version": "493cfed3f17e0558fd5695ebe90add26f9134d96"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/releases/tag/wallpapers-addon-v1.4.6",
+          "type": "742602498-byte historical release; SHA256 ffac590e866bec0bb73db1a0b4ca55b183983a3e1ce59f023e596d067647cec8",
+          "version": "1.4.6"
+        },
+        {
+          "url": "https://github.com/jrathlev/InnoUnpacker-Windows-GUI/releases/tag/ui_2_2_14",
+          "type": "Temporary read-only unpacker 2.71.4 supports Inno Setup 7.1.1; pinned archive SHA256 from release API",
+          "version": "ui_2_2_14"
+        }
+      ],
+      "decisions": "Compare six ledger hashes against release staging report (6/6 agree). Add isolated read-only extraction and full software media verification on a Windows runner; require exact release and unpacker hashes, six precise folder names, VP9 FHD 60 FPS 60s and 3600 decoded frames each; export only the six videos after all pass. No executable installer launch, no legacy addon reinstatement, no release promotion.",
+      "validation": "Latest playback candidate 5e47acd CI 10/10 success. Local 7/7 checker unit tests on temporary fixture files and simulated decoder results, exact Python source blobs d6bcc93064f6820bb7fb4c84126ae89890c96758 and 6200a20cb0d64e768fd0a10bc10cd0b46d75c74f. Historical staging hashes 6/6 agreement. Actual release binary retrieval, extraction, decode and rights/visual checks pending.",
+      "limitations": "Container cannot resolve github.com; no actual recovered video bytes yet. Unpacker and FFmpeg are QA-only temporary dependencies; compatibility with exact installer to be established. Recovery artifact is review-only, no automatic product admission, no rights or physical GPU certification, no gaming recovery claim. The approved R5 are owner-approved reconstructions, not earlier historical originals.",
+      "assetRights": "Existing owner-approved historical R5 only; no new art, no redistribution release, other archive contents not exported."
     }
   ]
 }
