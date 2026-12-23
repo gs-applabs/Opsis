@@ -106,6 +106,11 @@ internal static class Program
         using var bar=ReplacementTaskbar.CreateDetachedFixture();
         var work=Screen.PrimaryScreen!.WorkingArea;
         Directory.CreateDirectory(captureDirectory);
+        bool originalDesktopButton=StartStudioPreferences.Read().WindowsAeroDesktopButton;
+        try
+        {
+        // The entire smoke uses isolated OPSIS_APPDATA; no user preferences touched.
+        StartStudioPreferences.SetAeroDesktopButton(true);
         foreach(bool vertical in new[]{false,true})
         {
             int compactOptional=-1;
@@ -129,6 +134,11 @@ internal static class Program
                     "actual FLOAT icons fit and compact items retain accessible names "+label);
                 if(!SystemInformation.HighContrast)
                     check(observed.IconCount>0,"actual FLOAT fixture decoded local icon artwork "+label);
+                check(observed.DesktopButtonVisible!=observed.DesktopOverflowAvailable,
+                    "actual FLOAT requested desktop action has exactly one visible route "+label);
+                if(extent==100)check(observed.DesktopOverflowAvailable,"actual compact FLOAT preserves displaced desktop action "+label);
+                if(extent>=600)check(observed.DesktopButtonVisible&&!observed.DesktopOverflowAvailable,
+                    "actual expanded FLOAT restores desktop button without duplicate "+label);
                 check(before==JsonSerializer.Serialize(profile),"actual compact FLOAT does not mutate profile "+label);
                 if(compactOptional<0)compactOptional=observed.OptionalVisible;
                 if(extent>=600)check(observed.OptionalVisible>compactOptional,"actual FLOAT restores optional chrome "+label);
@@ -138,9 +148,18 @@ internal static class Program
                 image.Save(Path.Combine(captureDirectory,name),System.Drawing.Imaging.ImageFormat.Png);
                 captures.Add(new{kind="actual-control-render",file=name,vertical,extent,
                     lane=observed.Lane,item=observed.FirstItem,optional=observed.OptionalVisible,
-                    iconsFit=observed.IconsFit,compactIconAccessible=observed.CompactIconAccessible,iconCount=observed.IconCount});
+                    iconsFit=observed.IconsFit,compactIconAccessible=observed.CompactIconAccessible,iconCount=observed.IconCount,
+                    desktopButtonVisible=observed.DesktopButtonVisible,desktopOverflowAvailable=observed.DesktopOverflowAvailable});
             }
         }
+        StartStudioPreferences.SetAeroDesktopButton(false);
+        var disabled=OpsisTaskbarDesigner.CreatePreset("Floating Glass");
+        bar.ApplyDetachedFixture(new Rectangle(work.Left,work.Top,100,36),disabled);
+        Application.DoEvents();
+        var off=bar.DetachedFixtureObservation();
+        check(!off.DesktopButtonVisible&&!off.DesktopOverflowAvailable,"actual FLOAT disabled desktop action is not reintroduced");
+        }
+        finally { StartStudioPreferences.SetAeroDesktopButton(originalDesktopButton); }
         bar.Close();
     }
 

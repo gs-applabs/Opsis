@@ -57,6 +57,7 @@ internal sealed class ReplacementTaskbar : Form
     private EraTaskbarArt.Palette? HistoricalPalette => EraTaskbarArt.For(_textEra);
     private readonly Button _desktop=new(){Text="▏",TabStop=true,Visible=false,AccessibleName="Show desktop / Εμφάνιση επιφάνειας εργασίας"};
     private bool _desktopRequested;
+    private readonly ToolStripMenuItem _desktopOverflow = new() { Name = "float-show-desktop-overflow", Available = false };
     private string? _content;
     private bool _vertical;
     private OpsisTaskbarDesigner.Profile _visual = OpsisTaskbarDesigner.Default;
@@ -418,10 +419,7 @@ internal sealed class ReplacementTaskbar : Form
                 }
             };
         }
-        _desktop.Click+=(_,_)=>{
-            try{if(!Admission||!Visible||!_desktopRequested)return;DesktopLauncher.CloseStart();TaskbarWindowPreview.CloseCurrent();VirtualWorkspaces.ToggleNativeDesktop();}
-            catch(Exception ex){RotatingLogger.Write("Desktop toggle: "+ex.Message);}
-        };
+        _desktop.Click+=(_,_)=>ToggleOwnedDesktop();
         var menu = new ContextMenuStrip();
         menu.Items.Add(MainWindow.StudioText("DeskStrip settings", "Ρυθμίσεις DeskStrip"), null, (_, _) => TrayApplicationContext.OpenPage?.Invoke("DeskStrip"));
         menu.Items.Add(MainWindow.StudioText("Open Windows notification area", "Περιοχή ειδοποιήσεων Windows"), null, (_, _) =>
@@ -433,6 +431,9 @@ internal sealed class ReplacementTaskbar : Form
         menu.Items.Add("Opsis Quick Settings / Γρήγορες ρυθμίσεις Opsis", null, (_, _) => RunGesture("Opsis Quick settings"));
         menu.Items.Add("Volume / Ένταση", null, (_, _) => RunGesture("Volume"));
         menu.Items.Add(MainWindow.StudioText("Task view", "Προβολή εργασιών"), null, (_, _) => RunGesture("Task view"));
+        _desktopOverflow.Text = MainWindow.StudioText("Show desktop", "Εμφάνιση επιφάνειας εργασίας");
+        _desktopOverflow.Click += (_,_)=>ToggleOwnedDesktop();
+        menu.Items.Add(_desktopOverflow);
         menu.Items.Add(MainWindow.StudioText("Date and time settings", "Ρυθμίσεις ημερομηνίας και ώρας"), null, (_, _) => OpenSettings("ms-settings:dateandtime"));
         menu.Items.Add("OPSIS Widgets / Μικροεφαρμογές",null,(_,_)=>TrayApplicationContext.OpenPage?.Invoke("Widgets"));
         menu.Items.Add("Windows taskbar and tray settings / Ρυθμίσεις γραμμής εργασιών", null, (_, _) => OpenSettings("ms-settings:taskbar"));
@@ -470,6 +471,19 @@ internal sealed class ReplacementTaskbar : Form
         };
         _root.Controls.AddRange([_apps, _tray, _sound, _network, _notices, _battery, _clock, _desktop, _taskView, _start]);
         Controls.Add(_root);
+    }
+
+    private void ToggleOwnedDesktop()
+    {
+        try
+        {
+            if(!Admission||!Visible||!_desktopRequested||SafeModeService.IsSafeMode||
+                WindowsUpdateGuard.RequiresReview||WindowsUpdateGuard.RuntimeHold)return;
+            DesktopLauncher.CloseStart();
+            TaskbarWindowPreview.CloseCurrent();
+            VirtualWorkspaces.ToggleNativeDesktop();
+        }
+        catch(Exception ex){RotatingLogger.Write("Desktop toggle: "+ex.Message);}
     }
 
     private static void OpenNativeTray()
@@ -637,6 +651,7 @@ internal sealed class ReplacementTaskbar : Form
         _tray.Visible=historical!=null||spectrumTray;
         _tray.Text=EraTaskbarArt.TrayGlyph(textEra);
         _desktop.Visible=_desktopRequested;
+        _desktopOverflow.Available=false;
         _taskView.Visible = _visual.ShowTaskView;
         _clock.Visible = _visual.ShowClock;
         _apps.FlowDirection = vertical ? FlowDirection.TopDown : FlowDirection.LeftToRight;
@@ -674,6 +689,9 @@ internal sealed class ReplacementTaskbar : Form
                 if(ReferenceEquals(optional[i],_battery))_trayRoom=allocation.Optional[i];
                 else optional[i].Visible=allocation.Optional[i];
             }
+            // One command remains reachable when its requested button cannot fit.
+            // No second preference and no duplicate entry when the button is shown.
+            _desktopOverflow.Available=_desktopRequested&&!allocation.Optional[3];
             _detachedAppExtent=allocation.Apps;
             _root.PerformLayout();
             // The scroll owner needs cross-axis space for its scrollbar.
@@ -752,7 +770,7 @@ internal sealed class ReplacementTaskbar : Form
         _apps.AutoScrollPosition=Point.Empty;
         PerformLayout();_root.PerformLayout();_apps.PerformLayout();
     }
-    internal (Rectangle Lane,Rectangle FirstItem,bool StartVisible,int OptionalVisible,int Items,bool IconsFit,bool CompactIconAccessible,int IconCount) DetachedFixtureObservation()
+    internal (Rectangle Lane,Rectangle FirstItem,bool StartVisible,int OptionalVisible,int Items,bool IconsFit,bool CompactIconAccessible,int IconCount,bool DesktopButtonVisible,bool DesktopOverflowAvailable) DetachedFixtureObservation()
     {
         var buttons=_apps.Controls.OfType<Button>().ToArray();
         var first=buttons.FirstOrDefault();
@@ -760,7 +778,7 @@ internal sealed class ReplacementTaskbar : Form
             new[]{_tray,_taskView,_clock,_desktop,_sound,_network,_notices,_battery}.Count(x=>x.Visible),buttons.Length,
             buttons.All(b=>b.Image==null||(b.Image.Width<=b.ClientSize.Width&&b.Image.Height<=b.ClientSize.Height)),
             buttons.All(b=>b.Text.Length!=0||(b.Image!=null&&!string.IsNullOrWhiteSpace(b.AccessibleName)&&b.TabStop)),
-            buttons.Count(b=>b.Image!=null));
+            buttons.Count(b=>b.Image!=null),_desktop.Visible,_desktopOverflow.Available);
     }
 
     private void AddItem(string label, Action click, bool active, IntPtr window = default,uint pid=0,uint thread=0,string? iconPath=null,

@@ -6646,6 +6646,38 @@
       "validation": "Extend existing Windows fixture to observe actual icon bounds, require decoded icon outside high contrast and accessible textless items, record in evidence JSON; source readback. Native execution pending.",
       "limitations": "No new icon assets or live compositor claim; physical DPI and visual review pending. Fixture uses local executable pins and may not exercise a live HWND icon.",
       "assetRights": "Existing actual local icons and original UI; no external asset added."
+    },
+    {
+      "id": "R5-OPS-FLOAT-DESKTOP-OVERFLOW-20261223",
+      "kind": "design",
+      "target": "Existing actual FLOAT taskbar displaced desktop command",
+      "paths": [
+        "src/Widgets/ReplacementTaskbar.cs",
+        "tests/Opsis.TaskbarVmSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/02ebcf41ab66916e7410ad37ce83498ff7b724dd/src/Widgets/ReplacementTaskbar.cs",
+          "type": "Existing production command, settings and disposable VM owner",
+          "version": "02ebcf41ab66916e7410ad37ce83498ff7b724dd"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/02ebcf41ab66916e7410ad37ce83498ff7b724dd/src/Services/StartStudioPreferences.cs",
+          "type": "Existing production command, settings and disposable VM owner",
+          "version": "02ebcf41ab66916e7410ad37ce83498ff7b724dd"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/02ebcf41ab66916e7410ad37ce83498ff7b724dd/tests/Opsis.TaskbarVmSmoke/Program.cs",
+          "type": "Existing production command, settings and disposable VM owner",
+          "version": "02ebcf41ab66916e7410ad37ce83498ff7b724dd"
+        }
+      ],
+      "decisions": "Keep requested Show Desktop command reachable from existing context menu only when detached allocation suppresses its button. Both routes use the same guarded command; no extra setting and no duplicate route when visible. Preserve disabled state and native geometry. Extend actual disposable VM observations across compact and expanded sizes and explicitly disabled state.",
+      "validation": "Native VM assertions and captured route metadata authored; source readback. No shell command executed in fixture.",
+      "limitations": "Windows queue pending; no physical taskbar or actual toggle action certified here. No new asset or wallpaper change.",
+      "assetRights": "Existing controls, localization and native action owner; no external assets."
     }
   ]
 }
