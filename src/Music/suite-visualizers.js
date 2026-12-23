@@ -1212,7 +1212,7 @@ void main(){
  }
  function createCinematic(allowSoftware,maxTier,adaptive,enableFeedback){
   let surface=null,gl=null,program=null,vao=null,uniforms=null,signalTexture=null,stereoTexture=null,failed=false,phase=0,status='legacy-canvas',failureReason=null;
-  let feedbackTargets=[],feedbackWidth=0,feedbackHeight=0,feedbackRead=0,feedbackFrames=0,feedbackUnavailable=false;
+  let feedbackAllowed=enableFeedback,feedbackTargets=[],feedbackWidth=0,feedbackHeight=0,feedbackRead=0,feedbackFrames=0,feedbackUnavailable=false;
   const budget=createRenderBudget(maxTier,adaptive);let limitWidth=3840,limitHeight=3840,actualWidth=0,actualHeight=0;
   let historyHead=0,historyCount=0;const spectrumRow=new Uint8Array(128),stereoDensity=new Uint8Array(65536);
   function clearHistory(){historyHead=historyCount=0;spectrumRow.fill(0);stereoDensity.fill(0);}
@@ -1316,7 +1316,7 @@ void main(){
     if(stereoReady)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RED,gl.UNSIGNED_BYTE,stereoDensity);
     // Never sample the attached draw texture. A failed feedback allocation
     // disables the optional effect, not the existing native scene renderer.
-    const wantsFeedback=enableFeedback&&feedbackEligible(mode,W,H);
+    const wantsFeedback=feedbackAllowed&&feedbackEligible(mode,W,H);
     if(!wantsFeedback&&feedbackTargets.length)clearFeedback();
     const feedbackActive=wantsFeedback&&ensureFeedback(W,H);
     gl.activeTexture(gl.TEXTURE2);
@@ -1343,7 +1343,7 @@ void main(){
     budget.observe(performance.now()-started,next.width>W||next.height>H);return true;
    }catch(error){failureReason=String(error?.message||error).slice(0,2048);release();failed=true;return false;}
   }
-  return {draw,release,status:()=>status,failureReason:()=>failureReason,resolution:()=>Object.freeze({width:actualWidth,height:actualHeight,tier:budget.tier(),ceiling:budget.ceiling}),feedback:()=>Object.freeze({active:feedbackTargets.length===2,frames:feedbackFrames,width:feedbackWidth,height:feedbackHeight,bytes:feedbackWidth*feedbackHeight*8}),resetPhase:()=>{phase=0;clearHistory();clearFeedback();budget.reset();actualWidth=actualHeight=0;status='legacy-canvas';}};
+  return {draw,release,status:()=>status,failureReason:()=>failureReason,resolution:()=>Object.freeze({width:actualWidth,height:actualHeight,tier:budget.tier(),ceiling:budget.ceiling}),setFeedbackAllowed(value){feedbackAllowed=enableFeedback&&value===true;if(!feedbackAllowed)clearFeedback();},feedback:()=>Object.freeze({active:feedbackTargets.length===2,frames:feedbackFrames,width:feedbackWidth,height:feedbackHeight,bytes:feedbackWidth*feedbackHeight*8}),resetPhase:()=>{phase=0;clearHistory();clearFeedback();budget.reset();actualWidth=actualHeight=0;status='legacy-canvas';}};
  }
 
  const allModes=Object.freeze([...modes,...creativeIds]);
@@ -1394,6 +1394,7 @@ void main(){
    diagnostics(){return Object.freeze({backend,reason:cinematic.failureReason()});},
    resolution(){return cinematic.resolution();},
    feedback(){return cinematic.feedback();},
+   setFeedbackAllowed(value){cinematic.setFeedbackAllowed(value);},
    reset(){engine.reset();creative.reset();cinematic.release();previousMode=null;backend='legacy-canvas';}
   });
  }

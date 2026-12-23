@@ -4936,6 +4936,36 @@
       "validation": "Prior exact PASS69 ten Spectrum workflows passed, both native WebView2 jobs 30/30. Producer current pure policy and 360 mock cases passed. Existing native evidence exposes feedback state; real new FBO tests pending.",
       "limitations": "No new actual physical GPU, throughput, aesthetic or integrated feedback certification. Overlay CI currently uses reduced-motion vectors, full temporal proof belongs to Media Suite native candidate.",
       "assetRights": "Original first-party mathematical code under existing MIT; no third-party art or presets."
+    },
+    {
+      "id": "R5-MED-SPECTRUM-P71-FEEDBACK-LIFECYCLE-20261223",
+      "kind": "nonvisual",
+      "reason": "Accessibility and resource lifecycle only; preserve all scene shaders, palette, composition, preset identity and UI.",
+      "target": "Existing shared renderer and actual desktop music overlay",
+      "paths": [
+        "src/Music/suite-visualizers.js",
+        "src/Music/WallpaperMusicSurface.cs",
+        "src/Music/wallpaper-music.js",
+        "tests/weather-spatial/MusicVisualEvidence.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/commit/2bc97261c4f24e9e781967cfd82afb768fd93ae5",
+          "type": "Exact shared producer with runtime temporal suppression",
+          "version": "2bc97261c4f24e9e781967cfd82afb768fd93ae5"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/1550a2dc1163233ebc5257f408b6e75e37f780e5/src/Music/wallpaper-music.js",
+          "type": "Current host and preview/reduced motion contract",
+          "version": "1550a2dc1163233ebc5257f408b6e75e37f780e5"
+        }
+      ],
+      "decisions": "Sync exact bytes; suppress feedback on preview or reduced motion without recompiling the scene; add real live feedback and preview isolation to existing published WebView2 test. No new UI or modes.",
+      "validation": "Producer current 360 mock draw combinations and lifecycle API smoke passed. Both-host native feedback gates pending.",
+      "limitations": "No new physical or actual native feedback certification yet.",
+      "assetRights": "Existing first-party MIT source; no new assets."
     }
   ]
 }

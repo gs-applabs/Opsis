@@ -9,7 +9,7 @@ internal static class MusicVisualEvidence
     // Test only. The production overlay uses the guarded WallpaperMusicSurface
     // path; this harness executes its actual embedded installer in a disposable
     // WebView2 with the published wallpaper document, never a second renderer.
-    private const string ProducerBlob = "9fd356dc7163019f93a93e05f9d681b2b6fe0e44";
+    private const string ProducerBlob = "e4094b2806d509e41286ca60975cb02319df6ace";
     private static readonly string[] Modes = [
         "bars","wave","circular","mirrorBars","dualWave","particles","starfield","tunnel","spiral","battery",
         "plasma","fireworks","ribbon","kaleidoscope","rain","pulseRings","gridWave","vortex","sunburst","bubbles",
@@ -83,7 +83,7 @@ internal static class MusicVisualEvidence
               window.opsisMusicEvidence={
                 run(mode,kind='paired'){
                   suite.reset();let result;
-                  const input={...frame,colors:OpsisSharedVisualizers.cinematicPalettes[mode]||frame.colors,preset:mode,preview:kind==='preview',stereoLeft:kind==='mono'?null:frame.stereoLeft,stereoRight:kind==='mono'?null:frame.stereoRight};
+                  const input={...frame,colors:OpsisSharedVisualizers.cinematicPalettes[mode]||frame.colors,preset:mode,preview:kind==='preview',reducedMotion:kind!=='live',stereoLeft:kind==='mono'?null:frame.stereoLeft,stereoRight:kind==='mono'?null:frame.stereoRight};
                   for(let i=0;i<36;i++){sample=null;result=opsisMusicPainter.paint(input);if(i>=9&&sample?.visible>0)break;}
                   const c=document.getElementById('opsisMusicVisualizer');
                   return {mode,result,sample,width:c.width,height:c.height,visible:c.style.visibility==='visible',pointerTransparent:getComputedStyle(c).pointerEvents==='none'};
@@ -127,10 +127,11 @@ internal static class MusicVisualEvidence
         var stereo=await core.ExecuteScriptAsync("""
             (() => {
               const paired=opsisMusicEvidence.run('stereoConstellation','paired'),mono=opsisMusicEvidence.run('stereoConstellation','mono'),preview=opsisMusicEvidence.run('stereoConstellation','preview');
+              const live=opsisMusicEvidence.run('plasma','live'),still=opsisMusicEvidence.run('plasma','preview');
               const applicationHidden=opsisMusicEvidence.hidden('Application'),pausedHidden=opsisMusicEvidence.paused(),removed=opsisMusicEvidence.stop();
               const pass=paired.sample.stereo&&!mono.sample.stereo&&preview.sample.stereo&&paired.sample.hash!==mono.sample.hash&&
-                paired.sample.visible>mono.sample.visible&&mono.sample.visible>0&&applicationHidden&&pausedHidden&&removed;
-              return {paired,mono,preview,applicationHidden,pausedHidden,removed,pass};
+                paired.sample.visible>mono.sample.visible&&mono.sample.visible>0&&live.sample.feedback.active&&live.sample.feedback.frames>1&&!still.sample.feedback.active&&still.sample.feedback.bytes===0&&applicationHidden&&pausedHidden&&removed;
+              return {paired,mono,preview,live,still,applicationHidden,pausedHidden,removed,pass};
             })()
             """).WaitAsync(TimeSpan.FromSeconds(30));
         using var stereoDoc=JsonDocument.Parse(stereo);
