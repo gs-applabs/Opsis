@@ -31,8 +31,16 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
         // Bottom-docked terminal controls are independent of editor auto-scroll.
         // A percent/absolute TableLayout row fed by a temporarily collapsed
         // label can otherwise consume all available height and never recover.
-        var body=new Panel{Dock=DockStyle.Fill,Padding=new Padding(12)};
-        var scroll=new Panel{AutoScroll=true,Name="portable-content"};
+        // One native layout owner. Fixed-height terminal rows cannot inherit
+        // stale manually assigned child bounds when the dialog grows.
+        var body=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(12),
+            ColumnCount=1,RowCount=4,AutoSize=false,Margin=Padding.Empty};
+        body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        body.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        body.RowStyles.Add(new RowStyle(SizeType.Absolute,42));
+        body.RowStyles.Add(new RowStyle(SizeType.Absolute,0));
+        body.RowStyles.Add(new RowStyle(SizeType.Absolute,36));
+        var scroll=new Panel{Dock=DockStyle.Fill,Margin=Padding.Empty,AutoScroll=true,Name="portable-content"};
         var content=new TableLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=1};
         content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         var labels=new List<Label>();
@@ -126,23 +134,24 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
         status.Padding=new Padding(3,8,3,5);
         status.Margin=Padding.Empty;
         labels.Remove(status);
-        status.AutoSize=false;status.MaximumSize=Size.Empty;
+        status.AutoSize=false;status.Dock=DockStyle.Fill;status.MaximumSize=Size.Empty;
         status.Height=42;
         status.TextAlign=ContentAlignment.TopLeft;
-        var progress=new ProgressBar{Name="portable-progress",Height=12,Style=ProgressBarStyle.Marquee,
+        var progress=new ProgressBar{Name="portable-progress",Dock=DockStyle.Fill,Margin=Padding.Empty,Height=12,Style=ProgressBarStyle.Marquee,
             MarqueeAnimationSpeed=0,Visible=false,AccessibleName=T("Backup operation in progress","Επεξεργασία αντιγράφου")};
-        var footer=new FlowLayoutPanel{Name="portable-footer",AutoSize=false,
+        var footer=new FlowLayoutPanel{Name="portable-footer",Dock=DockStyle.Fill,Margin=Padding.Empty,AutoSize=false,
             FlowDirection=FlowDirection.RightToLeft,WrapContents=true};
         var close=new Button{Name="portable-close",Text=T("Cancel","Ακύρωση"),AutoSize=true,DialogResult=DialogResult.Cancel};
         var action=new Button{Name="portable-action",AutoSize=true,Enabled=false,CausesValidation=false,
             Text=importing?T("Authenticate and stage","Έλεγχος και εισαγωγή"):T("Export encrypted file","Εξαγωγή κρυπτογραφημένου αρχείου")};
         footer.Controls.Add(close);footer.Controls.Add(action);
-        // Use one stable parent rectangle for the editor and terminal region.
-        // Mixing AutoSize flow docking and result height changes during resize
-        // can leave stale footer/control bounds until a subsequent layout.
+        // Native table owns every child width and position. Only row heights
+        // are measured, and the terminal rows never depend on their prior bounds.
         scroll.Controls.Add(content);
-        body.Controls.Add(scroll);body.Controls.Add(status);
-        body.Controls.Add(progress);body.Controls.Add(footer);
+        body.Controls.Add(scroll,0,0);
+        body.Controls.Add(status,0,1);
+        body.Controls.Add(progress,0,2);
+        body.Controls.Add(footer,0,3);
         Controls.Add(body);
         CancelButton=close;
         bool busy=false,completed=false;
@@ -153,42 +162,50 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
             fittingStatus=true;
             try
             {
-                var area=body.DisplayRectangle;
-                if(area.Width<=0||area.Height<=0)return;
-                int width=area.Width;
+                int width=body.ClientSize.Width-body.Padding.Horizontal;
+                if(width<=0)return;
                 int textWidth=Math.Max(1,width-status.Padding.Horizontal-4);
                 int measured=TextRenderer.MeasureText(status.Text,status.Font,new Size(textWidth,32767),
                     TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height;
                 int statusHeight=Math.Max(status.Font.Height*2+8,measured+status.Font.Height+8)+status.Padding.Vertical;
                 int footerHeight=Math.Max(footer.GetPreferredSize(new Size(width,0)).Height,
                     footer.Controls.Cast<Control>().Max(c=>c.GetPreferredSize(Size.Empty).Height+c.Margin.Vertical)+footer.Padding.Vertical);
-                int footerTop=Math.Max(area.Top,area.Bottom-footerHeight);
                 int progressHeight=progress.Visible?Math.Max(12,DeviceDpi*12/96):0;
-                int progressTop=Math.Max(area.Top,footerTop-progressHeight);
-                int statusTop=Math.Max(area.Top,progressTop-statusHeight);
-                // Assign all child rectangles in one pass, independent of z-order
-                // and previous widths. Footer always reserves its preferred height.
-                body.SuspendLayout();
-                try
-                {
-                    footer.Bounds=new Rectangle(area.Left,footerTop,width,Math.Max(0,area.Bottom-footerTop));
-                    progress.Bounds=new Rectangle(area.Left,progressTop,width,progressHeight);
-                    status.Bounds=new Rectangle(area.Left,statusTop,width,progressTop-statusTop);
-                    scroll.Bounds=new Rectangle(area.Left,area.Top,width,statusTop-area.Top);
-                    int labelWidth=Math.Max(180,width-SystemInformation.VerticalScrollBarWidth-12);
-                    foreach(var label in labels)if(label.MaximumSize.Width!=labelWidth)label.MaximumSize=new Size(labelWidth,0);
-                }
-                finally{body.ResumeLayout(false);}
+                if(body.RowStyles[1].Height!=statusHeight)body.RowStyles[1].Height=statusHeight;
+                if(body.RowStyles[2].Height!=progressHeight)body.RowStyles[2].Height=progressHeight;
+                if(body.RowStyles[3].Height!=footerHeight)body.RowStyles[3].Height=footerHeight;
+                int labelWidth=Math.Max(180,width-SystemInformation.VerticalScrollBarWidth-12);
+                foreach(var label in labels)if(label.MaximumSize.Width!=labelWidth)label.MaximumSize=new Size(labelWidth,0);
+                body.PerformLayout();
                 footer.PerformLayout();
                 content.PerformLayout();
             }
             finally{fittingStatus=false;}
         }
         void Status(string text){status.Text=text;status.AccessibleDescription=text;FitStatus();}
-        body.ClientSizeChanged+=(_,_)=>FitStatus();
-        status.FontChanged+=(_,_)=>FitStatus();
-        progress.VisibleChanged+=(_,_)=>FitStatus();
-        Shown+=(_,_)=>FitStatus();
+        bool fitQueued=false;
+        void FitAfterResize()
+        {
+            FitStatus();
+            if(fitQueued||IsDisposed||Disposing||!IsHandleCreated)return;
+            fitQueued=true;
+            try
+            {
+                BeginInvoke(new Action(() =>
+                {
+                    fitQueued=false;
+                    if(!IsDisposed&&!Disposing)FitStatus();
+                }));
+            }
+            catch(InvalidOperationException){fitQueued=false;}
+        }
+        body.ClientSizeChanged+=(_,_)=>FitAfterResize();
+        // Form-level resize is a second entry to the same coalesced measurement,
+        // not a second geometry owner. Native table layout updates child widths.
+        SizeChanged+=(_,_)=>FitAfterResize();
+        status.FontChanged+=(_,_)=>FitAfterResize();
+        progress.VisibleChanged+=(_,_)=>FitAfterResize();
+        Shown+=(_,_)=>FitAfterResize();
         bool Ready()=>!string.IsNullOrWhiteSpace(path.Text)&&
             Path.GetExtension(path.Text).Equals(extension,StringComparison.OrdinalIgnoreCase)&&
             (!differential||(!string.IsNullOrWhiteSpace(basePath.Text)&&
