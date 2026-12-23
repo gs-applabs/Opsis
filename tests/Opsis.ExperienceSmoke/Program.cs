@@ -30,11 +30,11 @@ if (args.Length == 2 && args[0] == "--verify-builtin-video-gallery")
     if (!File.Exists(Path.Combine(volos,"attribution.txt"))) throw new InvalidOperationException("Volos Lantern provenance record missing");
     foreach (var (id, digest) in new[] { ("opsis-spectrum-inox-rails", "30fb363c0a9635fbcefcacd127a92ef9753851fa655ca7e04d46cdf15d12bc16"), ("opsis-review-cyberpunk-07-santo-domingo", "51f620950f02a87e47deb7fecfadb7487f3fdf554cb314519b5e81019e283dd5") })
     {
-        string folder = Path.Combine(videoRoot,id);
-        using var stream = File.OpenRead(Path.Combine(folder,"wallpaper.webm"));
+        string installed = Path.Combine(videoRoot,id);
+        using var stream = File.OpenRead(Path.Combine(installed,"wallpaper.webm"));
         if (!Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).Equals(digest,StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Installed approved video digest mismatch: "+id);
-        if (!File.Exists(Path.Combine(folder,"attribution.txt"))) throw new InvalidOperationException("Missing provenance: "+id);
+        if (!File.Exists(Path.Combine(installed,"attribution.txt"))) throw new InvalidOperationException("Missing provenance: "+id);
     }
     if (report.Entries.Any(x=>x.Id=="opsis-review-ancient-rome-v15")) throw new InvalidOperationException("Owner-rejected Ancient Rome V15 discovered");
     Console.WriteLine("PASS 11/11 built-in video gallery entries, stable IDs and local files");
