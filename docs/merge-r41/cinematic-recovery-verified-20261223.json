@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "scope": "Recovery verification only; no new visual approval, production admission or rights clearance.",
+  "sourceArchive": {
+    "run": 51322403863,
+    "artifact": 17660214028,
+    "outerSha256": "8342b02fc37d5e6500d74ad6fcacc56e4c5ce60a3f35ba6eee634e7a0faee361",
+    "innerSha256": "936d860d102a44fb712bad09c16756793018369b29c1fb04d483a8a966256d7a",
+    "counts": {
+      "r2": 15,
+      "r9": 65,
+      "sharedCanonical": 333
+    },
+    "verifiedFiles": 413,
+    "uncompressedSourceBytes": 1903695,
+    "checks": [
+      "exact archive membership",
+      "per-file size",
+      "per-file SHA-256",
+      "per-file Git blob SHA-1"
+    ]
+  },
+  "historicalArchive": {
+    "run": 51319922787,
+    "artifact": 17659328925,
+    "outerSha256": "df25b1ab93db0ca3dbbca93096b4256eea5eef5945723b5f2a40c42087208b11",
+    "inventoryManifestCount": 123,
+    "ciVerifiedStagingPins": 23,
+    "locallyVerifiedExportedFiles": 8
+  },
+  "media": [
+    {
+      "id": "opsis-spectrum-inox-rails",
+      "revision": "V4 (historical manifest)",
+      "sha256": "30fb363c0a9635fbcefcacd127a92ef9753851fa655ca7e04d46cdf15d12bc16",
+      "bytes": 66811834,
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "seconds": 60,
+      "ciDecodedFrames": 3600,
+      "sourceArtifact": 17651768813,
+      "disposition": "historical V4 staging identity confirmed independently across curated bytes and new inventory; exact final owner approval not independently established; no core admission"
+    },
+    {
+      "id": "opsis-review-ancient-rome-v15",
+      "revision": "V15 REVIEW",
+      "sha256": "d27048a62900c16dc0ed04dcbb3624cc1fc29b89bdb52bd55dc83746a42b93a1",
+      "bytes": 28232590,
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "seconds": 29.999,
+      "ciDecodedFrames": 1800,
+      "sourceArtifact": 17659328925,
+      "disposition": "review only"
+    },
+    {
+      "id": "opsis-review-cyberpunk-07-santo-domingo",
+      "revision": "P02 REVIEW",
+      "sha256": "51f620950f02a87e47deb7fecfadb7487f3fdf554cb314519b5e81019e283dd5",
+      "bytes": 42675972,
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "seconds": 36,
+      "ciDecodedFrames": 2160,
+      "sourceArtifact": 17659328925,
+      "disposition": "review only; rights review pending"
+    }
+  ],
+  "limitations": [
+    "Original production layers for individual recovered videos not established by archive verification.",
+    "Local ffprobe verified all three media formats; full decoded frame counts are prior actual CI evidence, not new local decode.",
+    "No new installer binary, Windows playback, visual acceptance or distribution rights certification.",
+    "CI artifacts have finite retention; source snapshots are also recoverable from their pinned Git trees."
+  ]
+}

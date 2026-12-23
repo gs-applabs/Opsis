@@ -6782,6 +6782,38 @@
       "validation": "Actual curated ZIP member extracted: 22720794 bytes, SHA-256 01a9aa5e757a148b9f5d9865a4b5b87df98682bb50dbe39b4ec72aa997f6b775 matches historical Install-Wallpapers-review.ps1 and RECOVERY-RESULT-3600.json. FFprobe VP9 1920x1080 30 FPS 30 seconds; FFmpeg 900/900 frames decoded, progress=end. Five local Python tests passed, including wrong 30 FPS identities and exclusion/approval gates. Tested Git blob eadef01c85e82d6dda96dd4f90db92a4e8942b2f, test 34689333b068363f72426077fc098bf1dffbc201; actual decode via amended module passed. Windows installer/smoke and serial generator check pending.",
       "limitations": "Original source plate/creator/production layers and third-party license if applicable remain unverified; metadata explicitly discloses this and overall distribution rights remain pending. Fantasy classification carried forward from prior inventory. Historical poster/index/manifest hashes are documented but this pipeline derives a new poster and safe local wrapper. No fresh installer binary or Windows playback certification, no claimed 60 FPS, no rights clearance. Inox exact V4 and R6 still unresolved.",
       "assetRights": "Historical artwork owner approval is not a license grant; provenance record explicitly marks original creator/source/license as unverified. No new external material; distribution rights remain pending."
+    },
+    {
+      "id": "R5-OPS-RECOVERY-ARCHIVES-BYTE-VERIFIED-20261223",
+      "kind": "nonvisual",
+      "reason": "Actual archive readback; no renderer or artwork changes.",
+      "target": "Cinematic sources and historical Inox/Rome/Santo recovery",
+      "paths": [
+        "docs/merge-r41/cinematic-recovery-verified-20261223.json",
+        "docs/merge-r41/README.md",
+        "docs/design-reference-register.json"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51322403863",
+          "type": "Completed exact source archive",
+          "version": "4f9ce4a319236d06f25323becc87765653e2c0f8"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51319922787",
+          "type": "Completed historical inventory and two review exports",
+          "version": "13dd994e85d2a5178cc0b0238e35c13748711f8c"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51306335862",
+          "type": "Earlier actual curated Inox media",
+          "version": "06d6d2741761938d8cde114a0d358408ca67bf74"
+        }
+      ],
+      "decisions": "Download both successful recovery artifacts, independently verify all 413 source files by Git blob and SHA-256 plus exact membership, and all eight exported Rome/Santo files by inventory digest. Cross-match historical Inox Rails V4 manifest size/hash with previously downloaded curated media. Preserve review-only status; do not promote any unverified approval.",
+      "validation": "Local archive verification PASS: R2 15, R9 65, shared 333, 1903695 source bytes; both outer artifact SHA-256 values match GitHub. All eight exported review files match size/hash. Inox historical V4 manifest and previously recovered actual video match 66811834 bytes and SHA256 30fb363c0a9635fbcefcacd127a92ef9753851fa655ca7e04d46cdf15d12bc16. Local ffprobe confirms VP9 FHD60 for all three. Prior CI complete decode: Inox 3600, Rome 1800, Santo 2160 frames.",
+      "limitations": "Original production layers for individual recovered videos not established by archive verification. Local ffprobe verified all three media formats; full decoded frame counts are prior actual CI evidence, not new local decode. No new installer binary, Windows playback, visual acceptance or distribution rights certification. CI artifacts have finite retention; source snapshots are also recoverable from their pinned Git trees. Exact final owner approval for these three media not established in available records; nine core installer entries unchanged.",
+      "assetRights": "Historical review evidence only. No new external material or rights claim."
     }
   ]
 }
