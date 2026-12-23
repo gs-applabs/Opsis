@@ -6061,6 +6061,41 @@
       "validation": "EN/EL native smoke asserts sole control owner and actual navigation. Exact Windows run pending.",
       "limitations": "This pass changes setting location, not hardware behavior or artwork. Physical and mixed-DPI acceptance pending.",
       "assetRights": "Existing native controls and design tokens, no new sources."
+    },
+    {
+      "id": "R5-OPS-CURATED-HISTORICAL-REVIEW-RECOVERY-20261223",
+      "kind": "nonvisual",
+      "reason": "Read-only recovery for three exact historical review files; no runtime, artwork, package or distribution changes.",
+      "target": "Recover Inox Rails, Volos Lantern and Mechanical Time separately from installed media",
+      "paths": [
+        "tools/wallpaper/recover-curated-review.py",
+        "tools/wallpaper/test_recover_curated_review.py",
+        "tools/wallpaper/Get-ApprovedSeasonalR5.ps1",
+        ".github/workflows/curated-video-recovery.yml",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/493cfed3f17e0558fd5695ebe90add26f9134d96/addons/opsis-100/authoring/addon-146/staging-report-2026-12-09.json",
+          "type": "Exact historical staging digests and folder identities",
+          "version": "493cfed3f17e0558fd5695ebe90add26f9134d96"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/4ea747df97473591cebfe023f05732942f9cacfb/addons/opsis-100/authoring/NEXT-INSTALLER-INVENTORY.json",
+          "type": "Historical required recovery and review statuses; no assumed equivalence",
+          "version": "4ea747df97473591cebfe023f05732942f9cacfb"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51301668482",
+          "type": "Successful installed seven-video candidate, existing pinned extractor",
+          "version": "9bb9fade0015efc2ac30fec695802035e763da58"
+        }
+      ],
+      "decisions": "Reuse the existing pinned historical installer extraction helper in a mutually exclusive review-only mode. Validate only three explicit staging digests and paths, fully decode each, export unchanged WebM bytes and receipt into a separate review artifact. Exclude all other media, including Christmas, Heywood and ambiguous range IDs. No automatic installer admission. Keep prior installer and its seven pinned files unchanged.",
+      "validation": "Local Python 5/5 synthetic fixture tests for exact allowlist, tampering, missing media, decode failure and existing destination preservation. Exact tested script blobs a5e364db42da8b2eb118e3eeb1f4ddeaf8d65ed8 and 2284d8ea5c990469c15840bc41314573c9916716. Actual earlier installer run 51301668482 completed successfully; fresh inventory confirms six Seasonal and Fog V2. New real extraction pending CI.",
+      "limitations": "Historical staging identity is not proof of exact earlier V4/V7/R2 approval equivalence, asset provenance, commercial rights or aesthetic acceptance. Three new videos not yet recovered; Gaming/Cinematic R9 and other uncertain material not admitted. No main/release promotion.",
+      "assetRights": "Existing historical material reviewed separately; no new assets or redistribution release."
     }
   ]
 }
