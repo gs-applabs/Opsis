@@ -5367,6 +5367,43 @@
       "validation": "Exact source from published Windows bundle normalized to LF and matched Git blob hashes. Local Chromium Canvas: 9/9 synthetic photo-water comparisons (3 locations x 3 aspect ratios) show temporal changes and zero changed pixels above the water test boundary; isolated actual hills function yields identical RGBA at 0 and 90 km/h, times 0 and 50 s. Node syntax checks 3/3. WebGL2 context unavailable locally (4 attempted scene tests not passed). Source regression tests authored; CI pending.",
       "limitations": "Photo test uses synthetic texture, not full actual city imagery or polygon accuracy proof. Fixed camera not yet validated in WebView2; physical AMD/4K, full weather-location runtime and visual quality remain open. No new renderer or artwork; no release promotion.",
       "assetRights": "Existing authored renderer and masks; no new assets."
+    },
+    {
+      "id": "R5-OPS-SIGNATURE-FLOOR-GEOMETRY-20261223",
+      "kind": "design",
+      "target": "Spectrum Glass Signature floor-reflection containment; seasonal identity reconciliation",
+      "paths": [
+        "wallpapers/samples/opsis-glass-signature/signature.js",
+        "tests/weather-spatial/weather-spatial.test.cjs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/6abfab5abb67a26d9921781f4dcc123a827bdb2b/wallpapers/samples/opsis-glass-signature/signature.js",
+          "type": "Exact existing WebGL and Canvas2D floor response",
+          "version": "8b16fbec5a6d28c93ee0b505b471a7bad81ed334"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/6abfab5abb67a26d9921781f4dcc123a827bdb2b/wallpapers/samples/opsis-glass-signature/scene.webp",
+          "type": "Existing canonical Signature artwork, 1672x941",
+          "version": "6abfab5abb67a26d9921781f4dcc123a827bdb2b"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/6abfab5abb67a26d9921781f4dcc123a827bdb2b/docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json",
+          "type": "Owner-approved six-scene seasonal identity",
+          "version": "6abfab5abb67a26d9921781f4dcc123a827bdb2b"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/44255f8cc1f5b1e17ae19a320174c7e9c700abef/addons/opsis-100/authoring/seasonal-r7/media/RECOVERY-STATUS.json",
+          "type": "Rejected R7 substitute identity; do not admit",
+          "version": "44255f8cc1f5b1e17ae19a320174c7e9c700abef"
+        }
+      ],
+      "decisions": "Move WebGL floor mask cutoff from source y=.138 to .105 and Canvas2D reflection/floor illumination start to top-origin .895. Preserve exact existing artwork, ribbon motion, lighting, renderer ownership and options. Do not import rejected Seasonal R7 substitutes or claim missing R5 originals.",
+      "validation": "Local Chromium with actual original scene and mask, exact source except offline image URLs replaced by data URIs: floor=0 vs floor=1 at fixed 4.5s, Canvas2D 3/3 after change. Above source top-origin .89: 12911 to 0 changed pixels at 960x540, 13422 to 0 at 540x960, 0 to 0 at 1600x450 (floor outside crop). Floor remains active (46263 and 50097 changed pixels below .90). Node syntax passed; exact candidate source blob 26dbbd835b4c5d8c4ba951ecae9ba00a627edd09. Auto requested WebGL failed locally and fell back to Canvas2D; GPU not certified. Source regression authored; Windows CI pending.",
+      "limitations": "Fixed-phase floor-isolation comparison, not full timeline or all-control visual certification. WebGL source boundary changed but real GPU and installed Windows evidence pending. Seasonal R5 approved archive not found in current Library search; R7 is explicitly rejected for original identity. Gaming bytes and rights not yet reconciled. No release/main promotion.",
+      "assetRights": "Existing authored product art only; no new assets or imported substitute."
     }
   ]
 }

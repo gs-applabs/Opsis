@@ -83,7 +83,8 @@
  float pSide=p+layerSeparation*mix(-.8,.8,smoothstep(.35,.65,q.x));
  float a=sin(q.x*15.+q.y*9.+pSide), b=sin(q.x*22.-q.y*12.-2.*pSide);
  vec2 shift=vec2(.0016*a,.0042*(.66*a+.34*b))*outside*band*edge*waveStrength;
- float floorMask=(1.-smoothstep(.095,.138,q.y))*smoothstep(.002,.045,q.y)*edge;
+ // Floor refraction stays below the lowest glass contour, with a source-space safety margin.
+ float floorMask=(1.-smoothstep(.075,.105,q.y))*smoothstep(.002,.045,q.y)*edge;
  float ripple=sin(q.y*110.+p)*.65+sin(q.y*57.-2.*p)*.35;
  shift.x+=.008*ripple*floorMask*floorStrength*intensity;
  shift+=mouseDelta*.018*mouseField*outside*band*edge*waveStrength;
@@ -248,7 +249,8 @@
  let floorKey='',floorBands=[],floorFade=null;
  function bendFloor(b,p){
    if(floor<=0||strength<=0)return;
-   const start=b.y+b.h*.862,end=b.y+b.h;
+   // Match the GPU source-space floor boundary; do not touch the glass emblem.
+   const start=b.y+b.h*.895,end=b.y+b.h;
    if(end<=0||start>=effectH)return;
    const n=quality==='Eco'?4:8,step=(end-start)/(n-1),key=[effectW,effectH,b.x,b.y,b.w,b.h,n].join('|');
    if(floorKey!==key){
@@ -338,7 +340,7 @@
   // Quiet, soft reflected light under the orb; no flashes, no moving geometry.
   grad(g,X(.5+.025*Math.sin(p)),Y(.89),b.w*.23,b.h*.10,(.045+.055*(.5+.5*Math.cos(p)))*strength);
   if(floor>0&&strength>0){
-    g.save();g.beginPath();g.rect(0,Y(.865),effectW,effectH);g.clip();
+    g.save();g.beginPath();g.rect(0,Y(.895),effectW,effectH);g.clip();
     grad(g,X(.49+.14*Math.sin(p+.8)),Y(.945),b.w*.13,b.h*.052,.18*floor*strength);g.restore();
   }
   g.globalCompositeOperation='source-over';

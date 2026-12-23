@@ -199,3 +199,20 @@ test('photo-water animation never copies source pixels and remains clipped at ev
     assert.notEqual(a,b);assert.equal(calls.length,54);assert.ok(calls.every(c=>c[0]>=0&&c[0]<=.034));
   }
 });
+
+
+test('Signature floor effects share a conservative source-space boundary in both renderers',()=>{
+  const signature=fs.readFileSync(path.join(__dirname,'../../wallpapers/samples/opsis-glass-signature/signature.js'),'utf8');
+  assert.match(signature,/float floorMask=\(1\.-smoothstep\(\.075,\.105,q\.y\)\)/);
+  assert.match(signature,/const start=b\.y\+b\.h\*\.895,end=b\.y\+b\.h;/);
+  assert.match(signature,/g\.rect\(0,Y\(\.895\),effectW,effectH\);g\.clip\(\)/);
+  assert.match(signature,/rctx\.fillStyle=floorFade;rctx\.fillRect/);
+  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+  for(const [w,h] of [[960,540],[540,960],[1600,450]]){
+    const scale=Math.max(w/1672,h/941),height=941*scale,y=(h-height)/2;
+    for(let row=0;row<h;row++){
+      const v=(row+.5-y)/height;
+      if(v<.89) assert.equal(1-smooth((1-v-.075)/.03),0);
+    }
+  }
+});
