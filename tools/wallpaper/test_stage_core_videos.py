@@ -19,6 +19,27 @@ class StageTests(unittest.TestCase):
     def stage(self):
         return m.stage(self.source,self.publish,self.ledger,lambda _,dest:dest.write_bytes(b'poster'))
     def root(self): return self.publish/'wallpapers'/'builtin-video'
+    def fixture_addition(self):
+        key='opsis-cinematic-mechanical-time'
+        p=self.source/(key+'.webm');p.write_bytes(b'mechanical-fixture')
+        row=dict(id=key,revision='R2',sha256=m.sha(p),bytes=p.stat().st_size,name='Mechanical Time',nameEl='Mechanical Time',category='Cinematic',author='GS App Labs',provenance='fixture',source='https://example.com/source',approval='https://example.com/approval',canonicalApproval='https://example.com/canonical',description='Approved fixture',descriptionEl='Approved fixture')
+        return {key:row}
+    def test_add_approved_scene_without_replacing_existing_ids(self):
+        old=self.stage();extra=self.fixture_addition();r=m.stage(self.source,self.publish,self.ledger,lambda _,dest:dest.write_bytes(b'poster'),extra=extra)
+        self.assertEqual(len(r['videos']),7)
+        self.assertEqual({x['id']:x for x in old['videos']},{x['id']:x for x in r['videos'] if x['id'] not in extra})
+        key=next(iter(extra));folder=self.root()/key
+        self.assertEqual(json.loads((folder/'opsis-wallpaper.json').read_text())['Category'],'Cinematic')
+        self.assertTrue((folder/'attribution.txt').is_file())
+        self.assertEqual(m.stage(self.source,self.publish,self.ledger,lambda _,dest:dest.write_bytes(b'poster'),extra=extra),r)
+    def test_addition_tamper_preserves_prior(self):
+        self.stage();extra=self.fixture_addition();key=next(iter(extra));(self.source/(key+'.webm')).write_bytes(b'wrong')
+        with self.assertRaises(ValueError): m.stage(self.source,self.publish,self.ledger,lambda _,dest:dest.write_bytes(b'poster'),extra=extra)
+        self.assertEqual(len(m.verify(self.publish,self.ledger)['videos']),6)
+    def test_addition_does_not_replace_tampered_prior(self):
+        self.stage();extra=self.fixture_addition();(self.root()/m.id_for('winter')/'wallpaper.webm').write_bytes(b'bad')
+        with self.assertRaises(ValueError): m.stage(self.source,self.publish,self.ledger,lambda _,dest:dest.write_bytes(b'poster'),extra=extra)
+        self.assertEqual((self.root()/m.id_for('winter')/'wallpaper.webm').read_bytes(),b'bad')
     def test_six_exact_internal_entries(self):
         r=self.stage();self.assertEqual(len(r['videos']),6)
         self.assertEqual(len(list(self.root().glob('*/wallpaper.webm'))),6)

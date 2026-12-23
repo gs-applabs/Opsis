@@ -35,6 +35,12 @@
   #error Publish with --self-contained true: the installer no longer installs .NET
 #endif
 #ifdef RequireCoreVideoPack
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-cinematic-mechanical-time\wallpaper.webm")
+  #error Missing required approved Mechanical Time R2 video.
+#endif
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-cinematic-mechanical-time\attribution.txt")
+  #error Missing Mechanical Time R2 provenance.
+#endif
 #if !FileExists(PublishDir + "\wallpapers\builtin-video\inventory.json")
   #error Required built-in video inventory missing.
 #endif

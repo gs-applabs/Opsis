@@ -1,6 +1,6 @@
 # Build-time recovery from the durable, pinned historical release. Never runs the old installer.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Destination,[switch]$IncludeFogValley,[switch]$CuratedReviewOnly,[switch]$HistoricalDeltaReviewOnly,[string]$HistoricalStaging)
+param([Parameter(Mandatory)][string]$Destination,[switch]$IncludeFogValley,[switch]$IncludeApprovedAdditions,[switch]$CuratedReviewOnly,[switch]$HistoricalDeltaReviewOnly,[string]$HistoricalStaging)
 $ErrorActionPreference = 'Stop'
 if (Test-Path -LiteralPath $Destination) { throw 'Recovery destination already exists; use a new directory' }
 $Destination = [IO.Path]::GetFullPath($Destination)
@@ -24,13 +24,13 @@ try {
     $packs = @(Get-ChildItem $extract -Recurse -Directory -Filter 'opsis-100' | Where-Object { Test-Path (Join-Path $_.FullName 'opsis-review-reconstructed-autumn-spectrum/wallpaper.webm') })
     if ($packs.Count -ne 1) { throw 'Historical pack root missing or ambiguous' }
     if ($HistoricalDeltaReviewOnly) {
-        if ($IncludeFogValley -or $CuratedReviewOnly -or !(Test-Path -LiteralPath $HistoricalStaging -PathType Leaf)) { throw 'Historical delta review must be isolated and have its pinned staging report' }
+        if ($IncludeFogValley -or $IncludeApprovedAdditions -or $CuratedReviewOnly -or !(Test-Path -LiteralPath $HistoricalStaging -PathType Leaf)) { throw 'Historical delta review must be isolated and have its pinned staging report' }
         python (Join-Path $PSScriptRoot 'recover_historical_delta.py') --root $packs[0].FullName --staging $HistoricalStaging --output $Destination
         if ($LASTEXITCODE -ne 0) { throw 'Historical delta inventory or recovery failed' }
         return
     }
     if ($CuratedReviewOnly) {
-        if ($IncludeFogValley) { throw 'Review recovery is separate from installer media' }
+        if ($IncludeFogValley -or $IncludeApprovedAdditions) { throw 'Review recovery is separate from installer media' }
         python (Join-Path $PSScriptRoot 'recover-curated-review.py') --root $packs[0].FullName --output $Destination
         if ($LASTEXITCODE -ne 0) { throw 'Curated historical review recovery failed' }
         return
@@ -43,6 +43,10 @@ try {
         $weatherLedger = Join-Path $repo 'addons/opsis-100/authoring/weather-2026-12-08/approved-videos.json'
         python (Join-Path $PSScriptRoot 'weather_video_recovery.py') --root $packs[0].FullName --ledger $weatherLedger --report (Join-Path $Destination 'weather-recovery-audit.json') --copy-to $Destination --require-id 'opsis-100-066'
         if ($LASTEXITCODE -ne 0) { throw 'Required exact Fog Valley recovery failed' }
+    }
+    if ($IncludeApprovedAdditions) {
+        python (Join-Path $PSScriptRoot 'approved_video_additions.py') --root $packs[0].FullName --destination $Destination --ledger (Join-Path $PSScriptRoot 'approved-core-additions.json')
+        if ($LASTEXITCODE -ne 0) { throw 'Approved additions recovery or decode failed' }
     }
     Write-Host "Verified approved built-in video sources at $Destination"
 }

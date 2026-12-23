@@ -8,17 +8,22 @@ if (args.Length == 2 && args[0] == "--verify-builtin-video-gallery")
 {
     string installRoot = Path.GetFullPath(args[1]);
     string videoRoot = Path.Combine(installRoot,"wallpapers","builtin-video");
-    var expected = new[]{"autumn","carnival","easter","spring","summer","winter"}.Select(x=>"opsis-review-reconstructed-"+x+"-spectrum").Append("opsis-100-066").ToArray();
+    var expected = new[]{"autumn","carnival","easter","spring","summer","winter"}.Select(x=>"opsis-review-reconstructed-"+x+"-spectrum").Append("opsis-100-066").Append("opsis-cinematic-mechanical-time").ToArray();
     var report = WallpaperGalleryCatalog.Inspect(installRoot);
     if (report.BuiltInVideoScenes != expected.Length) throw new InvalidOperationException("Built-in video scene count differs.");
     foreach(string id in expected)
     {
         var entry=report.Entries.Single(x=>x.Id==id);
-        if (entry.Category!=(id=="opsis-100-066"?"Weather":"Seasonal") || !string.Equals(entry.IndexPath,Path.Combine(videoRoot,id,"index.html"),StringComparison.OrdinalIgnoreCase) ||
+        if (entry.Category!=(id=="opsis-100-066"?"Weather":id=="opsis-cinematic-mechanical-time"?"Cinematic":"Seasonal") || !string.Equals(entry.IndexPath,Path.Combine(videoRoot,id,"index.html"),StringComparison.OrdinalIgnoreCase) ||
             !File.Exists(Path.Combine(videoRoot,id,"wallpaper.webm")) || !File.Exists(entry.PosterPath))
             throw new InvalidOperationException("Missing installed core video "+id);
     }
-    Console.WriteLine("PASS 7/7 built-in video gallery entries, stable IDs and local files");
+    string mechanical = Path.Combine(videoRoot,"opsis-cinematic-mechanical-time");
+    using (var stream = File.OpenRead(Path.Combine(mechanical,"wallpaper.webm")))
+        if (!Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).Equals("b0fb3f5b024ed6a1fc250e6e395bc08ac01dc37adb59266f50223c201bf2ab40",StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Installed Mechanical Time R2 digest mismatch");
+    if (!File.Exists(Path.Combine(mechanical,"attribution.txt"))) throw new InvalidOperationException("Mechanical Time provenance missing");
+    Console.WriteLine("PASS 8/8 built-in video gallery entries, stable IDs and local files");
     return;
 }
 

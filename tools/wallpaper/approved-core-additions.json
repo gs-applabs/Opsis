@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "policy": "Incremental approved main-installer admission; exact bytes, stable IDs and documented provenance. No unapproved visual revisions, held IDs or duplicate entries.",
+  "entries": [
+    {
+      "id": "opsis-cinematic-mechanical-time",
+      "revision": "R2",
+      "sha256": "b0fb3f5b024ed6a1fc250e6e395bc08ac01dc37adb59266f50223c201bf2ab40",
+      "bytes": 45084361,
+      "name": "OPSIS Mechanical Time",
+      "nameEl": "OPSIS — Μηχανικός Χρόνος",
+      "category": "Cinematic",
+      "author": "GS App Labs",
+      "ownerApproved": true,
+      "sourceRelease": "wallpapers-addon-v1.4.6",
+      "approval": "https://github.com/gs-applabs/Opsis/blob/194be61215aa558602e3a8db88c56e8031652400/addons/opsis-100/authoring/cinematic-engine-r3/approved-package-r3.json",
+      "canonicalApproval": "https://github.com/gs-applabs/Opsis.UI-public/blob/ec1377dd58874c9fd7746adc90274d555b3c5e42/tools/cinematic-engine/mechanical-admission-r10.json",
+      "source": "https://github.com/gs-applabs/Opsis/tree/194be61215aa558602e3a8db88c56e8031652400/addons/opsis-100/authoring/cinematic-engine-r2",
+      "provenance": "Original GS App Labs procedural artwork; no downloaded model or external footage documented for this scene. Retain renderer dependency notices separately.",
+      "codec": "vp9",
+      "width": 1920,
+      "height": 1080,
+      "fps": 60,
+      "seconds": 30,
+      "frames": 1800,
+      "description": "Approved R2 · synchronized gears · Full HD / 60 FPS · GS App Labs",
+      "descriptionEl": "Εγκεκριμένο R2 · συγχρονισμένα γρανάζια · Full HD / 60 FPS · GS App Labs"
+    }
+  ]
+}
