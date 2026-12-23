@@ -2026,6 +2026,14 @@ internal static class Program
                     }
 
 
+                    themeFixture.NavigateTo("WeatherSettings");
+                    Application.DoEvents();
+                    var weatherControls = AllControls(themeFixture).ToArray();
+                    Verify(weatherControls.OfType<TextBox>().Count(x => x.Name == "wallpaper-weather-location-search") == 1,
+                        "R5 shared weather shortcut opens one location editor: " + locale);
+                    Verify(weatherControls.Count(x => x.Name == "wallpaper-weather-info-visible") == 1 &&
+                        weatherControls.Count(x => x.Name == "wallpaper-weather-info-card") == 1,
+                        "R5 weather settings have exactly one visibility and card owner: " + locale);
                     themeFixture.Close();
                 }
             }

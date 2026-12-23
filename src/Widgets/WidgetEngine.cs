@@ -446,7 +446,6 @@ namespace MotionDesk.Widgets
             _weatherLocationSubscription = null;
             if (_additionalWidgetChanged != null) PluginHost.Instance.Changed -= _additionalWidgetChanged;
             _additionalWidgetChanged = null;
-            _geocodeHandler = null;
             Release(_widgetLifetime.Cancel);
             if (_movingWithGuides) { _movingWithGuides = false; Release(SnapOverlayWindow.ReleaseIfCreated); }
             var timer = _nativeMonitorTimer; _nativeMonitorTimer = null;
@@ -738,7 +737,7 @@ namespace MotionDesk.Widgets
             }
             else if (string.Equals(WidgetId, "weather", StringComparison.OrdinalIgnoreCase))
             {
-                menu.Items.Add(LocalizationManager.T("WidgetMenu.SetLocation"), null, (_, _) => PromptWeatherLocation());
+                menu.Items.Add(LocalizationManager.T("WidgetMenu.SetLocation"), null, (_, _) => TrayApplicationContext.OpenPage?.Invoke("WeatherSettings"));
                 menu.Items.Add(new ToolStripSeparator());
             }
             else if (string.Equals(WidgetId, "network", StringComparison.OrdinalIgnoreCase))
@@ -875,40 +874,6 @@ namespace MotionDesk.Widgets
             NetworkStyle = style;
             SaveWidgetState();
             _networkStyleChangedHandler?.Invoke();
-        }
-
-        private void PromptWeatherLocation()
-        {
-            using var dlg = new MotionDesk.UI.AppDialog
-            {
-                Text = LocalizationManager.T("Weather.SetLocationTitle"),
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                StartPosition = FormStartPosition.CenterParent,
-                ClientSize = new Size(320, 120),
-                MaximizeBox = false,
-                MinimizeBox = false,
-                BackColor = UiTheme.Surface
-            };
-            var label = new Label { Text = LocalizationManager.T("Weather.CityName"), Location = new Point(14, 14), AutoSize = true, ForeColor = UiTheme.TextPrimary };
-            var textBox = new TextBox { Location = new Point(14, 36), Width = 290, Text = LocationName ?? "" };
-            var okBtn = new Button { Text = LocalizationManager.T("Common.OK"), Location = new Point(140, 74), DialogResult = DialogResult.OK };
-            var cancelBtn = new Button { Text = LocalizationManager.T("Common.Cancel"), Location = new Point(228, 74), DialogResult = DialogResult.Cancel };
-            dlg.Controls.Add(label); dlg.Controls.Add(textBox); dlg.Controls.Add(okBtn); dlg.Controls.Add(cancelBtn);
-            dlg.AcceptButton = okBtn; dlg.CancelButton = cancelBtn;
-            dlg.HandleCreated += (_, _) => GlassBlur.ApplyWindowDropShadow(dlg.Handle);
-
-            if (dlg.ShowDialog(this) == DialogResult.OK && !string.IsNullOrWhiteSpace(textBox.Text))
-            {
-                _ = ApplyGeocodedLocationAsync(textBox.Text.Trim());
-            }
-        }
-
-        private Func<string, System.Threading.Tasks.Task>? _geocodeHandler;
-        public void OnGeocodeRequested(Func<string, System.Threading.Tasks.Task> handler) => _geocodeHandler = handler;
-
-        private async System.Threading.Tasks.Task ApplyGeocodedLocationAsync(string cityName)
-        {
-            if (!OwnerClosed && _geocodeHandler != null) await _geocodeHandler(cityName);
         }
 
         // Κοινό, θεματισμένο "κέλυφος" widget: στρογγυλεμένες γωνίες + χρώματα από το UiTheme
@@ -1894,14 +1859,7 @@ namespace MotionDesk.Widgets
                     _nativeMonitorTimer.Interval = EffectiveMonitorInterval();
                 }
             }
-            OnGeocodeRequested(async cityName =>
-            {
-                if (OwnerClosed) return;
-                var result = await WeatherService.GeocodeAsync(cityName);
-                if (!OwnerClosed && result.HasValue)
-                    WallpaperHostEngine.Instance.SetWeatherLocation(result.Value.Name, result.Value.Lat, result.Value.Lon, "Open-Meteo (CC BY 4.0)", result.Value.Name);   // the shared place: wallpaper and widget follow it
-            });
-            // the place changed anywhere (wallpaper settings, this widget): refresh now
+            // the shared location editor changed the place: refresh now
             _weatherLocationSubscription = () =>
             {
                 if (OwnerClosed || !IsHandleCreated) return;

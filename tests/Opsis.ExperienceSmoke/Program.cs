@@ -604,10 +604,14 @@ try
     Check(freshWallpaper.WeatherSpatialMode == "Auto" && !freshWallpaper.AudioEnabled &&
         freshWallpaper.WeatherSimulation == "Auto", "P154 fresh wallpaper uses safe automatic depth and live weather without audio");
     var legacyWallpaper = JsonSerializer.Deserialize<WallpaperSettings>("{}")!;
-    var explicitWallpaper = JsonSerializer.Deserialize<WallpaperSettings>("{\"WeatherSpatialMode\":\"Off\"}")!;
-    Check(legacyWallpaper.WeatherSpatialMode == "Off" && explicitWallpaper.WeatherSpatialMode == "Off" &&
-        WallpaperSettings.NormalizeSpatialPreference("invalid") == "Off",
-        "P154 old missing/explicit Off and malformed depth stay unchanged");
+    Check(legacyWallpaper.WeatherSpatialMode == "Auto", "R5 old missing depth migrates to automatic");
+    foreach (var oldDepth in new[] { "Off", "2.5D", "3D", "Auto", "invalid" })
+    {
+        var oldProfile = JsonSerializer.Deserialize<WallpaperSettings>("{\"WeatherSpatialMode\":\"" + oldDepth + "\"}")!;
+        oldProfile.WeatherSpatialMode = oldDepth;
+        Check(oldProfile.WeatherSpatialMode == "Auto" && WallpaperSettings.NormalizeSpatialPreference(oldDepth) == "Auto",
+            "R5 legacy depth cannot override automatic renderer: " + oldDepth);
+    }
     Check(WallpaperHostEngine.ResolveAutomaticPerformanceMode("Battery", HardwareTier.High) == "Battery" &&
         WallpaperHostEngine.ResolveAutomaticPerformanceMode("Low Power", HardwareTier.High) == "Low Power" &&
         WallpaperHostEngine.ResolveAutomaticPerformanceMode("High", HardwareTier.Balanced) == "Balanced" &&

@@ -5848,6 +5848,41 @@
       "reason": "One five-minute polling/cache policy for built-in weather consumers; remove the widget-only interval setting to avoid a second owner; retain provider-specific Expires rules and one-minute failure retry.",
       "validation": "Weather freshness/offline and source-policy checks added to existing Windows workflow. Native compilation and execution pending.",
       "limitations": "Provider observation update times and rate limits are independent of polling; paused or suspended consumers resume according to existing policy. Other third-party widget data APIs not changed."
+    },
+    {
+      "id": "R5-OPS-SINGLE-WEATHER-LOCATION-OWNER-20261223",
+      "kind": "design",
+      "target": "Weather widget shortcut, shared wallpaper location settings and truthful status",
+      "paths": [
+        "src/UI/MainWindow.cs",
+        "src/Widgets/WidgetEngine.cs",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "tests/WeatherFreshness.test.cjs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/282bc5ef9eb2cb8b95ca8a10bac3f9f767f71347/src/Widgets/WidgetEngine.cs",
+          "type": "Existing native widget menu and duplicate dialog",
+          "version": "282bc5ef9eb2cb8b95ca8a10bac3f9f767f71347"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/282bc5ef9eb2cb8b95ca8a10bac3f9f767f71347/src/UI/MainWindow.cs",
+          "type": "Existing production multi-match location editor and status",
+          "version": "282bc5ef9eb2cb8b95ca8a10bac3f9f767f71347"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/282bc5ef9eb2cb8b95ca8a10bac3f9f767f71347/src/Widgets/TrayApplicationContext.cs",
+          "type": "Existing tray navigation owner",
+          "version": "282bc5ef9eb2cb8b95ca8a10bac3f9f767f71347"
+        }
+      ],
+      "decisions": "Replace widget-only location dialog with navigation to existing editor, preserve menu access and disambiguation, use one shared cadence for visible status, report retrieval separately from observation. Correct obsolete migration test to assert automatic depth for every legacy value.",
+      "validation": "Native EL/EN UI smoke and Node source checks authored; Windows and installed certification pending.",
+      "limitations": "Provider availability unchanged; no app-wide dedup completion claimed. Current settings UI label refresh and navigation await exact CI.",
+      "assetRights": "Existing application UI, local settings and provider metadata; no new assets."
     }
   ]
 }

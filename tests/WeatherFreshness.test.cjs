@@ -52,3 +52,16 @@ test('all active weather consumers use the shared five-minute refresh policy',()
  assert.match(html,/setInterval\(refreshWeather, cfg\.weatherRefreshMs === 300000 \? cfg\.weatherRefreshMs : 300000\)/);
  assert.match(html,/data\.ok === true && data\.stale !== true && localReady/);
 });
+
+test('native weather location menu routes to the single existing editor and status uses common refresh',()=>{
+ const widget=readFileSync(require.resolve('../src/Widgets/WidgetEngine.cs'),'utf8');
+ const main=readFileSync(require.resolve('../src/UI/MainWindow.cs'),'utf8');
+ assert.match(widget,/OpenPage\?\.Invoke\("WeatherSettings"\)/);
+ assert.ok(!widget.includes('PromptWeatherLocation(')&&!widget.includes('OnGeocodeRequested('));
+ assert.match(main,/pageKey == "WeatherSettings"/);
+ assert.match(main,/SafeBuildPage\("Wallpaper", ShowWallpaperDetails\)/);
+ assert.equal((main.match(/Name = "wallpaper-weather-location-search"/g)||[]).length,1);
+ assert.match(main,/weatherStatusTimer = new System.Windows.Forms.Timer \{ Interval = WeatherService.RefreshIntervalMs \}/);
+ assert.match(main,/weatherStatusTimer.Stop\(\); weatherStatusTimer.Dispose\(\)/);
+ assert.match(main,/Last successful retrieval:/);
+});

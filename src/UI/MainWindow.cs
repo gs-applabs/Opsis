@@ -988,6 +988,23 @@ namespace MotionDesk.UI
 
         public void NavigateTo(string pageKey)
         {
+            if (pageKey == "WeatherSettings")
+            {
+                // A widget shortcut opens the sole shared location editor.
+                NavigateTo("Wallpaper");
+                _lastPageKey = null;
+                SafeBuildPage("Wallpaper", ShowWallpaperDetails);
+                var city = _content.Controls.Find("wallpaper-weather-location-search", true).OfType<TextBox>().FirstOrDefault();
+                if (city != null && IsHandleCreated)
+                    BeginInvoke(new Action(() =>
+                    {
+                        if (city.IsDisposed) return;
+                        if (_content.Controls.OfType<ScrollableControl>().FirstOrDefault() is { } page)
+                            page.ScrollControlIntoView(city);
+                        city.Focus();
+                    }));
+                return;
+            }
             if (pageKey == "RecoverySafety")
             {
                 _personalizationSection = "recovery";
@@ -2485,13 +2502,22 @@ namespace MotionDesk.UI
             var liveLabel = new Label { Text = LocalizationManager.T("Wallpaper.WeatherLoading"), AutoSize = true, MaximumSize = new Size(700, 0), Font = UiTheme.FontBody, ForeColor = UiTheme.AccentCyan, Margin = new Padding(0, 0, 0, 12) };
             host.Controls.Add(liveLabel);
             _ = RefreshLiveWeatherLabelAsync(liveLabel, settings.WeatherLat, settings.WeatherLon);
+            var weatherStatusTimer = new System.Windows.Forms.Timer { Interval = WeatherService.RefreshIntervalMs };
+            weatherStatusTimer.Tick += (_, _) =>
+            {
+                if (liveLabel.IsDisposed || !host.Visible || !Visible) return;
+                var place = WallpaperSettings.Load();
+                _ = RefreshLiveWeatherLabelAsync(liveLabel, place.WeatherLat, place.WeatherLon);
+            };
+            host.Disposed += (_, _) => { weatherStatusTimer.Stop(); weatherStatusTimer.Dispose(); };
+            weatherStatusTimer.Start();
 
             // location
             string cityShown = string.IsNullOrWhiteSpace(settings.WeatherCity) ? LocalizationManager.T("Wallpaper.WeatherLocationDefault") : settings.WeatherCity;
             var locLabel = new Label { Text = string.Format(LocalizationManager.T("Wallpaper.WeatherLocationCurrent"), cityShown) + PlaceSourceLine(settings.WeatherPlaceDetail, settings.WeatherPlaceSource), AutoSize = true, Font = UiTheme.FontBody, ForeColor = UiTheme.TextSecondary, Margin = new Padding(0, 0, 0, 4) };
             host.Controls.Add(locLabel);
             var locRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 10) };
-            var cityBox = new TextBox { Width = 240, Text = settings.WeatherCity, BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary, BorderStyle = BorderStyle.FixedSingle, Font = UiTheme.FontBody, Margin = new Padding(0, 5, 10, 0) };
+            var cityBox = new TextBox { Name = "wallpaper-weather-location-search", Width = 240, Text = settings.WeatherCity, BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary, BorderStyle = BorderStyle.FixedSingle, Font = UiTheme.FontBody, Margin = new Padding(0, 5, 10, 0) };
             var setBtn = new HoverButton { AccessibleDescription = StudioText("Searching for the entered city; enabled when the search finishes.", "Αναζήτηση πόλης· το κουμπί ενεργοποιείται μόλις ολοκληρωθεί."), Text = LocalizationManager.T("Wallpaper.WeatherLocationSet"), AutoSize = true, Padding = new Padding(16, 6, 16, 6), FlatStyle = FlatStyle.Flat, ForeColor = Color.White, BackColor = UiTheme.AccentBlue, BaseColor = UiTheme.AccentBlue, HoverBackColor = ControlPaint.Light(UiTheme.AccentBlue, 0.15f), TabStop = false, Cursor = Cursors.Hand, Margin = new Padding(0, 2, 0, 0) };
             setBtn.FlatAppearance.BorderSize = 0;
 
@@ -2760,12 +2786,19 @@ namespace MotionDesk.UI
         {
             try
             {
-                if (!root.TryGetProperty("source", out var src) || !root.TryGetProperty("observedAt", out var at)) return "";
-                if (!DateTime.TryParse(at.GetString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var utc)) return "";
-                bool model = root.TryGetProperty("isModel", out var m) && m.GetBoolean();
-                string kind = LocalizationManager.T(model ? "Wallpaper.WeatherKindModel" : "Wallpaper.WeatherKindStation");
-                string line = Environment.NewLine + string.Format(LocalizationManager.T("Wallpaper.WeatherSourceLine"), src.GetString(), kind, utc.ToLocalTime().ToString("t"));
-                if (root.TryGetProperty("stale", out var st) && st.ValueKind == System.Text.Json.JsonValueKind.True) line += Environment.NewLine + LocalizationManager.T("Wallpaper.WeatherStale");
+                bool greek = LocalizationManager.CurrentLanguage.StartsWith("el", StringComparison.OrdinalIgnoreCase);
+                string freshness = WeatherPayload.FreshnessLabel(root, DateTimeOffset.UtcNow, greek);
+                string line = freshness.Length == 0 ? "" : Environment.NewLine + freshness;
+                if (root.TryGetProperty("observedAt", out var at) && at.ValueKind == System.Text.Json.JsonValueKind.String &&
+                    DateTimeOffset.TryParse(at.GetString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var observation))
+                {
+                    bool model = root.TryGetProperty("isModel", out var modelFlag) && modelFlag.GetBoolean();
+                    string kind = LocalizationManager.T(model ? "Wallpaper.WeatherKindModel" : "Wallpaper.WeatherKindStation");
+                    line += Environment.NewLine + kind + " · " + observation.ToLocalTime().ToString("t");
+                }
+                if (root.TryGetProperty("fetchedAt", out var fetched) && fetched.ValueKind == System.Text.Json.JsonValueKind.String &&
+                    DateTimeOffset.TryParse(fetched.GetString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var retrieved))
+                    line += Environment.NewLine + StudioText("Last successful retrieval: ", "Τελευταία επιτυχής λήψη: ") + retrieved.ToLocalTime().ToString("g");
                 return line;
             }
             catch (Exception) { return ""; }
