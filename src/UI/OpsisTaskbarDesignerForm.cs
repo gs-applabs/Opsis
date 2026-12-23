@@ -332,11 +332,8 @@ public sealed class OpsisTaskbarDesignerForm : Form
                 return;
             }
             var display=matches[0];
-            var native=ReplacementTaskbar.ReadNativeTaskbarBounds().FirstOrDefault(r=>Screen.FromRectangle(r).DeviceName==display.DeviceName);
-            var reserved=DeskStripHostEngine.TaskbarReservations().Where(r=>r.IntersectsWith(display.Bounds)).ToArray();
-            string caption=(key==null?MainWindow.StudioText("Global draft • primary example","Κοινό προφίλ • κύρια οθόνη") :display.DeviceName)+
-                $" · {display.Bounds.Width}×{display.Bounds.Height} · {display.Dpi} DPI";
-            _placementContext=new(caption,display.Bounds,display.WorkingArea,native,display.Primary,reserved);
+            string caption=key==null?MainWindow.StudioText("Global draft • primary example","Κοινό προφίλ • κύρια οθόνη"):display.DeviceName;
+            _placementContext=TaskbarPlacementPreview.CaptureContext(display,caption);
         }
         catch(Exception ex){_placementError=ex.Message;}
     }

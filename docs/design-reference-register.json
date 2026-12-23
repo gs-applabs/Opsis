@@ -6134,6 +6134,40 @@
       "validation": "EN/EL native smoke for exact adjacent geometry, actual preview selection, unchanged explicit layout and screenshot output. Windows execution pending.",
       "limitations": "Not a live shell screenshot; Explorer uses sample files. No native mixed-DPI or physical monitor certification yet. Start/Taskbar remain separate.",
       "assetRights": "Existing original controls and prior public design references, no imported assets."
+    },
+    {
+      "id": "R5-OPS-TASKBAR-SHARED-PLACEMENT-PREVIEW-20261223",
+      "kind": "design",
+      "target": "Existing module gallery Taskbar Designer and replacement module geometry",
+      "paths": [
+        "src/UI/TaskbarPlacementPreview.cs",
+        "src/UI/OpsisTaskbarDesignerForm.cs",
+        "src/UI/MainWindow.ModulePreview.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/939aa2d2c25804d56349860975b0c73578ff5ffb/src/UI/TaskbarPlacementPreview.cs",
+          "type": "Existing native placement diagram and collision calculation",
+          "version": "939aa2d2c25804d56349860975b0c73578ff5ffb"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/939aa2d2c25804d56349860975b0c73578ff5ffb/src/UI/OpsisTaskbarDesignerForm.cs",
+          "type": "Existing editor monitor selection and geometry preview",
+          "version": "939aa2d2c25804d56349860975b0c73578ff5ffb"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/939aa2d2c25804d56349860975b0c73578ff5ffb/src/Widgets/ReplacementTaskbar.cs",
+          "type": "Actual runtime monitor override selection and collision owner",
+          "version": "939aa2d2c25804d56349860975b0c73578ff5ffb"
+        }
+      ],
+      "decisions": "Share existing placement context capture and diagram control between designer and catalog; use current monitor profile or global fallback and actual monitor dimensions, native bounds and reservations. Keep explicitly labeled sample item count (three) and calculated placement, not a live shell screenshot. Preserve native Taskbar preferences and other module diagrams. No system or profile writes.",
+      "validation": "EN/EL native smoke checks real control, screenshot and unchanged profile data. Exact Windows execution pending.",
+      "limitations": "This is calculated geometry with sample items, not actual replacement taskbar pixels or proof of physical monitor placement. No new artwork; Start remains separate.",
+      "assetRights": "Existing native controls and renderer, no new sources."
     }
   ]
 }

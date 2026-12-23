@@ -28,6 +28,8 @@ namespace MotionDesk.UI
                 ReadOnly = true, ScrollBars = ScrollBars.Vertical, BackColor = UiTheme.Surface, ForeColor = UiTheme.TextPrimary };
             var visual = new Panel { Name = "opsis-module-visual", Width = 720, Height = 220, BackColor = UiTheme.Surface,
                 AccessibleName = StudioText("Illustrative preview, not live Windows state", "Ενδεικτική προεπισκόπηση, όχι ζωντανή κατάσταση Windows") };
+            var taskbarPlacement = new TaskbarPlacementPreview { Name = "module-taskbar-placement", Dock = DockStyle.Fill, Visible = false };
+            visual.Controls.Add(taskbarPlacement);
             var actions = new FlowLayoutPanel { Width = 720, AutoSize = true, WrapContents = true };
             var countLabel = new Label { Name = "opsis-module-count", AutoSize = true, ForeColor = UiTheme.TextSecondary, UseMnemonic = false };
             var toggle = new Button { Name = "opsis-module-toggle", AutoSize = true, Enabled = false };
@@ -54,12 +56,32 @@ namespace MotionDesk.UI
                 screensaverPreview?.Dispose(); screensaverPreview = null; screensaverUnavailable = false;
                 zoneLayout = null; zoneWorkArea = Rectangle.Empty; zoneCaption = "";
                 explorerOptions = null; nativeSettingsUnavailable = false;
+                taskbarPlacement.Visible = false; taskbarPlacement.SetPlacement(null);
+                TaskbarPlacementPreview.Placement? taskbarGeometry = null;
                 if (module != null)
                 {
                     try
                     {
                         if (module.Group is "Start" or "Taskbar") startStyle = StartStudioPreferences.Read().StartButtonStyle;
                         if (module.Group == "Taskbar") taskbarProfile = OpsisTaskbarDesigner.Read();
+                        if (module.Id is "taskbar.designer" or "taskbar.animation" or "taskbar.opsis-replacement")
+                        {
+                            nativeSettingsUnavailable = true;
+                            var displays = MonitorTopologyService.Current();
+                            var device = Screen.FromControl(this).DeviceName;
+                            var display = displays.Single(d => d.DeviceName == device);
+                            var overrides = OpsisTaskbarDesigner.ReadMonitorProfiles();
+                            var local = overrides.TryGetValue(OpsisTaskbarDesigner.MonitorKey(display, displays), out var savedProfile);
+                            var effective = local ? savedProfile! : taskbarProfile!;
+                            var caption = display.DeviceName + " · " + (local ?
+                                StudioText("Monitor profile", "Προφίλ οθόνης") : StudioText("Global profile", "Κοινό προφίλ"));
+                            var context = TaskbarPlacementPreview.CaptureContext(display, caption);
+                            // Same sample item count as the designer's initial preview.
+                            taskbarGeometry = TaskbarPlacementPreview.Calculate(effective, context, 3);
+                            taskbarPlacement.SetPlacement(taskbarGeometry);
+                            taskbarPlacement.Visible = true;
+                            nativeSettingsUnavailable = false;
+                        }
                         if (module.Id == "desktop.snap-layouts")
                         {
                             nativeSettingsUnavailable = true;
@@ -104,6 +126,7 @@ namespace MotionDesk.UI
                     catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
                 }
                 heading.Text = module == null ? StudioText("No module selected", "Δεν επιλέχθηκε λειτουργία") :
+                    taskbarGeometry != null ? StudioText("Taskbar — calculated placement, sample items", "Γραμμή εργασιών — υπολογισμένη τοποθέτηση, ενδεικτικά στοιχεία") :
                     zoneLayout != null ? StudioText("DeskZones — actual layout geometry", "DeskZones — πραγματική γεωμετρία διάταξης") :
                     explorerOptions != null ? StudioText("Explorer — current settings diagram, sample files", "Explorer — διάγραμμα τρεχουσών ρυθμίσεων, ενδεικτικά αρχεία") :
                     nativeSettingsUnavailable ? StudioText("Current settings unavailable", "Μη διαθέσιμες τρέχουσες ρυθμίσεις") :
@@ -112,7 +135,7 @@ namespace MotionDesk.UI
                     ? StudioText("Native widget preview — sample data", "Εγγενής προεπισκόπηση widget — ενδεικτικά δεδομένα")
                     : StudioText("Effect diagram — not a live screenshot", "Διάγραμμα αλλαγής — όχι ζωντανό στιγμιότυπο");
                 visual.AccessibleName = heading.Text;
-                visual.AccessibleDescription = zoneLayout != null ? zoneCaption : heading.Text;
+                visual.AccessibleDescription = taskbarGeometry != null ? TaskbarPlacementPreview.Describe(taskbarGeometry) : zoneLayout != null ? zoneCaption : heading.Text;
                 toggle.Enabled = module != null && OpsisFeatureSwitcher.CanSwitch(module.Id);
                 settings.Enabled = module != null && module.Group is not ("Plugins" or "Control Center");
                 check.Enabled = module != null;

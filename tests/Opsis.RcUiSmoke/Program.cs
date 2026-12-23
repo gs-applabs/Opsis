@@ -2042,6 +2042,20 @@ internal static class Program
                         moduleVisual.DrawToBitmap(explorerFrame,new Rectangle(Point.Empty,explorerFrame.Size));
                         explorerFrame.Save(Path.Combine(output,$"module-explorer-native-{locale}.png"));
                     }
+                    string beforeTaskbar=JsonSerializer.Serialize(OpsisTaskbarDesigner.ReadMonitorProfiles());
+                    moduleSearch.Text="taskbar.designer";
+                    Application.DoEvents();
+                    var modulePlacement=AllControls(themeFixture).OfType<TaskbarPlacementPreview>().Single(x=>x.Name=="module-taskbar-placement");
+                    Verify(moduleGallery.Controls.Count==1 && modulePlacement.Visible &&
+                        !string.IsNullOrWhiteSpace(modulePlacement.AccessibleDescription),
+                        "R5 module uses same taskbar placement control as designer: "+locale);
+                    using(var taskbarModuleFrame=new Bitmap(moduleVisual.Width,moduleVisual.Height))
+                    {
+                        moduleVisual.DrawToBitmap(taskbarModuleFrame,new Rectangle(Point.Empty,taskbarModuleFrame.Size));
+                        taskbarModuleFrame.Save(Path.Combine(output,$"module-taskbar-{locale}.png"));
+                    }
+                    Verify(beforeTaskbar==JsonSerializer.Serialize(OpsisTaskbarDesigner.ReadMonitorProfiles()),
+                        "R5 taskbar module preview does not persist monitor profiles: "+locale);
                     moduleSearch.Clear();
                     Application.DoEvents();
 

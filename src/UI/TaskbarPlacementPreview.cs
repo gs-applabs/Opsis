@@ -1,5 +1,6 @@
 using System.Drawing.Drawing2D;
 using MotionDesk.Services;
+using MotionDesk.Widgets;
 
 namespace MotionDesk.UI;
 
@@ -36,6 +37,15 @@ internal sealed class TaskbarPlacementPreview : Control
     internal static string GeometryHint(OpsisTaskbarDesigner.Profile p)=>p.Floating||p.Segmented
         ?T("Margin and length apply.","Ισχύουν περιθώριο και μήκος.")
         :T("Margin and length % inactive; saved values retained.","Περιθώριο και μήκος % ανενεργά· οι τιμές διατηρούνται.");
+    // Read-only monitor context shared by the designer and module gallery.
+    internal static Context CaptureContext(MonitorTopologyService.Display display,string caption)
+    {
+        var native=ReplacementTaskbar.ReadNativeTaskbarBounds().FirstOrDefault(r=>Screen.FromRectangle(r).DeviceName==display.DeviceName);
+        var reserved=DeskStripHostEngine.TaskbarReservations().Where(r=>r.IntersectsWith(display.Bounds)).ToArray();
+        return new(caption+$" · {display.Bounds.Width}×{display.Bounds.Height} · {display.Dpi} DPI",
+            display.Bounds,display.WorkingArea,native,display.Primary,reserved);
+    }
+
     internal static Placement Calculate(OpsisTaskbarDesigner.Profile profile,Context input,int items)
     {
         items=Math.Clamp(items,0,100);
