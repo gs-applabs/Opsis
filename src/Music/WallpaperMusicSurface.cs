@@ -13,8 +13,13 @@ internal sealed class WallpaperMusicSurface : IDisposable
         using var reader = new StreamReader(stream);
         using var suite = typeof(WallpaperMusicSurface).Assembly.GetManifestResourceStream("OpsisMusicOverlay.suite-visualizers.js")!;
         using var suiteReader = new StreamReader(suite);
+        // The separate branded composition uses the exact existing embedded product emblem.
+        using var brand = typeof(WallpaperMusicSurface).Assembly.GetManifestResourceStream("opsis-spectrum-glass.png");
+        using var brandBytes = new MemoryStream();
+        brand?.CopyTo(brandBytes);
+        var brandUri = brandBytes.Length == 0 ? "" : "data:image/png;base64," + Convert.ToBase64String(brandBytes.ToArray());
         // Exact shared Media Suite module, embedded locally; adapt the existing region interface.
-        return suiteReader.ReadToEnd() + "\nwindow.opsisSuiteVisualizer ??= (() => { const renderer = window.OpsisSharedVisualizers.create({maxResolution:'uhd',feedback:true}); return { draw: renderer.drawRegion, reset: renderer.reset, status: renderer.status, diagnostics: renderer.diagnostics, resolution: renderer.resolution, feedback: renderer.feedback, setFeedbackAllowed: renderer.setFeedbackAllowed }; })();\n" + reader.ReadToEnd();
+        return suiteReader.ReadToEnd() + "\nwindow.opsisSuiteVisualizer ??= (() => { const renderer = window.OpsisSharedVisualizers.create({maxResolution:'uhd',feedback:true}); return { draw: renderer.drawRegion, reset: renderer.reset, status: renderer.status, diagnostics: renderer.diagnostics, resolution: renderer.resolution, feedback: renderer.feedback, setFeedbackAllowed: renderer.setFeedbackAllowed }; })();\n" + "\nconst opsisSpectrumBrandUri = " + JsonSerializer.Serialize(brandUri) + ";\n" + reader.ReadToEnd();
     });
     private static readonly string WallpaperFile = JsonSerializer.Serialize(
         new Uri(Path.Combine(AppContext.BaseDirectory, "widgets", "wallpaper", "index.html")).AbsoluteUri);

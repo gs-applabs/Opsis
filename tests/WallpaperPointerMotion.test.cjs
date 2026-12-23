@@ -80,3 +80,18 @@ test('P99 Winter Pines and Caldera preserve depth and add actual scene materials
  assert.match(caldera,/float weight=0\./);
  assert.match(caldera,/horizon-pointerMotion.y/);
 });
+
+
+test('Photo plates keep fixed geometry and confine lake refraction to safe texture-space water',()=>{
+ const {fragment}=require('../src/Widgets/wallpaper/studio-scenes.js');
+ for(const name of ['Forest','Cedar','Neon','Alpine','Fjord','Reef']){
+  const source=fragment('Studio '+name);
+  assert.match(source,/float weight=0\./,name);
+  if(name==='Alpine'||name==='Fjord'){
+   assert.match(source,/float plateY=plateUV\(uv\)\.y/);
+   assert.match(source,/float mask=1\.-smoothstep\(waterLimit-\.035,waterLimit-\.010,plateY\)/);
+   assert.match(source,/vec2 offset=mask\*vec2\(/);
+   assert.match(source,name==='Alpine'?/const float waterLimit=\.225/:/const float waterLimit=\.185/);
+  }else assert.match(source,/vec3 c=samplePlate\(uv,vec2\(0\.\)\)/);
+ }
+});

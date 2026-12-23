@@ -2887,7 +2887,11 @@ try
         OpsisMusicOverlay.DesktopMusicController.SelectTickInterval(false, false, false) == 250 &&
         OpsisMusicOverlay.DesktopMusicController.SelectTickInterval(true, true, true) == 500,
         "R63 music cadence throttles idle, backpressure and suspension while preserving active rendering");
-    var sharedMusicModes = OpsisMusicOverlay.VisualPresets.All.Select(x => x.Mode).ToArray();
+    var sharedMusicModes = OpsisMusicOverlay.VisualPresets.All.Select(x => x.Mode).Where(x => x != "spectrumPromotional").ToArray();
+    Check(OpsisMusicOverlay.VisualPresets.All.Length == 32 &&
+        OpsisMusicOverlay.VisualPresets.ModeOf(OpsisMusicOverlay.VisualPreset.SpectrumPromotional) == "spectrumPromotional" &&
+        new OpsisMusicOverlay.MusicOverlaySettings(Preset: OpsisMusicOverlay.VisualPreset.SpectrumPromotional).Palette.SequenceEqual(new[]{"#173c78", "#35cbf9", "#c651ed", "#dfefff"}),
+        "Branded promotional visualizer is an appended factory preset, independent of the 30 shared modes");
     Check(sharedMusicModes.Length == 31 && sharedMusicModes.Distinct(StringComparer.Ordinal).Count() == 31 &&
         new[] { "waterfall", "frequencyTerrain", "stereoConstellation", "auroraRibbons", "harmonicLattice", "cinematicOrbit", "cymaticPlate", "spectralPrism", "ferrofluid", "sonicMechanism" }.All(sharedMusicModes.Contains),
         "Shared visualizer gallery retains 20 animated baseline modes, adds six and preserves Album Art");

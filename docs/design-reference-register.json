@@ -5228,6 +5228,42 @@
       "validation": "Exact prior source restored; no new render or visual acceptance. Prior certifications left running.",
       "limitations": "No new photorealistic output yet. Actual asset acquisition, geometry, animation and visual review remain.",
       "assetRights": "No new external asset imported; candidate sources only."
+    },
+    {
+      "id": "R5-OPS-STATIC-ROCKS-PROMOTIONAL-20261223",
+      "kind": "design",
+      "target": "Studio photographic plate motion and Spectrum Promotional desktop music preset",
+      "paths": [
+        "src/Widgets/wallpaper/studio-scenes.js",
+        "src/Music/wallpaper-music.js",
+        "src/Music/MusicOverlaySettings.cs",
+        "src/Music/WallpaperMusicSurface.cs",
+        "tests/WallpaperPointerMotion.test.cjs",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/213301eba040b7f79df4bd6a4ff25cb17eedc88d/src/Widgets/wallpaper/studio-scenes.js",
+          "type": "Exact runtime baseline with unmasked plate displacement",
+          "version": "213301eba040b7f79df4bd6a4ff25cb17eedc88d"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/213301eba040b7f79df4bd6a4ff25cb17eedc88d/src/Music/MusicOverlaySettings.cs",
+          "type": "Exact current 30 shared modes and Album Art registry",
+          "version": "213301eba040b7f79df4bd6a4ff25cb17eedc88d"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/a4a4cd0723ffe85ad85aa1aa8f502e3dcc39ea22/tools/intro/icons/spectrum-glass-transparent.png",
+          "type": "Existing original Glass Spectrum product asset",
+          "version": "Git blob ff6275e2ebe9e30f9b575ef1d34d304c03a558cc"
+        }
+      ],
+      "decisions": "Owner report on Living Earth video: remove whole-plate time and pointer displacement in all six photo scenes. Use conservative source-coordinate lake limits and retain atmospheric layers. Add separate branded promotional composition in the existing desktop audio painter: 92 frequency-driven mirrored bars, three independent arcs and fixed authentic embedded emblem. Preserve all 30 shared producer modes, identifiers, audio/session/privacy/placement owners and exact shared bytes.",
+      "validation": "Local related published-source EGL 960x540 before/after comparison on six scenes: 0 changed pixels with pointer-only variation after fix; Alpine and Fjord water >99% changed pixels between sample times, mountain region max 1 channel value. Original logo SHA-256 verified; standalone Chromium actual same drawing composition with synthetic FFT input, stable opaque logo region, reduced-motion equality and audio response passed. Exact branch source tests authored; Windows native build and actual integrated WebView2 tests pending.",
+      "limitations": "Conservative water mask is not per-object segmentation; lighting/fish can still change pixel colors. No physical GPU/audio certification or universal wallpaper claim. Promotional host integration not yet runtime-verified; no release/main promotion. V5 archived trailer is unchanged.",
+      "assetRights": "Original existing product emblem and previously admitted plate assets only; no new external assets."
     }
   ]
 }

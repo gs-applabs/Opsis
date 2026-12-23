@@ -23,6 +23,8 @@ const fonts = new Set(['Potra', 'Potra Light', 'Pavelt', 'MODERN WARFARE']);
 let artwork = null;
 let lastTrack;
 let appearedAt = 0;
+let promotionalBrand = null, promotionalActive = false;
+const promotionalLevels = new Float32Array(92);
 
 const fraction = (value) => Math.min(1, Math.max(0, Number(value) || 0));
 const time = (seconds) => {
@@ -77,6 +79,53 @@ function mirror(bands, colors, width, centerY, amplitude) {
         ctx.stroke();
     }
     ctx.restore();
+}
+
+/* OPSIS Spectrum: original promotional composition. Existing host owns audio and cadence. */
+function drawSpectrumPromotional(ctx,x,y,w,h,frequency,colors,brand,levels,reducedMotion,now) {
+    if (![x,y,w,h].every(Number.isFinite) || w < 8 || h < 8) return false;
+    const palette=Array.isArray(colors)&&colors.length===4&&colors.every(v=>/^#[0-9a-f]{6}$/i.test(v))?colors:['#173c78','#35cbf9','#c651ed','#dfefff'];
+    const n=92, cx=x+w/2, cy=y+h/2, base=Math.min(w,h);
+    const fit=Math.min(h*.68,w*.28), logoSize=fit*.86;
+    const grad=ctx.createLinearGradient(x,0,x+w,0);
+    palette.forEach((v,i)=>grad.addColorStop(i/3,v));
+    const source=frequency instanceof Uint8Array?frequency:new Uint8Array(0);
+    const stamp=Number.isFinite(now)?now:0;
+    const phase=reducedMotion?0:(stamp%24000)/24000*Math.PI*2;
+    ctx.save();
+    try {
+        ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+        ctx.fillStyle=grad;
+        const pitch=w*.94/n, bar=Math.max(.6,pitch*.54);
+        for(let j=0;j<n;j++){
+            const f=j/(n-1),lo=Math.floor(source.length*(Math.exp(3*j/n)-1)/(Math.exp(3)-1));
+            const hi=Math.max(lo+1,Math.floor(source.length*(Math.exp(3*(j+1)/n)-1)/(Math.exp(3)-1)));
+            let sum=0,count=0;
+            for(let k=lo;k<Math.min(source.length,hi);k++){sum+=source[k];count++;}
+            const target=reducedMotion?0:(count?sum/(255*count):0);
+            const previous=levels[j]||0;
+            const value=reducedMotion?0:previous+(target-previous)*(target>previous?.48:.16);
+            levels[j]=value;
+            const envelope=.24+.76*Math.pow(Math.sin(Math.PI*f),.62);
+            const reach=Math.max(.7,h*(.018+.35*envelope*Math.pow(value,.78)));
+            const bx=x+w*.03+(j+.5)*pitch;
+            ctx.beginPath();ctx.roundRect(bx-bar/2,cy-reach,bar,reach*2,bar/2);ctx.fill();
+        }
+        ctx.lineWidth=Math.max(.65,base*.0032);ctx.lineCap='round';
+        for(let i=0;i<3;i++){
+            const radius=fit*(.55+i*.088), start=phase*(i%2?-1:1)+i*2.1;
+            ctx.strokeStyle=palette[(i+1)%4];ctx.globalAlpha=.54-i*.09;
+            ctx.beginPath();ctx.arc(cx,cy,radius,start,start+Math.PI*1.72);ctx.stroke();
+        }
+        ctx.globalAlpha=1;
+        if(brand?.complete&&brand.naturalWidth>0&&brand.naturalHeight>0){
+            const scale=Math.min(logoSize/brand.naturalWidth,logoSize/brand.naturalHeight);
+            const bw=brand.naturalWidth*scale,bh=brand.naturalHeight*scale;
+            ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+            ctx.drawImage(brand,cx-bw/2,cy-bh/2,bw,bh);
+        }
+        return true;
+    } finally {ctx.restore();}
 }
 
 function drawCover(cover, x, y, radius, round) {
@@ -235,6 +284,7 @@ function paint(frame) {
 
     if (typeof cfg === 'undefined' || !cfg.mode || cfg.mode === 'Application' ||
         (typeof isPaused !== 'undefined' && isPaused)) {
+        if (promotionalActive) promotionalLevels.fill(0);
         canvas.style.visibility = 'hidden';
         return true;
     }
@@ -244,7 +294,17 @@ function paint(frame) {
     const hasDetails = Boolean(frame.title?.trim() || frame.artist?.trim() || frame.album?.trim() || frame.subtitle?.trim() || frame.albumArtist?.trim() || frame.source || frame.trackNumber > 0 || frame.genres?.length || frame.duration > 0);
     const hasHeader = hasDetails || Boolean(artwork);
     const suite = frame.preset && window.opsisSuiteVisualizer;
-    const round = suite ? frame.preset === 'circular' || frame.preset === 'none' : !frame.bars;
+    const promotional = frame.preset === 'spectrumPromotional';
+    if (promotional !== promotionalActive) {
+        promotionalLevels.fill(0);
+        suite?.reset();
+        promotionalActive = promotional;
+    }
+    if (promotional && !promotionalBrand && typeof opsisSpectrumBrandUri === 'string' && opsisSpectrumBrandUri) {
+        promotionalBrand = new Image();
+        promotionalBrand.src = opsisSpectrumBrandUri;
+    }
+    const round = !promotional && (suite ? frame.preset === 'circular' || frame.preset === 'none' : !frame.bars);
     const logicalWidth = !round || hasDetails ? baseWidth : baseHeight;
     const logicalHeight = round && hasDetails ? baseHeight + 94 : suite ? baseHeight + 52 : baseHeight;
     const margin = 12 * scale;
@@ -320,6 +380,10 @@ function paint(frame) {
                 if (left?.length === 256 && right?.length === 256) stereo = [left, right];
             }
         }
+        if (promotional) {
+            drawSpectrumPromotional(ctx,x,y,w,h,frequency,colors,promotionalBrand,promotionalLevels,frame.reducedMotion,performance.now());
+            return;
+        }
         suite.setFeedbackAllowed(!frame.reducedMotion && !frame.preview);
         suite.draw(frame.preset, ctx, x, y, w, h, frequency, waveform, colors, stereo);
     }
@@ -327,7 +391,7 @@ function paint(frame) {
         const headerHeight = hasHeader ? Math.min(104, height * .59) : 0;
         if (hasHeader) glassPanel(3, 3, width - 6, headerHeight - 6);
         const spectrumHeight = height - headerHeight;
-        if (suite) drawSuite(7, headerHeight + 3, width - 14, spectrumHeight - 6);
+        if (suite || promotional) drawSuite(7, headerHeight + 3, width - 14, spectrumHeight - 6);
         else mirror(bands, colors, width, headerHeight + spectrumHeight * .5, Math.max(3, spectrumHeight / 2 - 9));
         const coverRadius = Math.min(26, headerHeight * .4);
         if (artwork) drawCover(artwork, hasDetails ? 17 + coverRadius : width / 2, headerHeight / 2, coverRadius, false);
@@ -355,6 +419,8 @@ window.opsisMusicPainter = {
     paint,
     remove() {
         window.opsisSuiteVisualizer?.reset();
+        promotionalLevels.fill(0);
+        promotionalBrand = null;
         canvas.remove();
         delete window.opsisMusicPainter;
     }

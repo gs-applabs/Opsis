@@ -271,15 +271,14 @@ vec3 scene(vec2 p,vec2 u,float t){
         'Studio Forest': { file: 'forest', kind: 'forest', grade: 'vec3(1.03,.98,.91)' },
         'Studio Cedar': { file: 'cedar', kind: 'forest', grade: 'vec3(.96,1.,1.02)' },
         'Studio Neon': { file: 'city', kind: 'city', grade: 'vec3(.99,1.02,1.10)' },
-        'Studio Alpine': { file: 'alpine', kind: 'lake', grade: 'vec3(1.02,1.02,1.0)', shoreline: '.266' },
-        'Studio Fjord': { file: 'fjord', kind: 'lake', grade: 'vec3(.99,1.02,1.04)', shoreline: '.214' },
+        'Studio Alpine': { file: 'alpine', kind: 'lake', grade: 'vec3(1.02,1.02,1.0)', shoreline: '.266', waterLimit: '.225' },
+        'Studio Fjord': { file: 'fjord', kind: 'lake', grade: 'vec3(.99,1.02,1.04)', shoreline: '.214', waterLimit: '.185' },
         'Studio Reef': { file: 'reef', kind: 'reef', grade: 'vec3(1.02,1.,1.04)' }
     };
     const plateShaders = {
         forest: `
- float drift=sin(t*.072);
- vec2 sway=vec2((.0012+.0020*(1.-uv.y))*drift, .001*sin(t*.053));
- vec3 c=samplePlate(uv,sway);
+ // Static photograph: atmospheric layers move; terrain and trees are not a deformable mesh.
+ vec3 c=samplePlate(uv,vec2(0.));
  float hollow=band(uv.y-.49-.039*sin(p.x*3.7),.091)*smoothstep(.21,.44,uv.y);
  float haze=bank(vec2(p.x*.73,uv.y*.75),t*.76,9.82);
  c=mix(c,vec3(.82,.75,.65),hollow*haze*.21);
@@ -293,7 +292,7 @@ vec3 scene(vec2 p,vec2 u,float t){
  return c;
 `,
         city: `
- vec3 c=samplePlate(uv,vec2(.0014*sin(t*.067),0.));
+ vec3 c=samplePlate(uv,vec2(0.));
  float blue=smoothstep(.08,.22,c.b-c.r);
  float skyline=smoothstep(.49,.81,uv.y)*blue;
  float stream=bank(vec2(p.x*.88,uv.y-.48),t*.74,4.62);
@@ -306,11 +305,13 @@ vec3 scene(vec2 p,vec2 u,float t){
  return c;
 `,
         lake: `
- float mask=1.-smoothstep(shoreline-.020,shoreline+.013,uv.y);
- float perspective=(.08+pow(max(0.,shoreline+.022-uv.y),.72));
+ // Mask in source-plate coordinates, including cover/crop at every aspect ratio.
+ float plateY=plateUV(uv).y;
+ float mask=1.-smoothstep(waterLimit-.035,waterLimit-.010,plateY);
+ float perspective=(.08+pow(max(0.,waterLimit-plateY),.72));
  float ripple=sin(uv.y*267.+p.x*12.-t*1.9)+.54*sin(uv.y*443.-p.x*19.+t*1.30);
- vec2 offset=vec2(.0012*sin(t*.068)+ripple*mask*perspective*.009,
-   sin(uv.y*178.+p.x*9.-t*1.3)*mask*.003);
+ vec2 offset=mask*vec2(ripple*perspective*.009,
+   sin(uv.y*178.+p.x*9.-t*1.3)*.003);
  vec3 c=samplePlate(uv,offset);
  float sparkle=pow(max(0.,ripple*.62),10.)*band(p.x-.22,.28);
  c+=vec3(.12,.19,.22)*mask*sparkle*.23;
@@ -325,8 +326,8 @@ vec3 scene(vec2 p,vec2 u,float t){
  return c;
 `,
         reef: `
- float swell=sin(uv.y*15.+p.x*4.-t*.41);
- vec3 c=samplePlate(uv,vec2(.0014*swell,.0007*sin(p.x*17.+t*.27)));
+ // Reef rocks/coral never undergo screen-space refraction. Animate light and fish instead.
+ vec3 c=samplePlate(uv,vec2(0.));
  float openWater=smoothstep(.030,.17,c.b-c.r)*smoothstep(.22,.50,uv.y);
  vec2 lens=p*vec2(13.,9.)+vec2(-t*.17,t*.09);
  float caustics=pow(max(0.,sin(lens.x+1.8*sin(lens.y))+sin(lens.y*1.6)),5.)*.01;
@@ -353,14 +354,16 @@ vec3 scene(vec2 p,vec2 u,float t){
 uniform sampler2D photo;
 uniform float photoAspect;
 uniform float photoReady;
-vec3 samplePlate(vec2 uv,vec2 delta){
+vec2 plateUV(vec2 uv){
  float display=resolution.x/resolution.y;
  vec2 cover=vec2(min(1.,display/photoAspect),min(1.,photoAspect/display));
- vec2 q=.5+(uv-.5)*cover*.985+delta;
- return texture2D(photo,q).rgb*${plate.grade};
+ return .5+(uv-.5)*cover*.985;
+}
+vec3 samplePlate(vec2 uv,vec2 delta){
+ return texture2D(photo,plateUV(uv)+delta).rgb*${plate.grade};
 }
 vec3 photoScene(vec2 p,vec2 uv,float t){
- ${plate.shoreline ? `const float shoreline=${plate.shoreline};` : ''}
+ ${plate.shoreline ? `const float shoreline=${plate.shoreline}; const float waterLimit=${plate.waterLimit};` : ''}
  ${plateShaders[plate.kind]}
 }
 `;
@@ -376,7 +379,7 @@ void main(){
  // Bounded camera drift and local optical displacement. This is screen-space
  // interaction, not geometry/depth reconstruction. Neutral weight is exact.
  vec2 focus=pointerMotion.xy;
- float weight=${layeredPointerScenes.has(id) ? '0.' : 'pointerMotion.z'};
+ float weight=${layeredPointerScenes.has(id) || plates[id] ? '0.' : 'pointerMotion.z'};
  vec2 delta=uv-focus;
  float influence=exp(-dot(delta,delta)*24.);
  uv=clamp(uv+(focus-.5)*(.050*weight)-delta*(.075*influence*weight),vec2(0.),vec2(1.));

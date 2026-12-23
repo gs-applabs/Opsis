@@ -6,7 +6,7 @@ internal enum VisualPreset
     Spiral, BatteryBars, PlasmaBlobs, Fireworks, Ribbon, Kaleidoscope, Rain, PulseRings,
     GridWave, Vortex, Sunburst, Bubbles,
     Waterfall, FrequencyTerrain, StereoConstellation, AuroraRibbons, HarmonicLattice, CinematicOrbit,
-    CymaticPlate, SpectralPrism, Ferrofluid, SonicMechanism
+    CymaticPlate, SpectralPrism, Ferrofluid, SonicMechanism, SpectrumPromotional
 }
 
 internal static class VisualPresets
@@ -33,7 +33,8 @@ internal static class VisualPresets
         (VisualPreset.CymaticPlate, "Cymatic Plate", "cymaticPlate"),
         (VisualPreset.SpectralPrism, "Spectral Prism", "spectralPrism"),
         (VisualPreset.Ferrofluid, "Ferrofluid", "ferrofluid"),
-        (VisualPreset.SonicMechanism, "Sonic Mechanism", "sonicMechanism")
+        (VisualPreset.SonicMechanism, "Sonic Mechanism", "sonicMechanism"),
+        (VisualPreset.SpectrumPromotional, "Spectrum Promotional", "spectrumPromotional")
     ];
     public static string ModeOf(VisualPreset preset) => All.FirstOrDefault(item => item.Preset == preset).Mode ?? "circular";
 }
@@ -135,6 +136,7 @@ internal sealed record MusicOverlaySettings(
         VisualPreset.SpectralPrism => ["#111d36", "#358bb8", "#c77ae8", "#fff1c8"],
         VisualPreset.Ferrofluid => ["#111921", "#354c59", "#90c4d2", "#f8e9ba"],
         VisualPreset.SonicMechanism => ["#161b23", "#7e6345", "#c9a46c", "#b4d8e6"],
+        VisualPreset.SpectrumPromotional => ["#173c78", "#35cbf9", "#c651ed", "#dfefff"],
         _ => DefaultColors
     };
 
