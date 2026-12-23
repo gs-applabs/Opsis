@@ -12,6 +12,7 @@ param(
     [Parameter(Mandatory)][string]$PreviousSetup,
     [Parameter(Mandatory)][string]$PreviousVersion,
     [Parameter(Mandatory)][string]$EvidenceDirectory,
+    [switch]$RequireCoreVideos,
     [ValidatePattern('^\d+\.\d+\.\d+\.\d+$')][string]$CandidateVersion = '3.0.0.3600',
     [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedIntroSha256 = '35a74f4e3752d8f899742c9ca7f6e726770a3d09953492f10ac9eb125f69e539'
 )
@@ -221,6 +222,12 @@ try {
     foreach ($name in $payload.Keys) {
         if ($after[$name] -ne $payload[$name]) { throw "Upgraded file differs from the candidate publish output: $name" }
     }
+    if ($RequireCoreVideos) {
+        python tools/wallpaper/stage-core-videos.py --publish $target --ledger 'docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json'
+        if ($LASTEXITCODE -ne 0) { throw 'Upgraded core video bytes differ from approved media' }
+        dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --verify-builtin-video-gallery $target
+        if ($LASTEXITCODE -ne 0) { throw 'Upgraded gallery cannot discover core videos' }
+    }
     $previousOnly = @($installed.Keys | Where-Object { !$payload.ContainsKey($_) -and $_ -notmatch '^(unins|vm-user)' -and $_ -ne 'Opsis.scr' } | Sort-Object)
     if ($after['vm-user-preserve.txt'] -ne $installed['vm-user-preserve.txt']) { throw 'Unowned installed file altered' }
     if (Get-ChildItem -LiteralPath $target -Recurse -File -Filter 'OpsisContainers.*') { throw 'Obsolete engine present after upgrade' }
@@ -259,8 +266,27 @@ try {
     if ($unexpectedLocal.Count -gt 0) { throw "Unexpected local files after uninstall: $(($unexpectedLocal | Select-Object -First 10) -join '; ')" }
     if ((Get-FileHash -LiteralPath (Join-Path $target 'vm-user-preserve.txt') -Algorithm SHA256).Hash -ne $installed['vm-user-preserve.txt']) { throw 'Uninstall altered an unowned file' }
 
+    if ($RequireCoreVideos) {
+        if (Get-ChildItem -LiteralPath (Join-Path $target 'wallpapers/builtin-video') -Recurse -File -ErrorAction SilentlyContinue) { throw 'Uninstall left owned built-in videos' }
+        $target = Join-Path $env:RUNNER_TEMP "Opsis-matrix-$tag-core-fresh"
+        if (Test-Path -LiteralPath $target) { throw 'Fresh candidate target already exists' }
+        $null = Invoke-Setup $CandidateSetup '04-fresh-core-install' '/TASKS=""' $true
+        if ((Get-ItemProperty -LiteralPath $key).DisplayVersion -ne $version) { throw 'Fresh candidate identity mismatch' }
+        python tools/wallpaper/stage-core-videos.py --publish $target --ledger 'docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json'
+        if ($LASTEXITCODE -ne 0) { throw 'Fresh installation lacks exact built-in video payload' }
+        dotnet run --project tests/Opsis.ExperienceSmoke/Opsis.ExperienceSmoke.csproj -c Release -- --verify-builtin-video-gallery $target
+        if ($LASTEXITCODE -ne 0) { throw 'Fresh installation gallery cannot discover core videos' }
+        if (Test-Path (Join-Path $target 'wallpapers/packs/opsis-100')) { throw 'Fresh core build unexpectedly installs a legacy addon pack' }
+        Get-Content -LiteralPath (Join-Path $target 'wallpapers/builtin-video/inventory.json') -Raw | Set-Content -LiteralPath (Join-Path $evidence 'fresh-core-video-inventory.json') -Encoding utf8
+        $uninstaller = @(Get-ChildItem -LiteralPath $target -Filter 'unins*.exe')
+        if ($uninstaller.Count -ne 1) { throw 'Fresh core install must have one uninstaller' }
+        $p = Start-Process -FilePath $uninstaller[0].FullName -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru
+        if (!$p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force; throw 'Fresh core uninstall timeout' }
+        if ($p.ExitCode -ne 0 -or (Test-Path -LiteralPath $key) -or (Get-ChildItem -LiteralPath (Join-Path $target 'wallpapers/builtin-video') -Recurse -File -ErrorAction SilentlyContinue)) { throw 'Fresh core uninstall incomplete' }
+    }
     [ordered]@{
         passed = $true; previousVersion = $PreviousVersion; candidateVersion = $version
+        builtInVideos = $(if ($RequireCoreVideos) {'fresh and upgrade verified'} else {'not in test scope'})
         previousSetupSha256 = (Get-FileHash -LiteralPath $PreviousSetup -Algorithm SHA256).Hash.ToLowerInvariant()
         candidateSetupSha256 = (Get-FileHash -LiteralPath $CandidateSetup -Algorithm SHA256).Hash.ToLowerInvariant()
         injectedFailure = $lockName; restoredFiles = $restored; rollback = 'pass'; killedSetupRecovery = 'pass'; recoveredFiles = $recoveredFiles; recoveredNewFilesRemoved = $recoveredRemoved; explorerDll = $(if ($payload.ContainsKey('OpsisExplorer.dll')) { $payload['OpsisExplorer.dll'].ToLowerInvariant() } else { 'classic-menu build: not shipped' }); upgrade = 'pass'; settings = 'pass'; intro = 'pass'; uninstall = 'pass'

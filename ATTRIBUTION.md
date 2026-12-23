@@ -38,3 +38,8 @@ The following external sources are used in, or selected for, the development rev
 | Gray Wolf | [vinish.dev](https://vinish.dev/free-3d-models/wolves-and-foxes) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Candidate; gait/path review pending |
 
 Powered by Poly Haven. See https://polyhaven.com/license. Individual source author names where supplied by providers must be retained in final pack receipts. Original scene composition, lighting, path logic and effects are by GS App Labs.
+
+
+## Seasonal R5 — built-in installer review payload
+
+Six owner-approved R5 reconstructions (Autumn, Carnival, Easter, Spring, Summer and Winter Spectrum) are recovered byte-for-byte from historical release `wallpapers-addon-v1.4.6` ([run 51290138147](https://github.com/gs-applabs/Opsis/actions/runs/51290138147)). The candidate main installer stages only those exact six videos; posters derive from the first frame; local playback wrappers and bilingual metadata are newly authored. Original source-asset creator/license and commercial distribution review remains pending; not production release authorization. No excluded Christmas/Heywood or unapproved review draft is included by this change. See `wallpapers/builtin-video/inventory.json` in the candidate payload for exact media and poster hashes.

@@ -124,8 +124,9 @@ public sealed partial class MainWindow
         AddTile(library, "Waves", StudioText("Waves", "Κύματα"), StudioText("Audio-reactive ribbons", "Κορδέλες που αντιδρούν στον ήχο"), null);
         AddTile(library, "Particles", StudioText("Particles", "Σωματίδια"), StudioText("Floating particles", "Αιωρούμενα σωματίδια"), null);
         page.Controls.Add(library);
-        AddSection(page, StudioText("All wallpapers — Standard, Weather and add-ons", "Όλα τα φόντα — Βασική συλλογή, Καιρός και πρόσθετα"));
-        AddText(page, StudioText("Pack folders: ", "Φάκελοι πακέτου: ") + packReport.PackFolders +
+        AddSection(page, StudioText("All wallpapers — Built-in, Weather and library", "Όλα τα φόντα — Ενσωματωμένα, Καιρός και βιβλιοθήκη"));
+        AddText(page, StudioText("Built-in videos: ", "Ενσωματωμένα βίντεο: ") + packReport.BuiltInVideoScenes +
+            StudioText(" · Legacy pack folders: ", " · Φάκελοι παλαιών πακέτων: ") + packReport.PackFolders +
             StudioText(" · Recognized web scenes: ", " · Αναγνωρισμένες web σκηνές: ") + packReport.RecognizedPackScenes +
             (packReport.ScanLimited ? StudioText(" · Scan limit reached", " · Όριο σάρωσης") : "") +
             Environment.NewLine + StudioText("Installed version and transaction receipt are not verified by this scan.",

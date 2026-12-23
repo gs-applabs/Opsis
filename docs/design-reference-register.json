@@ -5729,6 +5729,57 @@
       "validation": "Source tests for duplicate controls, old values, hardware tiers, battery, reduced motion and unavailable WebGL. Native Windows and mixed-DPI verification pending.",
       "limitations": "This pass reconciles confirmed wallpaper duplicates only. App-wide setting inventory, actual physical GPU and visual certification still pending. No new rendering backend.",
       "assetRights": "Existing controls, engine and assets only."
+    },
+    {
+      "id": "R5-OPS-CORE-VIDEO-INSTALLER-FIRST-20261223",
+      "kind": "design",
+      "target": "All owner-approved video wallpapers as default main installer content; first six Seasonal R5",
+      "paths": [
+        "tools/wallpaper/stage-core-videos.py",
+        "tools/wallpaper/test_stage_core_videos.py",
+        "tools/wallpaper/Get-ApprovedSeasonalR5.ps1",
+        "src/Services/WallpaperGalleryCatalog.cs",
+        "src/UI/MainWindow.WallpaperGallery.cs",
+        "installer/build.ps1",
+        "installer.iss",
+        ".github/workflows/3750-installer-upgrade.yml",
+        "tests/integration/Test-InstallerUpgradeMatrix.ps1",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "ATTRIBUTION.md",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51290138147",
+          "type": "Actual recovered artifact: six exact approved videos, 21600 decoded frames",
+          "version": "a43d4a1f3cc1ddb123662b78018899d42210aa7d"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/ac606b3b5aea74f3f7d0db48613385e5bad72173/docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json",
+          "type": "Owner-approved six exact R5 hashes",
+          "version": "ac606b3b5aea74f3f7d0db48613385e5bad72173"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/ac606b3b5aea74f3f7d0db48613385e5bad72173/installer.iss",
+          "type": "Existing main installer copies full publish tree",
+          "version": "ac606b3b5aea74f3f7d0db48613385e5bad72173"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/ac606b3b5aea74f3f7d0db48613385e5bad72173/src/Services/WallpaperGalleryCatalog.cs",
+          "type": "Existing gallery ownership, catalog and duplicate rules",
+          "version": "ac606b3b5aea74f3f7d0db48613385e5bad72173"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/ac606b3b5aea74f3f7d0db48613385e5bad72173/docs/WALLPAPER_API.md",
+          "type": "Existing local page lifecycle and host policy",
+          "version": "ac606b3b5aea74f3f7d0db48613385e5bad72173"
+        }
+      ],
+      "decisions": "Stage exact recovered videos and derived posters into main-owned wallpapers/builtin-video; reuse existing gallery and local looping Page host. Preserve original IDs and bilingual titles, expose Seasonal/Gaming/Cinematic categories, give core entries priority over legacy duplicates, never delete old user data. Main build uses verified developer cache or durable read-only historical release recovery. CI recovers exact media and tests fresh install, upgrade, catalog and uninstall. No end-user download, import or addon installer.",
+      "validation": "Prior recovery run 51290138147 succeeded: 6/6 SHA256, 21600/21600 VP9 frames. Downloaded exact ZIP and independently hashed all six files, 270540244 video bytes. Actual local stage generated 6 manifests, 6 local video pages, 6 WebP posters with unchanged media; verify-only passed. Python tests 10/10 temporary fixtures. Actual stage and tests exact blobs a74350fb6a3790d3a7d81016cfa94ae5f688d393 and c443e48486bd8a62046d6e8d0ce4ca4114756f8c. Local Chromium blocked navigation by administrator policy; no playback result claimed for new wrapper. Actual Windows fresh/upgrade discovery gates authored, pending exact new CI.",
+      "limitations": "First family only, not all Gaming/Cinematic media. Original upstream asset creator/license/commercial distribution review remains pending; not production release. Existing fixed video cannot be interactive; no optical-flow or AMD/4K certification. Other lightweight development ISCC callers may omit RequireCoreVideoPack; main build and active actual installer CI enforce it. Durable helper exact run pending. No new release or main promotion.",
+      "assetRights": "Exact owner-approved R5 reconstructions from historical own archive; original source asset rights remain unverified. First-frame derived posters and original new wrappers; no additional assets."
     }
   ]
 }

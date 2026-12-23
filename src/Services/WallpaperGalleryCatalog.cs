@@ -15,7 +15,7 @@ public static class WallpaperGalleryCatalog
 
     public static readonly string[] Categories = [
         "Abstract", "Nature", "Tech", "Space", "City / Night", "Minimal", "Weather",
-        "Neon", "Fantasy", "Greek Landmarks", "European Capitals", "Historical Cities"
+        "Neon", "Fantasy", "Greek Landmarks", "European Capitals", "Historical Cities", "Seasonal", "Gaming", "Cinematic"
     ];
 
     private static readonly Regex ValidId = new("^[a-z0-9][a-z0-9_-]{0,79}$",
@@ -45,6 +45,7 @@ public static class WallpaperGalleryCatalog
     public sealed record DiscoveryReport(IReadOnlyList<Entry> Entries, int PackFolders, int RecognizedPackScenes, bool ScanLimited)
     {
         public IReadOnlyList<string> AmbiguousIds { get; init; } = Array.Empty<string>();
+        public int BuiltInVideoScenes { get; init; }
     }
 
     public static IReadOnlyList<Entry> Discover(string? baseDirectory = null) => Inspect(baseDirectory).Entries;
@@ -59,7 +60,11 @@ public static class WallpaperGalleryCatalog
         if (!SafeExisting(wallpapers, true)) return new DiscoveryReport(Array.Empty<Entry>(), 0, 0, false);
         var roots = new List<string> { Path.Combine(wallpapers, "samples") };
         if (SafeExisting(packs, true)) roots.Add(Path.Combine(packs, "opsis-100"));
+        // Main installer owns this root, never the legacy add-on uninstaller.
+        var builtInRoot = Path.Combine(wallpapers, "builtin-video");
+        roots.Add(builtInRoot);
         var found = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+        var builtInIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var recognizedPack = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var ambiguous = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int packFolders = 0;
@@ -71,6 +76,7 @@ public static class WallpaperGalleryCatalog
             try
             {
                 bool installedPack = string.Equals(root, Path.Combine(packs, "opsis-100"), StringComparison.OrdinalIgnoreCase);
+                bool builtInVideo = string.Equals(root, builtInRoot, StringComparison.OrdinalIgnoreCase);
                 var directories = Directory.EnumerateDirectories(root).Take(1001).ToArray();
                 if (directories.Length > 1000) scanLimited = true;
                 if (installedPack) packFolders = Math.Min(1000, directories.Length);
@@ -90,6 +96,9 @@ public static class WallpaperGalleryCatalog
                             !string.Equals(manifest.Collection, "OPSIS 100 3D Wallpapers", StringComparison.OrdinalIgnoreCase) ||
                             !ValidId.IsMatch(manifest.WallpaperId ?? "")) continue;
                         string id = (manifest.WallpaperId ?? "").ToLowerInvariant();
+                        if (builtInVideo && (!string.Equals(Path.GetFileName(directory), id, StringComparison.OrdinalIgnoreCase) ||
+                            !SafeExisting(Path.Combine(directory, "wallpaper.webm"), false) ||
+                            new FileInfo(Path.Combine(directory, "wallpaper.webm")).Length <= 0)) continue;
                         if (id.StartsWith("eu-", StringComparison.Ordinal) ||
                             string.Equals(manifest.Category, "European Capitals", StringComparison.OrdinalIgnoreCase)) continue;
                         // Built-in Ancient Athens is never installed a second time as an addon.
@@ -120,6 +129,7 @@ public static class WallpaperGalleryCatalog
                 foreach (var (id, entry) in rootEntries)
                 {
                     if (installedPack) recognizedPack.Add(id);
+                    if (builtInVideo) builtInIds.Add(id);
                     // Retain intentional installed-over-sample priority, with the
                     // existing built-in Signature exception.
                     if (id == "opsis-glass-signature" && found.ContainsKey(id)) continue;
@@ -132,6 +142,6 @@ public static class WallpaperGalleryCatalog
         return new DiscoveryReport(found.Values.OrderBy(x => Array.IndexOf(Categories, x.Category))
             .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(x => x.Id, StringComparer.OrdinalIgnoreCase).ToList(), packFolders, recognizedPack.Count, scanLimited)
-        { AmbiguousIds = ambiguous.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray() };
+        { AmbiguousIds = ambiguous.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(), BuiltInVideoScenes = builtInIds.Count };
     }
 }

@@ -3,6 +3,24 @@ using MotionDesk.Services;
 using WallpaperSettings = MotionDesk.Widgets.WallpaperSettings;
 using WallpaperHostEngine = MotionDesk.Widgets.WallpaperHostEngine;
 
+if (args.Length == 2 && args[0] == "--verify-builtin-video-gallery")
+{
+    string installRoot = Path.GetFullPath(args[1]);
+    string videoRoot = Path.Combine(installRoot,"wallpapers","builtin-video");
+    var expected = new[]{"autumn","carnival","easter","spring","summer","winter"}.Select(x=>"opsis-review-reconstructed-"+x+"-spectrum").ToArray();
+    var report = WallpaperGalleryCatalog.Inspect(installRoot);
+    if (report.BuiltInVideoScenes != expected.Length) throw new InvalidOperationException("Built-in video scene count differs.");
+    foreach(string id in expected)
+    {
+        var entry=report.Entries.Single(x=>x.Id==id);
+        if (entry.Category!="Seasonal" || !string.Equals(entry.IndexPath,Path.Combine(videoRoot,id,"index.html"),StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(Path.Combine(videoRoot,id,"wallpaper.webm")) || !File.Exists(entry.PosterPath))
+            throw new InvalidOperationException("Missing installed core video "+id);
+    }
+    Console.WriteLine("PASS 6/6 built-in video gallery entries, stable IDs and local files");
+    return;
+}
+
 if(args.Length==2&&args[0]=="--quick-settings-review")
 {
     QuickSettingsEvidence.Export(args[1]);
@@ -3523,6 +3541,15 @@ try
     File.Delete(webpPoster);
     Check(WallpaperGalleryCatalog.Discover(catalogRoot).Single(x => x.Id == "animated-one").PosterPath == Path.Combine(manifestFixture, "poster.png"),
         "G20 U72 legacy PNG poster retained as fallback");
+    CreateCatalogFixture("wallpapers/builtin-video/animated-one", "animated-one");
+    var coreFixture = Path.Combine(catalogRoot,"wallpapers","builtin-video","animated-one");
+    Check(WallpaperGalleryCatalog.Inspect(catalogRoot).BuiltInVideoScenes == 0,
+        "Built-in video gallery refuses a missing media file");
+    File.WriteAllBytes(Path.Combine(coreFixture,"wallpaper.webm"),new byte[]{1,2,3});
+    var builtinReport = WallpaperGalleryCatalog.Inspect(catalogRoot);
+    Check(builtinReport.BuiltInVideoScenes == 1 && builtinReport.Entries.Single(x=>x.Id=="animated-one").IndexPath==Path.Combine(coreFixture,"index.html"),
+        "Main installer video wins over legacy duplicate without deleting legacy contents");
+    Check(File.Exists(manifestFixtureIndex),"Built-in video deduplication retains legacy page");
     Check(OpsisPluginPackageAudit.Classify("OpsisNewsCrawler.OpsisPlugin.dll",
               new Version(1, 0, 0, 0)) == "CompatibleABI",
         "known plugin identity matches Opsis pinned 1.0.0.0 ABI");

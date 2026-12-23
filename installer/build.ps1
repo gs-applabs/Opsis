@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory)] [string] $Compiler,
     [string] $CrawlerSetup,
+    [string] $BuiltInVideoSource,
     [string] $CrawlerSha256 = '4718cb73af484d9728e9dfe63a2d240fa1745858cad998c85fdcf660d3cf71e3'
 )
 $ErrorActionPreference = 'Stop'
@@ -25,6 +26,17 @@ if ($LASTEXITCODE -ne 0) { throw 'Opsis publish failed.' }
 # package any old external Containers engine, rather than silently ship it.
 $legacyContainers = @(Get-ChildItem -LiteralPath $destination -Recurse -File -Filter 'OpsisContainers.*')
 if ($legacyContainers.Count -gt 0) { throw 'Legacy OpsisContainers runtime artifact found in publish output. Use a clean publish directory.' }
+# The complete user-facing installer owns its video payload; no add-on download at install time.
+$temporarySource = !$BuiltInVideoSource
+if ($temporarySource) { $BuiltInVideoSource = Join-Path ([IO.Path]::GetTempPath()) ('opsis-built-in-' + [Guid]::NewGuid().ToString('N')) }
+try {
+    if ($temporarySource) { & (Join-Path $repo 'tools/wallpaper/Get-ApprovedSeasonalR5.ps1') -Destination $BuiltInVideoSource }
+    python (Join-Path $repo 'tools/wallpaper/stage-core-videos.py') --source $BuiltInVideoSource --publish $destination --ledger (Join-Path $repo 'docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json')
+    if ($LASTEXITCODE -ne 0) { throw 'Required built-in video payload failed verification.' }
+} finally {
+    if ($temporarySource -and (Test-Path -LiteralPath $BuiltInVideoSource)) { Remove-Item -LiteralPath $BuiltInVideoSource -Recurse -Force }
+}
+$arguments += '/DRequireCoreVideoPack'
 # Verify the approved intro (with audio) was included in the publish output.
 $introFile = Join-Path $destination 'assets/intro/intro.mp4'
 if (-not (Test-Path -LiteralPath $introFile -PathType Leaf)) { throw 'Approved OPSIS intro is missing from publish.' }

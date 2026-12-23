@@ -34,6 +34,29 @@
 #if !FileExists(PublishDir + "\coreclr.dll")
   #error Publish with --self-contained true: the installer no longer installs .NET
 #endif
+#ifdef RequireCoreVideoPack
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\inventory.json")
+  #error Required built-in video inventory missing.
+#endif
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-review-reconstructed-autumn-spectrum\wallpaper.webm")
+  #error Missing required built-in autumn wallpaper.
+#endif
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-review-reconstructed-carnival-spectrum\wallpaper.webm")
+  #error Missing required built-in carnival wallpaper.
+#endif
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-review-reconstructed-easter-spectrum\wallpaper.webm")
+  #error Missing required built-in easter wallpaper.
+#endif
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-review-reconstructed-spring-spectrum\wallpaper.webm")
+  #error Missing required built-in spring wallpaper.
+#endif
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-review-reconstructed-summer-spectrum\wallpaper.webm")
+  #error Missing required built-in summer wallpaper.
+#endif
+#if !FileExists(PublishDir + "\wallpapers\builtin-video\opsis-review-reconstructed-winter-spectrum\wallpaper.webm")
+  #error Missing required built-in winter wallpaper.
+#endif
+#endif
 [Setup]
 AppId={{{#OpsisAppId}}
 AppName={#MyAppName}

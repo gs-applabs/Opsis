@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   upgrade:
     strategy:
@@ -34,14 +35,32 @@ jobs:
           $p = Start-Process $file -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $dir + '"') -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'Inno install failed' }
           [IO.File]::AppendAllText($env:GITHUB_ENV, "ISCC_EXE=$(Join-Path $dir 'ISCC.exe')" + [Environment]::NewLine, (New-Object Text.UTF8Encoding($false)))
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Core video staging regression tests
+        run: |
+          python -m unittest discover -s tools/wallpaper -p test_stage_core_videos.py -v
+          if ($LASTEXITCODE -ne 0) { throw 'Core video staging regression' }
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'FFmpeg tool installation failed' }
+          }
+      - name: Recover pinned built-in videos on build runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          & tools/wallpaper/Get-ApprovedSeasonalR5.ps1 -Destination (Join-Path $env:RUNNER_TEMP 'seasonal-r5-approved')
       - name: Compile exact 3800 candidate
         run: |
           if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Wrong candidate source' }
           dotnet publish Opsis.csproj -c Release -r win-x64 --self-contained true -o publish -m:1
           if ($LASTEXITCODE -ne 0) { throw 'Candidate publish failed' }
+          python tools/wallpaper/stage-core-videos.py --source (Join-Path $env:RUNNER_TEMP 'seasonal-r5-approved') --publish publish --ledger 'docs/history/r41-merge-03/maintenance-3620-3645/docs/OPSIS-APPROVED-SEASONAL-R5.json'
+          if ($LASTEXITCODE -ne 0) { throw 'Built-in media staging failed' }
           & installer/explorer/Build-Explorer.ps1 -OutputDirectory publish
           if (!(Test-Path publish/OpsisExplorer.dll)) { throw 'Native Explorer extension missing' }
-          & $env:ISCC_EXE installer.iss
+          & $env:ISCC_EXE /DRequireCoreVideoPack installer.iss
           if ($LASTEXITCODE -ne 0) { throw 'Candidate compile failed' }
           if (!(Test-Path Output/OpsisSetup-3.6.0.3800.exe)) { throw 'Wrong candidate installer' }
           New-Item -ItemType Directory -Force Output/upgrade-evidence | Out-Null
@@ -79,7 +98,7 @@ jobs:
           if ($introSource -notmatch '^[a-fA-F0-9]{64}$') { throw 'Missing approved intro SHA256' }
           if ((Get-FileHash tools/intro/r5/intro.mp4 -Algorithm SHA256).Hash -ne $introSource) { throw 'Authored intro master differs from approved digest' }
           if ((Get-FileHash publish/assets/intro/intro.mp4 -Algorithm SHA256).Hash -ne $introSource) { throw 'Published intro differs from exact source' }
-          & tests/integration/Test-InstallerUpgradeMatrix.ps1 -CandidateSetup $candidate -PublishDirectory publish -PreviousSetup $baseline -PreviousVersion '3.0.0.3600' -CandidateVersion '3.6.0.3800' -ExpectedIntroSha256 $introSource -EvidenceDirectory Output/upgrade-evidence
+          & tests/integration/Test-InstallerUpgradeMatrix.ps1 -CandidateSetup $candidate -PublishDirectory publish -PreviousSetup $baseline -PreviousVersion '3.0.0.3600' -CandidateVersion '3.6.0.3800' -ExpectedIntroSha256 $introSource -EvidenceDirectory Output/upgrade-evidence -RequireCoreVideos
           $r = Get-Content Output/upgrade-evidence/matrix-3.0.0.3600.json -Raw | ConvertFrom-Json
           if ((Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash.ToLowerInvariant() -ne $candidateHash -or $r.candidateSetupSha256 -ne $candidateHash) { throw 'Candidate installer bytes changed or matrix identity differs' }
           if (!$r.passed -or $r.rollback -ne 'pass' -or $r.killedSetupRecovery -ne 'pass' -or $r.upgrade -ne 'pass' -or $r.settings -ne 'pass' -or $r.uninstall -ne 'pass') { throw 'Upgrade evidence incomplete' }

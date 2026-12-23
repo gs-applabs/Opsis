@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Stage exact approved videos into the main OPSIS publish payload, never the legacy add-on."""
+import argparse
+import hashlib
+import json
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+NAMES = {'autumn': ('Autumn Spectrum', 'Φθινόπωρο Spectrum'),
+         'carnival': ('Carnival Spectrum', 'Απόκριες Spectrum'),
+         'easter': ('Easter Spectrum', 'Πάσχα Spectrum'),
+         'spring': ('Spring Spectrum', 'Άνοιξη Spectrum'),
+         'summer': ('Summer Spectrum', 'Καλοκαίρι Spectrum'),
+         'winter': ('Winter Spectrum', 'Χειμώνας Spectrum')}
+PREFIX = 'opsis-review-reconstructed-'
+PAGE = '''<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src 'self'; img-src 'self'; style-src 'unsafe-inline'">
+<title>OPSIS Spectrum</title><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10151d}video{display:block;width:100%;height:100%;object-fit:cover}</style></head>
+<body><video autoplay muted loop playsinline preload="auto" poster="poster.webp" src="wallpaper.webm"></video></body></html>
+'''
+
+def sha(path):
+    with path.open('rb') as f:
+        return hashlib.file_digest(f, 'sha256').hexdigest()
+
+def pins(ledger):
+    rows = json.loads(ledger.read_text(encoding='utf-8-sig'))['videos']
+    result = {x['scene']: x['sha256'] for x in rows}
+    if len(rows) != len(NAMES) or set(result) != set(NAMES) or any(len(x)!=64 or any(c not in '0123456789abcdef' for c in x) for x in result.values()):
+        raise ValueError('Invalid approved Seasonal R5 ledger')
+    return result
+
+def id_for(scene):
+    return PREFIX + scene + '-spectrum'
+
+def poster(src, dest):
+    subprocess.run(['ffmpeg','-v','error','-nostdin','-ss','0','-i',str(src),'-frames:v','1','-vf','scale=640:360','-c:v','libwebp','-quality','90','-y',str(dest)],check=True,timeout=60)
+
+def verify(publish, ledger):
+    expected = pins(ledger)
+    root = publish / 'wallpapers' / 'builtin-video'
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError('Unsafe or missing core video root')
+    receipt = json.loads((root/'inventory.json').read_text(encoding='utf-8'))
+    if receipt['scope'] != 'owner-approved-seasonal-r5-review-candidate' or {r['id'] for r in receipt['videos']} != {id_for(s) for s in expected} or len(receipt['videos']) != len(expected):
+        raise ValueError('Unexpected built-in video inventory')
+    if {p.name for p in root.iterdir()} != {'inventory.json'} | {id_for(s) for s in expected}:
+        raise ValueError('Unexpected files in the core video payload')
+    rows = {r['id']: r for r in receipt['videos']}
+    for scene, digest in expected.items():
+        folder=root/id_for(scene)
+        if folder.is_symlink() or {p.name for p in folder.iterdir()} != {'wallpaper.webm','poster.webp','index.html','opsis-wallpaper.json'} or any(p.is_symlink() for p in folder.iterdir()):
+            raise ValueError('Unexpected core wallpaper files: '+scene)
+        manifest=json.loads((folder/'opsis-wallpaper.json').read_text(encoding='utf-8'))
+        row=rows[id_for(scene)]
+        if row['sha256']!=digest or row['bytes']!=(folder/'wallpaper.webm').stat().st_size or row['posterSha256']!=sha(folder/'poster.webp'):
+            raise ValueError('Core video receipt mismatch: '+scene)
+        if manifest['WallpaperId']!=id_for(scene) or manifest['Category']!='Seasonal' or manifest['Collection']!='OPSIS 100 3D Wallpapers' or (folder/'index.html').read_text(encoding='utf-8')!=PAGE or not (folder/'poster.webp').stat().st_size or sha(folder/'wallpaper.webm')!=digest:
+            raise ValueError('Core wallpaper mismatch: '+scene)
+    return receipt
+
+def stage(source, publish, ledger, make_poster=poster):
+    expected = pins(ledger)
+    for scene,digest in expected.items():
+        path=source/(scene+'.webm')
+        if path.is_symlink() or not path.is_file() or sha(path)!=digest:
+            raise ValueError('Missing or modified approved media: '+scene)
+    parent=publish/'wallpapers'
+    parent.mkdir(parents=True,exist_ok=True)
+    destination=parent/'builtin-video'
+    if destination.exists():
+        return verify(publish,ledger) # Never overwrite an unknown existing directory.
+    with tempfile.TemporaryDirectory(prefix='.core-video-',dir=parent) as tmp:
+        root=Path(tmp)/'builtin-video';root.mkdir()
+        rows=[]
+        for scene,digest in expected.items():
+            folder=root/id_for(scene);folder.mkdir()
+            video=folder/'wallpaper.webm'
+            shutil.copyfile(source/(scene+'.webm'),video)
+            if sha(video)!=digest: raise ValueError('Copy hash mismatch: '+scene)
+            make_poster(video,folder/'poster.webp')
+            name,name_el=NAMES[scene]
+            manifest=dict(WallpaperId=id_for(scene),Name=name,NameEl=name_el,Category='Seasonal',Collection='OPSIS 100 3D Wallpapers',Description='Approved Seasonal R5 · Full HD / 60 FPS · local video',DescriptionEl='Εγκεκριμένο Seasonal R5 · Full HD / 60 FPS · τοπικό βίντεο',Properties=[])
+            (folder/'opsis-wallpaper.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+            (folder/'index.html').write_text(PAGE,encoding='utf-8')
+            rows.append(dict(id=id_for(scene),sha256=digest,bytes=video.stat().st_size,posterSha256=sha(folder/'poster.webp')))
+        receipt=dict(scope='owner-approved-seasonal-r5-review-candidate',sourceRun=51290138147,distributionRights='verification-pending',videos=rows)
+        (root/'inventory.json').write_text(json.dumps(receipt,indent=2)+'\n',encoding='utf-8')
+        root.rename(destination)
+    return verify(publish,ledger)
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--source',type=Path)
+    p.add_argument('--publish',type=Path,required=True)
+    p.add_argument('--ledger',type=Path,required=True)
+    args=p.parse_args()
+    result=stage(args.source,args.publish,args.ledger) if args.source else verify(args.publish,args.ledger)
+    print(json.dumps(result,indent=2))
+
+if __name__=='__main__': main()
