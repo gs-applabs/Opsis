@@ -2122,6 +2122,8 @@ internal static class Program
                     Verify(moduleGallery.Controls.Count==1 && modulePlacement.Visible &&
                         !string.IsNullOrWhiteSpace(modulePlacement.AccessibleDescription),
                         "R5 module uses same taskbar placement control as designer: "+locale);
+                    Verify(moduleVisual.Height>=moduleVisual.LogicalToDeviceUnits(220),
+                        "R5 taskbar diagram retains compact readable height: "+locale);
                     using(var taskbarModuleFrame=new Bitmap(moduleVisual.Width,moduleVisual.Height))
                     {
                         moduleVisual.DrawToBitmap(taskbarModuleFrame,new Rectangle(Point.Empty,taskbarModuleFrame.Size));

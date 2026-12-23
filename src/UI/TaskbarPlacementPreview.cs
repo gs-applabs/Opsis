@@ -96,12 +96,19 @@ internal sealed class TaskbarPlacementPreview : Control
             TextRenderer.DrawText(g,AccessibleDescription??"",UiTheme.FontBody,ClientRectangle,text,TextFormatFlags.WordBreak);return;
         }
         var flags=TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.WordBreak;
-        bool wide=Width>=600;
-        int textWidth=wide?Math.Max(210,Width*52/100-16):Math.Max(1,Width-16);
-        var textArea=new Rectangle(8,5,textWidth,wide?Math.Max(1,Height-54):48);
+        int pad=LogicalToDeviceUnits(8);
+        bool wide=Width>=LogicalToDeviceUnits(600);
+        int textWidth=wide?Math.Max(LogicalToDeviceUnits(210),Width*52/100-2*pad):Math.Max(1,Width-2*pad);
+        int legendMeasured=TextRenderer.MeasureText(Legend,UiTheme.FontBody,new Size(textWidth,int.MaxValue),
+            TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding).Height+pad;
+        int legendHeight=Math.Clamp(legendMeasured,1,Math.Max(1,Height/4));
+        int titleMeasured=TextRenderer.MeasureText(Describe(p),UiTheme.FontBody,new Size(textWidth,int.MaxValue),
+            TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding).Height+pad;
+        int titleHeight=wide?Math.Max(1,Height-legendHeight-2*pad):Math.Clamp(titleMeasured,1,Math.Max(1,Height/3));
+        var textArea=new Rectangle(pad,pad,textWidth,titleHeight);
         TextRenderer.DrawText(g,Describe(p),UiTheme.FontBody,textArea,text,flags);
-        var viewport=wide?new Rectangle(textWidth+22,8,Math.Max(1,Width-textWidth-32),Math.Max(1,Height-16)):
-            new Rectangle(10,57,Math.Max(1,Width-20),Math.Max(1,Height-102));
+        var viewport=wide?new Rectangle(textWidth+3*pad,pad,Math.Max(1,Width-textWidth-4*pad),Math.Max(1,Height-2*pad)):
+            new Rectangle(pad,titleHeight+2*pad,Math.Max(1,Width-2*pad),Math.Max(1,Height-titleHeight-legendHeight-3*pad));
         var screen=p.Input.Screen;
         float scale=Math.Min(viewport.Width/(float)screen.Width,viewport.Height/(float)screen.Height);
         var frame=new RectangleF(viewport.X+(viewport.Width-screen.Width*scale)/2,
@@ -129,7 +136,7 @@ internal sealed class TaskbarPlacementPreview : Control
         }
         if(!p.Requested.IsEmpty && p.Requested!=p.Resolved)Stroke(Map(p.Requested),text,DashStyle.Dash,2);
         g.Restore(old);Stroke(frame,outline);
-        TextRenderer.DrawText(g,Legend,UiTheme.FontBody,new Rectangle(8,Height-(wide?48:42),textWidth,wide?46:40),text,flags);
+        TextRenderer.DrawText(g,Legend,UiTheme.FontBody,new Rectangle(pad,Math.Max(0,Height-legendHeight),textWidth,legendHeight),text,flags);
     }
     protected override void Dispose(bool disposing)
     {

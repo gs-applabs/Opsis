@@ -51,6 +51,13 @@ namespace MotionDesk.UI
             string startStyle = "Spectrum Original";
             OpsisTaskbarDesigner.Profile? taskbarProfile = null;
             visual.Disposed += (_, _) => { widgetPreview?.Dispose(); widgetPreview = null; screensaverPreview?.Dispose(); screensaverPreview = null; };
+            void FitPreviewHeight()
+            {
+                bool placement=selected?.Id is "taskbar.designer" or "taskbar.animation" or "taskbar.opsis-replacement";
+                int minimum=visual.LogicalToDeviceUnits(placement?220:100);
+                int maximum=visual.LogicalToDeviceUnits(placement?300:260);
+                visual.Height=Math.Clamp(visual.Width/3+visual.LogicalToDeviceUnits(16),minimum,maximum);
+            }
             void SelectModule(OpsisModCore.ModuleDefinition? module)
             {
                 selected = module;
@@ -153,6 +160,7 @@ namespace MotionDesk.UI
                     screensaverUnavailable ? StudioText("Saved screensaver preview unavailable", "Μη διαθέσιμη προεπισκόπηση αποθηκευμένου προφίλ") : widgetPreview != null
                     ? StudioText("Native widget preview — sample data", "Εγγενής προεπισκόπηση widget — ενδεικτικά δεδομένα")
                     : StudioText("Effect diagram — not a live screenshot", "Διάγραμμα αλλαγής — όχι ζωντανό στιγμιότυπο");
+                FitPreviewHeight();
                 visual.AccessibleName = heading.Text;
                 visual.AccessibleDescription = taskbarGeometry != null ? TaskbarPlacementPreview.Describe(taskbarGeometry) : zoneLayout != null ? zoneCaption : heading.Text;
                 toggle.Enabled = module != null && OpsisFeatureSwitcher.CanSwitch(module.Id);
@@ -252,7 +260,7 @@ namespace MotionDesk.UI
                     }
                     search.Width = Math.Min(search.LogicalToDeviceUnits(300), Math.Max(1, filters.Width - search.Margin.Horizontal));
                     group.Width = Math.Min(group.LogicalToDeviceUnits(200), Math.Max(1, filters.Width - group.Margin.Horizontal));
-                    visual.Height = Math.Clamp(visual.Width / 3 + visual.LogicalToDeviceUnits(16), visual.LogicalToDeviceUnits(100), visual.LogicalToDeviceUnits(260));
+                    FitPreviewHeight();
                     heading.MaximumSize = new Size(room, 0);
                     countLabel.MaximumSize = new Size(room, 0);
                 }

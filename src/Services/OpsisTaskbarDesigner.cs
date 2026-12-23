@@ -287,6 +287,9 @@ public static class OpsisTaskbarDesigner
             length = Math.Min(length, Math.Max(Math.Min(available, 240), desired));
         }
         length = Math.Clamp(length, Math.Min(available, 100), available);
+        // Preserve the requested axis used by the runtime and collision resolver.
+        // Constrain the actual geometry, never the saved profile thickness.
+        thickness = Math.Min(thickness, length - 1);
         int offset = p.Alignment == "Center" || p.Floating || p.Segmented ? (available - length) / 2 : 0;
         int x = vertical ? (edge == "Left" ? area.Left + margin : area.Right - margin - thickness)
             : area.Left + margin + offset;

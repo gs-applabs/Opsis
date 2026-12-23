@@ -5456,6 +5456,15 @@ try
             (edge is "Left" or "Right" ? large.Height >= small.Height : large.Width >= small.Width),
             "detached adaptive bar respects work area at " + edge);
     }
+    foreach(var edge in new[]{"Top","Bottom","Left","Right"})
+    {
+        var constrained=new System.Drawing.Rectangle(0,0,240,240);
+        var profile=new OpsisTaskbarDesigner.Profile { Edge=edge,Floating=true,Thickness=112,LengthPercent=40,EdgeMargin=0 };
+        var geometry=OpsisTaskbarDesigner.CalculateBounds(profile,constrained,constrained,System.Drawing.Rectangle.Empty,0);
+        bool vertical=edge is "Left" or "Right";
+        Check(!geometry.IsEmpty && constrained.Contains(geometry) && (vertical?geometry.Height>geometry.Width:geometry.Width>geometry.Height) &&
+            profile.Thickness==112,"R5 compact FLOAT keeps selected axis and saved thickness: "+edge);
+    }
     Check(TaskbarViewProfiles.IsValid("TaskbarGlomLevel", 2) && !TaskbarViewProfiles.IsValid("TaskbarGlomLevel", 3) &&
         ExplorerViewProfiles.IsValid("ShowStatusBar", 0) && !ExplorerViewProfiles.IsValid("ShowStatusBar", 2),
         "native Explorer and Taskbar options validate without touching registry");
