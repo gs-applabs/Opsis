@@ -42,7 +42,19 @@ class RecoveryTests(unittest.TestCase):
             for version in (16,17):
                 (root/f'AC03-Rome-Tiber-V{version}-1080p60.webm').write_bytes(b'test')
             r = audit([root])
-            self.assertEqual({x['revision']: x['disposition'] for x in r['matches']}, {'V16': 'historical rejected', 'V17': 'pending visual review'})
+            self.assertEqual({x['revision']: x['disposition'] for x in r['matches']}, {'V16': 'historical rejected', 'V17': 'historical rejected'})
+    def test_approved_revision_search(self):
+        for name in ['AC03-Rome-Tiber-V21-1080p60.webm', 'OPSIS-AC03-V21/QA-water-comparison.jpg', 'OPSIS-AC03-V18/models.py', 'OPSIS-AC03-V19/patch.py', 'AC03-Rome-Tiber-V20-1080p60.webm']:
+            self.assertTrue(candidate(name), name)
+    def test_approved_label_is_not_byte_approval(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            with zipfile.ZipFile(root/'archive.zip', 'w') as z:
+                z.writestr('OPSIS-AC03-V21/AC03-Rome-Tiber-V21-1080p60.webm', b'not the original')
+            r = audit([root])
+            self.assertEqual(len(r['matches']), 1)
+            self.assertEqual(r['matches'][0]['revision'], 'V21')
+            self.assertEqual(r['matches'][0]['disposition'], 'approved revision; exact identity unverified')
     def test_corrupt_zip(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d)/'broken.zip'

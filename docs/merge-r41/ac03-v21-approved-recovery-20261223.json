@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "target": "Assassin's Creed AC03 Rome — The Living Tiber V21",
+  "supersedes": [
+    "docs/merge-r41/ac03-later-revision-recovery-20261223.json"
+  ],
+  "correction": "V17 was rejected after owner inspection; V21 is the previously approved visual revision. Earlier assumption that V17 was latest is superseded.",
+  "ownerApproval": {
+    "date": "2026-12-08",
+    "delivery": "AC03-Rome-Tiber-V21-1080p60.webm",
+    "quote": "εγκρινεται παμε στο επομενο",
+    "scope": "visual acceptance only; original file SHA-256 not recorded in recovered conversation. No approval inferred for different bytes or modified revisions."
+  },
+  "historicalPaths": [
+    "OPSIS-AC03-V18/AC03-Rome-Tiber-V18-1080p60.webm",
+    "OPSIS-AC03-V18/models.py",
+    "OPSIS-AC03-V18/render.py",
+    "OPSIS-AC03-V19/AC03-Rome-Tiber-V19-1080p60.webm",
+    "OPSIS-AC03-V19/patch.py",
+    "OPSIS-AC03-V19/QA-final-contact.jpg",
+    "OPSIS-AC03-V20/AC03-Rome-Tiber-V20-1080p60.webm",
+    "OPSIS-AC03-V21/AC03-Rome-Tiber-V21-1080p60.webm",
+    "OPSIS-AC03-V21/QA-water-comparison.jpg"
+  ],
+  "sourceRecovery": {
+    "pr": 61,
+    "prUrl": "https://github.com/gs-applabs/Opsis/pull/61",
+    "historicalCommit": "266641fe97fb98c1669ae7cc7c5b4737668857f4",
+    "prState": "open draft, not merged",
+    "activeTreeVerified": "529292a615716b9792891e5b831371c64d01eb69",
+    "existingSourceBlobs": [
+      [
+        "docs/wallpaper-water-discharge-reference.md",
+        "128718ba84de30f562166b7257ba16fc4b18313c"
+      ],
+      [
+        "tools/wallpaper/water_flow.py",
+        "d8f12a1f58b8b8a0d29b1ec51e6039cc5bbcbe0a"
+      ],
+      [
+        "tools/wallpaper/test_water_flow.py",
+        "b36775d28404f1373c8d19fbb50707629a3c907a"
+      ]
+    ],
+    "assessment": "Three exact Git blobs already present in active branch; no duplicate import. Shared offline analytic water-wheel prototype, references and tests only; not complete AC03 V21 renderer or video. No new water test execution or visual certification claimed."
+  },
+  "search": {
+    "libraryMatches": 0,
+    "exactArtifactNameMatches": 0,
+    "exactArtifactNames": [
+      "OPSIS-AC03-V21",
+      "AC03-Rome-Tiber-V21-1080p60.webm",
+      "opsis-ac03-v21",
+      "ac03-rome-tiber-v21",
+      "OPSIS-AC03-V20",
+      "QA-water-comparison"
+    ],
+    "orgCommitSearchMatches": 0,
+    "prComments": 0,
+    "prBranchRuns": 0,
+    "localScan": {
+      "filesSeen": 19,
+      "zipEntriesSeen": 2029,
+      "matches": 0,
+      "errors": 0
+    }
+  },
+  "tests": {
+    "passed": 9,
+    "total": 9,
+    "sourceBlob": "a028f85f7150bb7707464488fc2b8592c90b5920",
+    "testBlob": "9361b3a5721e7a5e7d29645e5cd4aeeae3712a52"
+  },
+  "limits": "Only historical text links remain for exact V21 video and production archive. No access to user's Windows disk; filename scans cannot establish exact identity or cover unknown names/deeper archives. No new render or installer admission. Existing eleven approved entries unchanged. The V21 visual approval means do not needlessly rerender if original can be authenticated; modified versions require new acceptance."
+}

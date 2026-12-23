@@ -9,8 +9,8 @@ import re
 import tempfile
 import zipfile
 
-MEDIA = re.compile(r'^ac03-rome(?:-tiber)?(?:-v(?:10|11|12|13|14|16|17))?[-_.].*\.(?:webm|mp4|png|jpg|webp)$', re.I)
-FOLDER = re.compile(r'^(?:opsis-)?ac03(?:-rome(?:-tiber)?)?(?:-v(?:10|11|12|13|14|16|17))?$', re.I)
+MEDIA = re.compile(r'^ac03-rome(?:-tiber)?(?:-v(?:10|11|12|13|14|16|17|18|19|20|21))?[-_.].*\.(?:webm|mp4|png|jpg|webp)$', re.I)
+FOLDER = re.compile(r'^(?:opsis-)?ac03(?:-rome(?:-tiber)?)?(?:-v(?:10|11|12|13|14|16|17|18|19|20|21))?$', re.I)
 MAX_MEMBER = 512 * 1024**2
 MAX_ARCHIVE_BUDGET = 2 * 1024**3
 MAX_ENTRIES = 100000
@@ -23,16 +23,16 @@ def candidate(name):
     if MEDIA.fullmatch(p.name):
         return True
     return any(FOLDER.fullmatch(re.sub(r'\.zip$', '', part, flags=re.I)) for part in p.parts[:-1]) and p.name.lower() in {
-        'render.py', 'wheel3d.py', 'qa-video.json', 'qa-contact.jpg', 'qa-v17-contact.jpg', 'master.png', 'scene.blend', 'requirements.txt'}
+        'render.py', 'wheel3d.py', 'models.py', 'patch.py', 'qa-video.json', 'qa-contact.jpg', 'qa-v17-contact.jpg', 'qa-final-contact.jpg', 'qa-water-comparison.jpg', 'master.png', 'scene.blend', 'requirements.txt'}
 
 
 def audit(roots):
     result = {'scope': 'filename candidates only, not owner approval or visual identity', 'matches': [], 'errors': [], 'filesSeen': 0, 'zipEntriesSeen': 0}
     seen = set()
     def record(label, size, stream):
-        versions = re.findall(r'(?:^|[-_/!])v(10|11|12|13|14|16|17)(?=[-_.\/!]|$)', label, re.I)
+        versions = re.findall(r'(?:^|[-_/!])v(10|11|12|13|14|16|17|18|19|20|21)(?=[-_.\/!]|$)', label.replace('\\', '/'), re.I)
         revision = 'V'+versions[-1] if versions else None
-        disposition = {'V13': 'historical rejected', 'V14': 'historical rejected', 'V16': 'historical rejected', 'V17': 'pending visual review'}.get(revision, 'historical candidate')
+        disposition = {'V13': 'historical rejected', 'V14': 'historical rejected', 'V16': 'historical rejected', 'V17': 'historical rejected', 'V18': 'historical candidate', 'V19': 'historical candidate', 'V20': 'historical candidate', 'V21': 'approved revision; exact identity unverified'}.get(revision, 'historical candidate')
         result['matches'].append({'path': label, 'bytes': size, 'sha256': hashlib.file_digest(stream, 'sha256').hexdigest(), 'revision': revision, 'disposition': disposition})
     def archive(path):
         budget = 0
