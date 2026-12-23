@@ -49,7 +49,16 @@
             if (!valid(j)) throw Error('cancelled');
             return next ? getNext() : getCurrent();
         });
-        request.then(() => { bridgePending = false; }, () => { bridgePending = false; });
+        const settled = () => {
+            bridgePending = false;
+            // A resume/selection refresh may have arrived after the old job was cancelled.
+            // Consume it once after the bridge settles, never retry a failed URI on its own.
+            if (!job && refreshRequested) {
+                refreshRequested = false;
+                if (allowed()) void run(false);
+            }
+        };
+        request.then(settled, settled);
         return bounded(j,request,BRIDGE_MS,'bridge timeout');
     }
     async function load(j,v,uri) {
@@ -72,7 +81,7 @@
     }
     async function run(next, automatic = false) {
         if (!allowed() || job || bridgePending || (automatic && failed)) return false;
-        const j = {cancelled:false,cancel:new Set()}; job = j;
+        const j = {cancelled:false,cancel:new Set(),endedLayer:null}; job = j;
         let uri = null;
         try {
             uri = await readUri(j,next);
@@ -81,7 +90,10 @@
             if (!next && failed && failedUri === uri) return false;
             const outgoing = layers[active];
             if (uri === current && outgoing.getAttribute('src') !== null && !outgoing.error) {
-                if (next || outgoing.ended) outgoing.currentTime = 0;
+                if (next || outgoing.ended) {
+                    j.endedLayer = null;
+                    outgoing.currentTime = 0;
+                }
                 if (outgoing.paused || next) await play(j,outgoing);
                 return valid(j);
             }
@@ -95,6 +107,7 @@
             show(); incoming.classList.add('active');
             if (incoming !== outgoing) outgoing.classList.remove('active');
             active = target; current = uri; failed = false; failedUri = null;
+            if (incoming.ended) j.endedLayer = target;
             if (incoming !== outgoing) {
                 // Keep one bounded fade; no stale timer can pause a newly reused layer.
                 let timer;
@@ -111,17 +124,28 @@
         } finally {
             if (job === j) {
                 job = null;
-                if (refreshRequested) { refreshRequested = false; if (allowed()) void run(false); }
+                if (refreshRequested) {
+                    refreshRequested = false;
+                    if (allowed()) void run(false);
+                } else if (allowed() && !failed && current && j.endedLayer === active && layers[active].ended) {
+                    // A short incoming clip can end during the fade. Advance only after
+                    // the current transition releases its outgoing layer.
+                    void run(true,true);
+                }
             }
         }
     }
     layers.forEach((v,i) => {
-        v.addEventListener('ended', () => { if (i===active && current && !job) void run(true,true); });
+        v.addEventListener('ended', () => {
+            if (i!==active || !current || !allowed()) return;
+            if (job) job.endedLayer = i;
+            else void run(true,true);
+        });
         v.addEventListener('error', () => { if (i===active && current && !job && allowed()) fail(current); });
         v.addEventListener('play', () => { if (!allowed() || (!job && (i!==active || !current))) v.pause(); });
     });
     function refresh() {
-        if (job && allowed()) { refreshRequested = true; return Promise.resolve(false); }
+        if ((job || bridgePending) && allowed()) { refreshRequested = true; return Promise.resolve(false); }
         return run(false);
     }
     return {refresh, advance:() => run(true), automaticAdvance:() => run(true,true), pause, reset,

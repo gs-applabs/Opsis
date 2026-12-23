@@ -41,3 +41,52 @@ test('failed play times out and releases source',async()=>{const f=fixture();con
 test('refresh during transition retains one trailing selection read',async()=>{const f=fixture();await f.c.refresh();const p=f.c.advance();await flush();f.uri('file:///b.webm');assert.equal(await f.c.refresh(),false);assert.equal(await f.c.refresh(),false);assert.equal(f.counts().reads,1);await f.tick(700);assert.equal(await p,true);await flush();assert.equal(f.counts().reads,2);assert.equal(f.c.state().current,'file:///b.webm');assert.equal(f.pending.size,0);});
 
 test('trial fallback reports exact failing media once',async()=>{const f=fixture();f.layers[0].mode='error';assert.equal(await f.c.refresh(),false);assert.deepEqual(f.failedUris,['file:///a.webm']);assert.equal(await f.c.refresh(),false);assert.deepEqual(f.failedUris,['file:///a.webm']);assert.equal(await f.c.automaticAdvance(),false);assert.equal(f.counts().advances,0);});
+
+
+test('resume during a cancelled pending bridge read replays exactly one refresh',async()=>{
+    const f=fixture();let finish;
+    f.currentFn(()=>new Promise(r=>finish=r));const old=f.c.refresh();await flush();
+    f.allow(false);f.c.pause();assert.equal(await old,false);
+    f.allow(true);f.currentFn(()=> 'file:///resumed.webm');
+    assert.equal(await f.c.refresh(),false);assert.equal(await f.c.refresh(),false);
+    assert.equal(f.counts().reads,1);finish('file:///stale.webm');await flush();
+    assert.equal(f.counts().reads,2);assert.equal(f.c.state().current,'file:///resumed.webm');
+    assert.equal(f.counts().shows,1);assert.equal(f.pending.size,0);
+});
+test('short incoming clip ending during fade advances after the fade completes',async()=>{
+    const f=fixture();await f.c.refresh();const first=f.c.advance();await flush();
+    assert.equal(f.c.state().active,1);f.next('file:///c.webm');
+    f.layers[1].ended=true;f.layers[1].paused=true;f.layers[1].emit('ended');await flush();
+    assert.equal(f.counts().advances,1);await f.tick(700);assert.equal(await first,true);
+    assert.equal(f.counts().advances,2);assert.equal(f.c.state().current,'file:///c.webm');
+    await f.tick(700);assert.equal(f.c.state().busy,false);assert.equal(f.pending.size,0);
+});
+test('outgoing ended event during next selection does not skip the incoming clip',async()=>{
+    const f=fixture();await f.c.refresh();let finish;f.nextFn(()=>new Promise(r=>finish=r));
+    const p=f.c.advance();await flush();f.layers[0].ended=true;f.layers[0].emit('ended');
+    finish('file:///b.webm');await flush();await f.tick(700);assert.equal(await p,true);
+    assert.equal(f.counts().advances,1);assert.equal(f.c.state().current,'file:///b.webm');assert.equal(f.pending.size,0);
+});
+test('mode exit clears a deferred bridge refresh instead of restarting hidden video',async()=>{
+    const f=fixture();let finish;f.currentFn(()=>new Promise(r=>finish=r));const p=f.c.refresh();await flush();
+    f.allow(false);f.c.pause();await p;f.allow(true);await f.c.refresh();
+    f.allow(false);f.c.reset();finish('file:///stale.webm');await flush();
+    assert.equal(f.counts().reads,1);assert.equal(f.counts().shows,0);assert.ok(f.layers.every(v=>v.src===null));
+});
+test('a rejected stale bridge call also releases exactly one requested refresh',async()=>{
+    const f=fixture();let reject;f.currentFn(()=>new Promise((_,r)=>reject=r));const p=f.c.refresh();await flush();
+    f.allow(false);f.c.pause();await p;f.allow(true);f.currentFn(()=> 'file:///new.webm');await f.c.refresh();
+    reject(Error('cancelled host request'));await flush();assert.equal(f.counts().reads,2);
+    assert.equal(f.c.state().current,'file:///new.webm');assert.equal(f.counts().fallbacks,0);
+});
+test('explicit selection during a timed-out bridge waits for settlement, without a retry storm',async()=>{
+    const f=fixture();let finish;f.currentFn(()=>new Promise(r=>finish=r));const p=f.c.refresh();await flush();
+    await f.tick(5000);assert.equal(await p,false);assert.equal(f.counts().fallbacks,1);
+    f.currentFn(()=> 'file:///replacement.webm');await f.c.refresh();await f.c.refresh();finish('file:///late.webm');await flush();
+    assert.equal(f.counts().reads,2);assert.equal(f.c.state().current,'file:///replacement.webm');assert.equal(f.pending.size,0);
+});
+test('pause after an incoming ended event cancels its deferred advance',async()=>{
+    const f=fixture();await f.c.refresh();const p=f.c.advance();await flush();
+    f.layers[1].ended=true;f.layers[1].emit('ended');f.allow(false);f.c.pause();assert.equal(await p,false);
+    await f.tick(1000);assert.equal(f.counts().advances,1);assert.ok(f.layers.every(v=>v.paused));assert.equal(f.pending.size,0);
+});

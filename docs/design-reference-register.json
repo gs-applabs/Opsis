@@ -5404,6 +5404,38 @@
       "validation": "Local Chromium with actual original scene and mask, exact source except offline image URLs replaced by data URIs: floor=0 vs floor=1 at fixed 4.5s, Canvas2D 3/3 after change. Above source top-origin .89: 12911 to 0 changed pixels at 960x540, 13422 to 0 at 540x960, 0 to 0 at 1600x450 (floor outside crop). Floor remains active (46263 and 50097 changed pixels below .90). Node syntax passed; exact candidate source blob 26dbbd835b4c5d8c4ba951ecae9ba00a627edd09. Auto requested WebGL failed locally and fell back to Canvas2D; GPU not certified. Source regression authored; Windows CI pending.",
       "limitations": "Fixed-phase floor-isolation comparison, not full timeline or all-control visual certification. WebGL source boundary changed but real GPU and installed Windows evidence pending. Seasonal R5 approved archive not found in current Library search; R7 is explicitly rejected for original identity. Gaming bytes and rights not yet reconciled. No release/main promotion.",
       "assetRights": "Existing authored product art only; no new assets or imported substitute."
+    },
+    {
+      "id": "R5-OPS-VIDEO-RESUME-AND-FADE-20261223",
+      "kind": "design",
+      "target": "Video wallpaper resume, selection and short-clip crossfade continuity",
+      "paths": [
+        "src/Widgets/wallpaper/video-recovery.js",
+        "tests/WallpaperVideoRecovery.test.cjs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9fe3b7f735fcd898c1de55ed6aa8ae1f70dfc1ea/src/Widgets/wallpaper/video-recovery.js",
+          "type": "Exact existing two-layer playback controller",
+          "version": "c74731169078f4a3203145becd76f430e07edef0"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9fe3b7f735fcd898c1de55ed6aa8ae1f70dfc1ea/src/Widgets/wallpaper/index.html",
+          "type": "Existing fullscreen pause/resume, video mode and fixed hybrid Tide owner",
+          "version": "94e789bfa8b03563b888feb6b663d637cf12c2f7"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/9fe3b7f735fcd898c1de55ed6aa8ae1f70dfc1ea/tests/WallpaperVideoRecovery.test.cjs",
+          "type": "Existing deterministic media/bridge regression fixture",
+          "version": "f39add3f6b3a210f4362bfa140555551db421523"
+        }
+      ],
+      "decisions": "Keep existing single bridge request and two layers. Coalesce explicit refresh while a cancelled bridge call is still pending; replay once on settlement only if still allowed. Record ended event on active layer during a transition and consume it after the job releases the previous layer; ignore outgoing events and cancelled transitions. Preserve 700 ms crossfade, timeouts, failure latch and user pause.",
+      "validation": "Actual controller from published Windows bundle normalized to LF and matched source blob c74731169078f4a3203145becd76f430e07edef0. Node 22.16.0 deterministic tests: baseline 3/7, four reproduced regressions; candidate 7/7; combined 14 existing and 7 new tests 21/21, syntax passed. Candidate blob 49a1e53a5a20648e36aee8df6277192509bcb99a. Media elements and bridge simulated; native WebView2 CI pending.",
+      "limitations": "Not a real video decode or loop seam certification; permanently hung native bridge still requires host recovery, no overlapping native calls. No changes to actual artwork, assets, codecs, installer or approved Seasonal/Gaming identities. No release/main promotion.",
+      "assetRights": "No new assets or dependencies."
     }
   ]
 }
