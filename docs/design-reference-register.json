@@ -5395,6 +5395,33 @@
       "validation": "Actual prior log read; source fix and expanded English/Greek runtime tests authored, targeted existing workspace review workflow pending.",
       "limitations": "Root-cause candidate requires real Windows acceptance; no visual or physical DPI pass claimed. Temporary stage not promoted to active branch.",
       "assetRights": "Existing controls only."
+    },
+    {
+      "id": "R5-OPS-RECOVERY-NATIVE-LAYOUT-20261223",
+      "kind": "design",
+      "target": "Portable backup resize native table layout",
+      "paths": [
+        "src/UI/PortableSettingsBackupDialog.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/actions/runs/51268722145",
+          "type": "Exact failed staged native resize test",
+          "version": "fc8b0f2d59b1a8d1b50d54d97eb74fdfdf07271a"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/fc8b0f2d59b1a8d1b50d54d97eb74fdfdf07271a/src/UI/PortableSettingsBackupDialog.cs",
+          "type": "Existing dialog source",
+          "version": "fc8b0f2d59b1a8d1b50d54d97eb74fdfdf07271a"
+        }
+      ],
+      "decisions": "Replace manual child bounds and suspended parent layout with one native four-row TableLayoutPanel: percent editor, absolute measured status/progress/footer. Native layout owns widths, no duplicate layout or restore service. Keep stricter repeated resize/export/import assertions.",
+      "validation": "Actual prior failed Windows logs read; native table candidate authored. New exact Windows workspace review pending.",
+      "limitations": "Third layout candidate remains unverified until real WinForms smoke passes. Physical multi-DPI acceptance pending.",
+      "assetRights": "Existing controls only."
     }
   ]
 }

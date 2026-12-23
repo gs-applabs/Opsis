@@ -475,7 +475,7 @@ internal static class Program
                             Console.WriteLine($"TRACE portable resize {language} {width}: status={status.Bounds}, required={needed}, footer={footer.Bounds}, action={action.Bounds}, parent={status.Parent!.ClientSize}");
                             var editor=AllControls(export).Single(x=>x.Name=="portable-content");
                             int innerWidth=status.Parent!.ClientSize.Width-status.Parent.Padding.Horizontal;
-                            Verify(status.Width==innerWidth&&footer.Width==innerWidth&&editor.Width==innerWidth&&
+                            Verify(status.Parent is TableLayoutPanel&&status.Width==innerWidth&&footer.Width==innerWidth&&editor.Width==innerWidth&&
                                 editor.Bottom<=status.Top&&status.Height>=needed&&status.Bottom<=footer.Top&&footer.ClientRectangle.Contains(action.Bounds),
                                 "actual "+language+" portable completed result survives resize "+width);
                         }
