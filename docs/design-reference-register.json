@@ -5137,6 +5137,33 @@
       "validation": "Two fixture regressions authored; exact JS and tests syntax checked. Actual compositor pending.",
       "limitations": "Native WebView, visual recovery and physical GPU pending; no new art claim.",
       "assetRights": "Original first-party runtime, existing local background only."
+    },
+    {
+      "id": "R5-OPS-CANYON-FIREFLY-NEAR-GEOMETRY-20261223",
+      "kind": "design",
+      "target": "Red Canyon and Firefly Hollow existing native procedural scenes; near-field depth and authored materials",
+      "paths": [
+        "src/Widgets/wallpaper/studio-landscapes.js",
+        "tests/WallpaperPointerMotion.test.cjs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/3fa8843ca69cdc6fda2a2381041f38e40e61514a/src/Widgets/wallpaper/studio-landscapes.js",
+          "type": "Current five-plane terrain, river, woodland and firefly implementation",
+          "version": "3fa8843ca69cdc6fda2a2381041f38e40e61514a"
+        },
+        {
+          "url": "https://github.com/gs-applabs/gs-applabs/blob/9822a947d49b1cd507e2ae0f87de0515f43d7377/docs/roadmap/R5.0/SPECTRUM-UPSTREAM-AUDIT-20261222.md",
+          "type": "Existing Sucrose visual reference audit (Fireflies Forest, cinematic terrain, moving foliage)",
+          "version": "2026-12-22"
+        }
+      ],
+      "decisions": "Canyon: original perspective talus, faceted sandstone/grain/seams, bank-local shadows and animated dry scrub with local wind. Firefly: original close trunk/root/branch geometry, bark and moss, independently animated ferns, depth-dependent firefly occlusion. Preserve 30-second periodic motion and original scene IDs, renderer, approved gallery assets and fallback; no photo overlays, new assets or runtime dependency. Cinder Pines identity unresolved; do not rename Winter Pines.",
+      "validation": "JavaScript syntax and actual scene module export verified; one source contract added. Shader compile, local/Windows rendering and before-after 2K/4K acceptance outstanding.",
+      "limitations": "Analytic 2D shader geometry with depth planes, not physically traced 3D mesh; no visual parity claim or approved final replacement yet.",
+      "assetRights": "Original authored shader geometry and procedural materials; no imported third-party assets."
     }
   ]
 }

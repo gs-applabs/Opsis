@@ -80,3 +80,15 @@ test('P99 Winter Pines and Caldera preserve depth and add actual scene materials
  assert.match(caldera,/float weight=0\./);
  assert.match(caldera,/horizon-pointerMotion.y/);
 });
+
+test('Canyon and Firefly near geometry use stable seeds, local wind and occlusion without photo plates',()=>{
+ const {fragment,ids,plate}=require('../src/Widgets/wallpaper/studio-scenes.js');
+ assert.equal(ids.length,30);
+ assert.equal(plate('Studio Canyon'),undefined);
+ assert.equal(plate('Studio Fireflies'),undefined);
+ const canyon=fragment('Studio Canyon'),firefly=fragment('Studio Fireflies');
+ for(const term of ['canyonTalus','canyonScrub','gravelCell','plantBank','castShadow','pointerDepth(.95)'])assert.ok(canyon.includes(term),term);
+ for(const term of ['hollowOldTree','hollowFern','rootFlare','treeOcclusion','fernCell','float visibility=1.-treeOcclusion'])assert.ok(firefly.includes(term),term);
+ assert.match(canyon,/float plantSeed=hash\(vec2\(plantCell,59\.\)\)/);
+ assert.match(firefly,/float fernSeed=hash\(vec2\(fernCell,91\.\)\)/);
+});
