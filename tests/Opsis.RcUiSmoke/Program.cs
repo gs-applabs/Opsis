@@ -467,14 +467,16 @@ internal static class Program
                         // Re-layout completed outcomes across wide and narrow
                         // client widths; do not let an intermediate zero-height
                         // row poison subsequent measurements.
-                        foreach(int width in new[]{800,620})
+                        foreach(int width in new[]{800,620,740,620})
                         {
                             export.Size=new Size(width,520);Application.DoEvents();
                             int needed=TextRenderer.MeasureText(status.Text,status.Font,new Size(Math.Max(1,status.Width-status.Padding.Horizontal),32767),
                                 TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height+status.Padding.Vertical;
                             Console.WriteLine($"TRACE portable resize {language} {width}: status={status.Bounds}, required={needed}, footer={footer.Bounds}, action={action.Bounds}, parent={status.Parent!.ClientSize}");
-                            Verify(status.Width>=status.Parent!.ClientSize.Width-status.Parent.Padding.Horizontal-4&&
-                                status.Height>=needed&&status.Bottom<=footer.Top&&footer.ClientRectangle.Contains(action.Bounds),
+                            var editor=AllControls(export).Single(x=>x.Name=="portable-content");
+                            int innerWidth=status.Parent!.ClientSize.Width-status.Parent.Padding.Horizontal;
+                            Verify(status.Parent is TableLayoutPanel&&status.Width==innerWidth&&footer.Width==innerWidth&&editor.Width==innerWidth&&
+                                editor.Bottom<=status.Top&&status.Height>=needed&&status.Bottom<=footer.Top&&footer.ClientRectangle.Contains(action.Bounds),
                                 "actual "+language+" portable completed result survives resize "+width);
                         }
                         using(var frame=new Bitmap(export.Width,export.Height)){export.DrawToBitmap(frame,new Rectangle(Point.Empty,export.Size));frame.Save(Path.Combine(output,"portable-export-"+language+".png"));}
@@ -511,6 +513,17 @@ internal static class Program
                             status.Height>=TextRenderer.MeasureText(status.Text,status.Font,new Size(status.Width,32767),
                                 TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height,
                             "actual "+language+" portable import result fits all wrapped lines");
+                        foreach(int width in new[]{800,620})
+                        {
+                            importDialog.Size=new Size(width,520);Application.DoEvents();
+                            var footer=AllControls(importDialog).Single(x=>x.Name=="portable-footer");
+                            var editor=AllControls(importDialog).Single(x=>x.Name=="portable-content");
+                            int innerWidth=status.Parent!.ClientSize.Width-status.Parent.Padding.Horizontal;
+                            Verify(status.Width==innerWidth&&footer.Width==innerWidth&&editor.Width==innerWidth&&
+                                editor.Bottom<=status.Top&&status.Bottom<=footer.Top&&footer.ClientRectangle.Contains(action.Bounds)&&
+                                importDialog.ImportedSnapshot!=null&&action.Enabled&&importDialog.DialogResult!=DialogResult.OK,
+                                "actual "+language+" staged portable import survives resize "+width);
+                        }
                         using(var frame=new Bitmap(importDialog.Width,importDialog.Height)){importDialog.DrawToBitmap(frame,new Rectangle(Point.Empty,importDialog.Size));frame.Save(Path.Combine(output,"portable-import-"+language+".png"));}
                         action.PerformClick();Application.DoEvents();
                         Verify(importDialog.DialogResult==DialogResult.OK,"actual "+language+" portable import requires separate explicit review action");
