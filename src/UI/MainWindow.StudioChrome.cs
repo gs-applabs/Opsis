@@ -333,7 +333,7 @@ public sealed partial class MainWindow
     {
         _currentPageKey = "Dashboard";
         var page = CreatePagePanel();
-        AddHeading(page, $"Opsis - Desktop Customization {AppVersion.Label}");
+        AddHeading(page, $"OPSIS Spectrum {AppVersion.Label}");
         string T(string key) => LocalizationManager.T(key);
         AddText(page, T("Home.Intro"));
         BuildDashboardWorkspaceContext(page);

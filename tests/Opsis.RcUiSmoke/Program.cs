@@ -848,6 +848,8 @@ internal static class Program
                     ctxShell.Size=new Size(1280,800);ctxShell.Show();for(int n=0;n<15;n++){Application.DoEvents();Thread.Sleep(20);}
                     ctxShell.NavigateTo("Dashboard");Application.DoEvents();
                     var actualContext=AllControls(ctxShell).OfType<WorkspaceContextPanel>().Single();
+                    Verify(AllControls(ctxShell).OfType<Label>().Any(x=>x.Text.StartsWith("OPSIS Spectrum",StringComparison.Ordinal)),
+                        "R5 Studio Dashboard uses approved Spectrum product identity");
                     Verify(actualContext.Visible&&actualContext.Width>240&&actualContext.Height>=300,"actual Studio Dashboard mounts existing context panel");
                     using(var ctxFrame=new Bitmap(ctxShell.Width,ctxShell.Height)){ctxShell.DrawToBitmap(ctxFrame,new Rectangle(Point.Empty,ctxShell.Size));ctxFrame.Save(Path.Combine(output,"dashboard-context-actual.png"));}
                     ctxShell.Close();
@@ -2036,6 +2038,9 @@ internal static class Program
                     var widgetOpen = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "widget-catalog-open");
                     var widgetRemove = AllControls(themeFixture).OfType<Button>().Single(x => x.Name == "widget-catalog-remove");
                     Verify(widgetList.DrawMode == DrawMode.OwnerDrawFixed && widgetList.ItemHeight >= 32, "R5 native widget metadata rows: " + locale);
+                    var activeWidgetSummary=AllControls(themeFixture).Single(x=>x.Name=="active-widget-summary");
+                    Verify(activeWidgetSummary.Text.Contains(locale=="el"?"Ορατά: ":"Visible: "),
+                        "R5 active widget inventory exposes observed visibility: "+locale);
                     widgetSearch.Text = "__opsis_no_matching_widget_20261223__";
                     Application.DoEvents();
                     Verify(widgetList.Items.Count == 0 && !widgetOpen.Enabled && !widgetRemove.Enabled, "R5 widget empty selection disables actions: " + locale);

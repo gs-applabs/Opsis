@@ -6392,6 +6392,39 @@
         }
       ],
       "assetRights": "No new assets; existing source rights checks retained."
+    },
+    {
+      "id": "R5-OPS-DASHBOARD-WIDGET-OBSERVED-STATE-20261223",
+      "kind": "design",
+      "target": "Existing Dashboard skins and live active widget inventory",
+      "paths": [
+        "src/UI/MainWindow.cs",
+        "src/UI/MainWindow.StudioChrome.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/87dfa91aa21678cca3d491bb830edee22a222252/src/UI/MainWindow.cs",
+          "type": "Existing classic dashboard and widget list",
+          "version": "87dfa91aa21678cca3d491bb830edee22a222252"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/87dfa91aa21678cca3d491bb830edee22a222252/src/UI/MainWindow.StudioChrome.cs",
+          "type": "Existing Studio Dashboard",
+          "version": "87dfa91aa21678cca3d491bb830edee22a222252"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/87dfa91aa21678cca3d491bb830edee22a222252/src/UI/MainWindow.DashboardContext.cs",
+          "type": "Existing read-only actual workspace context",
+          "version": "87dfa91aa21678cca3d491bb830edee22a222252"
+        }
+      ],
+      "decisions": "Keep canonical Spectrum identity in both Dashboard headings. Remove redundant classic Desktop card that calls mutating GetLayout, rely on existing explicit workspace snapshot. Show actual widget counts, visibility, window dimensions, display identity and lock state; responsive native rows, existing owner actions, in-place metadata updates without rebuilding unchanged rows, preserve scroll.",
+      "validation": "Add native EN/EL visible inventory and Studio title assertions; source readback; actual Windows execution pending.",
+      "limitations": "Metadata is observed window geometry, not proof of compositor visibility or live screenshot. No actual widget capture or complete FLOAT physical acceptance. No new settings owner.",
+      "assetRights": "Existing application controls and local runtime data, no new external assets."
     }
   ]
 }

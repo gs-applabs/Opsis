@@ -1583,7 +1583,7 @@ namespace MotionDesk.UI
             if (_usesStudio) { ShowStudioHome(); return; }
             _currentPageKey = "Dashboard";
             var panel = CreatePagePanel();
-            AddHeading(panel, "Opsis — Desktop Customization");
+            AddHeading(panel, "OPSIS Spectrum");
             AddText(panel, LocalizationManager.T("Dashboard.Intro"));
             BuildDashboardWorkspaceContext(panel);
 
@@ -1593,8 +1593,9 @@ namespace MotionDesk.UI
             var systemCard = AddCard(panel, LocalizationManager.T("Dashboard.SystemCardTitle"),
                 string.Format(LocalizationManager.T("Dashboard.SystemCardFormat"), metrics.CpuPercent.ToString("0.0"), metrics.AvailableMemoryMb.ToString("0"), metrics.TotalMemoryMb.ToString("0"), RamUsedPercent(metrics.AvailableMemoryMb, metrics.TotalMemoryMb)),
                 onClick: () => NavigateTo("Performance"));
-            AddCard(panel, LocalizationManager.T("Dashboard.DesktopCardTitle"), string.Format(LocalizationManager.T("Dashboard.DesktopCardBodyFormat"),
-                Screen.AllScreens.Length, WidgetHostEngine.Instance.GetActiveWidgets().Count, Screen.AllScreens.Sum(s => ZoneLayoutStore.GetLayout(s.DeviceName).Zones.Count)));
+            // WorkspaceContextPanel above already reports observed displays, visible
+            // widgets and explicit saved zones. Do not query GetLayout here:
+            // a dashboard read must not adopt/persist orphaned layouts.
             AddCard(panel, LocalizationManager.T("Dashboard.WallpaperCardTitle"), $"{LocalizationManager.T(WallpaperHostEngine.Instance.IsEnabled ? "Common.On" : "Common.Off")}   •   {WallpaperSettings.Load().Mode}   •   {WallpaperSettings.Load().PerformanceMode}");
 
             var dashboardRefreshTimer = new System.Windows.Forms.Timer { Interval = 2000 };
@@ -1772,8 +1773,55 @@ namespace MotionDesk.UI
                 ("Close", LocalizationManager.T("Widgets.CloseAllWidgets"), (_, _) => { WidgetHostEngine.Instance.CloseAll(); }));
 
             AddSection(panel, LocalizationManager.T("Widgets.SectionActiveWidgets"));
-            var activeList = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+            var activeSummary = new Label { Name="active-widget-summary", AutoSize=true, Font=UiTheme.FontBody, ForeColor=UiTheme.TextSecondary };
+            panel.Controls.Add(activeSummary);
+            var activeList = new FlowLayoutPanel { Name="active-widget-list", AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
             panel.Controls.Add(activeList);
+            var activeMetadata = new Dictionary<WidgetWindow, Label>();
+            bool fittingActive = false;
+            void FitActiveRows()
+            {
+                if(fittingActive || panel.IsDisposed || activeList.IsDisposed)return;
+                fittingActive=true;
+                try
+                {
+                    int width=Math.Max(1,panel.ClientSize.Width-panel.Padding.Horizontal-activeList.Margin.Horizontal-SystemInformation.VerticalScrollBarWidth);
+                    activeList.Width=width;
+                    foreach(var row in activeList.Controls.OfType<FlowLayoutPanel>())
+                    {
+                        row.Width=Math.Max(1,width-row.Margin.Horizontal);
+                        foreach(var label in row.Controls.OfType<Label>())
+                            label.MaximumSize=new Size(Math.Max(1,row.Width-row.Padding.Horizontal-label.Margin.Horizontal),0);
+                        foreach(var actions in row.Controls.OfType<FlowLayoutPanel>())
+                            actions.Width=Math.Max(1,row.Width-row.Padding.Horizontal-actions.Margin.Horizontal);
+                    }
+                }
+                finally{fittingActive=false;}
+            }
+            panel.ClientSizeChanged+=(_,_)=>FitActiveRows();
+            string WidgetCaption(WidgetWindow window)
+            {
+                var key=window.WidgetId switch
+                {
+                    "sysmon"=>"Widgets.SystemMonitor","clock"=>"Widgets.Clock","network"=>"Widgets.Network",
+                    "audio"=>"Widgets.AudioVisualizer","weather"=>"Widgets.Weather","disk"=>"Widgets.Disk",
+                    "quicksettings"=>"Widgets.QuickSettings","media"=>"Widgets.Media","notifications"=>"Widgets.Notifications",
+                    "calendar"=>"Widgets.Calendar","bluetooth"=>"Widgets.Bluetooth",_=>null
+                };
+                return key==null?window.WidgetId:LocalizationManager.T(key);
+            }
+            void RefreshActiveMetadata()
+            {
+                foreach(var pair in activeMetadata)
+                {
+                    if(pair.Key.IsDisposed || pair.Value.IsDisposed)continue;
+                    var window=pair.Key;
+                    string value=(window.Visible?StudioText("Visible","Ορατό"):StudioText("Hidden","Κρυφό"))+
+                        $" · {window.Width} × {window.Height} px · "+Screen.FromControl(window).DeviceName+
+                        " · "+(window.IsLocked?StudioText("Locked","Κλειδωμένο"):StudioText("Unlocked","Ξεκλείδωτο"));
+                    if(pair.Value.Text!=value)pair.Value.Text=value;
+                }
+            }
 
             // ΔΙΟΡΘΩΣΗ "εξάλειψη flicker στα ενεργά widgets": το παλιό κώδικας έκανε πλήρες
             // DisposeChildren+rebuild ΚΑΘΕ 2s ΑΣΧΕΤΑ αν κάτι είχε πραγματικά αλλάξει — καταστροφή/
@@ -1791,7 +1839,15 @@ namespace MotionDesk.UI
                     ? string.Join("|", host.GetSnapshots().Select(s => s.WidgetId))
                     : "";
                 string signature = host.SessionSuspended ? "paused:" + suspended : "active";
-                if (lastWidgets != null && lastWidgets.SequenceEqual(active) && signature == lastSuspended) return;
+                string summary = StudioText("Open widgets: ","Ανοιχτά widgets: ")+active.Length+
+                    StudioText(" · Visible: "," · Ορατά: ")+active.Count(item=>item.Window.Visible);
+                if(host.SessionSuspended)summary+=StudioText(" · Session suspended"," · Συνεδρία σε αναστολή");
+                if(activeSummary.Text!=summary)activeSummary.Text=summary;
+                if (lastWidgets != null && lastWidgets.SequenceEqual(active) && signature == lastSuspended)
+                {
+                    RefreshActiveMetadata();
+                    return;
+                }
                 lastWidgets = active;
                 lastSuspended = signature;
 
@@ -1799,6 +1855,7 @@ namespace MotionDesk.UI
                 // το Controls.Clear()+rebuild μέσα σε AutoScroll container επαναφέρει σιωπηλά στην κορυφή.
                 var savedScroll = panel.AutoScrollPosition;
                 activeList.SuspendLayout();
+                activeMetadata.Clear();
                 DisposeChildren(activeList);
                 if (host.SessionSuspended)
                 {
@@ -1819,22 +1876,33 @@ namespace MotionDesk.UI
                 }
                 foreach (var (w, locked) in active)
                 {
-                    var row = new Panel { Width = 500, Height = 40, BackColor = UiTheme.Surface, Margin = new Padding(0, 0, 0, 6) };
-                    UiTheme.ApplyRoundedRegion(row, 6);
-                    var displayName = lastPluginWidgets?.FirstOrDefault(entry => string.Equals(entry.Id, w.WidgetId, StringComparison.OrdinalIgnoreCase)).Title;
-                    row.Controls.Add(new Label { Text = string.IsNullOrEmpty(displayName) ? w.WidgetId : displayName, ForeColor = UiTheme.TextPrimary, Font = UiTheme.FontBody, Location = new Point(14, 11), Size = new Size(285, 23), AutoEllipsis = true });
-                    var lockBtn = new HoverButton { Text = LocalizationManager.T(locked ? "Common.Unlock" : "Common.Lock"), Width = 80, Height = 28, Location = new Point(310, 6), FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand };
-                    lockBtn.FlatAppearance.BorderSize = 0;
-                    lockBtn.Click += (_, _) => { if (!w.IsDisposed) w.IsLocked = !w.IsLocked; RefreshActiveList(); };
-                    row.Controls.Add(lockBtn);
-                    var closeBtn = new HoverButton { Text = LocalizationManager.T("Common.Close"), Width = 80, Height = 28, Location = new Point(400, 6), FlatStyle = FlatStyle.Flat, ForeColor = UiTheme.TextPrimary, BackColor = UiTheme.SurfaceHover, Cursor = Cursors.Hand };
-                    closeBtn.FlatAppearance.BorderSize = 0;
-                    closeBtn.Click += (_, _) => { w.Close(); RefreshActiveList(); };
-                    row.Controls.Add(closeBtn);
+                    var row = new FlowLayoutPanel { Name="active-widget-row", Width=500, AutoSize=true,
+                        FlowDirection=FlowDirection.TopDown, WrapContents=false, BackColor=UiTheme.Surface,
+                        Padding=new Padding(8), Margin=new Padding(0,0,0,6) };
+                    var displayName = lastPluginWidgets?.FirstOrDefault(entry => string.Equals(entry.Id,w.WidgetId,StringComparison.OrdinalIgnoreCase)).Title;
+                    string caption=string.IsNullOrEmpty(displayName)?WidgetCaption(w):displayName;
+                    row.Controls.Add(new Label { Text=caption, ForeColor=UiTheme.TextPrimary, Font=UiTheme.FontBody,
+                        AutoSize=true, UseMnemonic=false });
+                    var meta=new Label { Name="active-widget-metadata", AutoSize=true, Font=UiTheme.FontBody,
+                        ForeColor=UiTheme.TextSecondary, UseMnemonic=false };
+                    activeMetadata[w]=meta;
+                    row.Controls.Add(meta);
+                    var actions=new FlowLayoutPanel { AutoSize=true, Width=470, WrapContents=true, Margin=Padding.Empty };
+                    var lockBtn=StudioButton(LocalizationManager.T(locked?"Common.Unlock":"Common.Lock"),
+                        ()=>{if(!w.IsDisposed)w.IsLocked=!w.IsLocked;RefreshActiveList();},100);
+                    var closeBtn=StudioButton(LocalizationManager.T("Common.Close"),
+                        ()=>{if(!w.IsDisposed)w.Close();RefreshActiveList();},100);
+                    lockBtn.AccessibleName=caption+" · "+lockBtn.Text;
+                    closeBtn.AccessibleName=caption+" · "+closeBtn.Text;
+                    actions.Controls.AddRange(new Control[]{lockBtn,closeBtn});
+                    row.Controls.Add(actions);
                     activeList.Controls.Add(row);
                 }
+                RefreshActiveMetadata();
+                FitActiveRows();
                 ApplySkinColors(activeList);
                 activeList.ResumeLayout();
+                FitActiveRows();
                 panel.AutoScrollPosition = new Point(-savedScroll.X, -savedScroll.Y);
             }
             RefreshActiveList();
