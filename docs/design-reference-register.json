@@ -6033,6 +6033,34 @@
       "validation": "New native WebView2 capture and sample assertions authored; existing workflow already uploads PNGs and music evidence JSON. Source-only review now; actual run pending.",
       "limitations": "No new screenshots yet; synthetic audio in disposable CI only; physical audio/GPU, full artistic acceptance and failure-recovery review pending.",
       "assetRights": "Existing exact embedded Spectrum emblem and original renderer, no new sources."
+    },
+    {
+      "id": "R5-OPS-GLOBAL-PERFORMANCE-OWNER-20261223",
+      "kind": "design",
+      "target": "Existing Performance page global configuration and wallpaper settings shortcut",
+      "paths": [
+        "src/UI/MainWindow.cs",
+        "src/UI/MainWindow.Performance.cs",
+        "tests/Opsis.RcUiSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/10fd0d4fda3c79beb7523243025ded8eebb376bb/src/UI/MainWindow.cs",
+          "type": "Existing global performance readout and misplaced editable controls in Wallpaper Details",
+          "version": "10fd0d4fda3c79beb7523243025ded8eebb376bb"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/10fd0d4fda3c79beb7523243025ded8eebb376bb/src/UI/MainWindow.Performance.cs",
+          "type": "Existing performance governor controls",
+          "version": "10fd0d4fda3c79beb7523243025ded8eebb376bb"
+        }
+      ],
+      "decisions": "Move existing global hardware tier, adaptive and per-feature overrides and diagnostics to the existing Performance page; retain all wallpaper-specific power controls. Add one navigation shortcut, no duplicate editor or new governor. Label controls for keyboard/accessibility and native regression.",
+      "validation": "EN/EL native smoke asserts sole control owner and actual navigation. Exact Windows run pending.",
+      "limitations": "This pass changes setting location, not hardware behavior or artwork. Physical and mixed-DPI acceptance pending.",
+      "assetRights": "Existing native controls and design tokens, no new sources."
     }
   ]
 }

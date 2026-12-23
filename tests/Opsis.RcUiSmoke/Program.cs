@@ -2034,6 +2034,19 @@ internal static class Program
                     Verify(weatherControls.Count(x => x.Name == "wallpaper-weather-info-visible") == 1 &&
                         weatherControls.Count(x => x.Name == "wallpaper-weather-info-card") == 1,
                         "R5 weather settings have exactly one visibility and card owner: " + locale);
+                    Verify(weatherControls.All(x => x.Name != "performance-hardware-tier" && x.Name != "performance-adaptive-quality"),
+                        "R5 global controls removed from wallpaper details: " + locale);
+                    var globalLink = weatherControls.OfType<Button>().Single(x => x.Name == "wallpaper-global-performance-link");
+                    globalLink.PerformClick();
+                    Application.DoEvents();
+                    var performanceControls = AllControls(themeFixture).ToArray();
+                    Verify(performanceControls.Count(x => x.Name == "performance-global-settings") == 1 &&
+                        performanceControls.Count(x => x.Name == "performance-hardware-tier") == 1 &&
+                        performanceControls.Count(x => x.Name == "performance-adaptive-quality") == 1,
+                        "R5 global performance has one editable owner: " + locale);
+                    foreach(var feature in new[] {"Wallpaper","Widgets","DeskStrip","Effects"})
+                        Verify(performanceControls.Count(x=>x.Name=="performance-feature-"+feature)==1,
+                            "R5 feature performance owner "+feature+": "+locale);
                     themeFixture.Close();
                 }
             }

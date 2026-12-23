@@ -2374,8 +2374,10 @@ namespace MotionDesk.UI
             performance.Controls.Add(SettingsView.Checkbox(LocalizationManager.T("Settings.PauseOnBatterySaver"), AppSettings.Load().PauseOnBatterySaver,
                 v => { var a = AppSettings.Load(); a.PauseOnBatterySaver = v; a.Save(); }));
             BuildLoadPauseRows(performance);
-            performance.Controls.Add(SettingsView.BuildHardwareProfileRow());
-            BuildPerformanceRows(performance);
+            var globalPerformanceLink = StudioButton(StudioText("Global performance settings", "Γενικές ρυθμίσεις απόδοσης"),
+                () => NavigateTo("Performance"), 280);
+            globalPerformanceLink.Name = "wallpaper-global-performance-link";
+            performance.Controls.Add(globalPerformanceLink);
             performance.Controls.Add(SettingsView.Checkbox(LocalizationManager.T("Settings.StartWallpaperWithApp"), AppSettings.Load().StartWallpaperWithWindows,
                 v => { var a = AppSettings.Load(); a.StartWallpaperWithWindows = v; a.Save(); }));
             performance.Controls.Add(SettingsView.BuildWmvOutputRow());
@@ -5709,6 +5711,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             var policyCard = new PerformancePolicyCard();
             policyCard.ShowPolicy(PerformanceGovernor.CapturePolicy());
             panel.Controls.Add(policyCard);
+            var globalPerformance = AddCardSection(panel, StudioText("Global performance settings", "Γενικές ρυθμίσεις απόδοσης"));
+            globalPerformance.Name = "performance-global-settings";
+            AddText(globalPerformance, StudioText("Automatic hardware detection and adaptive quality apply throughout Spectrum. Wallpaper-specific power and pause settings remain in the wallpaper manager.",
+                "Η αυτόματη αναγνώριση εξοπλισμού και η προσαρμοστική ποιότητα ισχύουν σε όλο το Spectrum. Οι ειδικές ρυθμίσεις ενέργειας και παύσης φόντου παραμένουν στον διαχειριστή φόντων."));
+            globalPerformance.Controls.Add(SettingsView.BuildHardwareProfileRow());
+            BuildPerformanceRows(globalPerformance);
 
             // Fit only these readout cards to the existing scrolling page.
             // Retain a uniform width and reserve the vertical scrollbar gutter.
@@ -8139,7 +8147,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             {
                 var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 2, 0, 10) };
                 row.Controls.Add(new Label { Text = LocalizationManager.T("Settings.HardwareProfileLabel"), AutoSize = true, ForeColor = UiTheme.TextSecondary, Font = UiTheme.FontBody, Padding = new Padding(0, 6, 8, 0) });
-                var combo = new FlatComboBox { Width = 260 };
+                var combo = new FlatComboBox { Name = "performance-hardware-tier", Width = 260, AccessibleName = LocalizationManager.T("Settings.HardwareProfileLabel") };
                 string[] modes = { "Auto", "Low", "Balanced", "High" };
                 string[] labels =
                 {

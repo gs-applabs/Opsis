@@ -87,9 +87,11 @@ namespace MotionDesk.UI
         // Performance: dynamic scaling switch and an optional tier for each part of Opsis (Auto = follows the detected tier and the dynamic scaling).
         private static void BuildPerformanceRows(Control panel)
         {
-            panel.Controls.Add(SettingsView.Checkbox(LocalizationManager.T("Perf.Dynamic"), AppSettings.Load().PerfDynamic,
-                v => { var a = AppSettings.Load(); a.PerfDynamic = v; a.Save(); PerformanceGovernor.RaiseChanged(); },
-                LocalizationManager.T("Perf.DynamicDesc")));
+            var adaptive = SettingsView.Checkbox(LocalizationManager.T("Perf.Dynamic"), AppSettings.Load().PerfDynamic,
+                v => { AppSettings.Update(a => a.PerfDynamic = v); PerformanceGovernor.RaiseChanged(); },
+                LocalizationManager.T("Perf.DynamicDesc"));
+            adaptive.Name = "performance-adaptive-quality";
+            panel.Controls.Add(adaptive);
             if (!PerformanceGovernor.SessionSamplingAllowed)
                 AddText(panel, StudioText("Adaptive sampling suspended for this session; the current reduction is retained while the saved adaptive profile is eligible.", "Η προσαρμοστική δειγματοληψία είναι σε αναστολή· διατηρείται η τρέχουσα μείωση ποιότητας όσο ισχύει το αποθηκευμένο προσαρμοστικό προφίλ."));
             AddText(panel, LocalizationManager.T("Perf.PerFeature"));
@@ -102,7 +104,8 @@ namespace MotionDesk.UI
                 var f = feature;
                 var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 0, 6) };
                 row.Controls.Add(new Label { Text = LocalizationManager.T("Perf.Feature." + f), AutoSize = false, Width = 230, Height = 28, TextAlign = ContentAlignment.MiddleLeft, Font = UiTheme.FontBody, ForeColor = UiTheme.TextSecondary });
-                var combo = new Opsis.UI.FlatComboBox { Width = 180 };
+                var combo = new Opsis.UI.FlatComboBox { Name = "performance-feature-" + f, Width = 180,
+                    AccessibleName = LocalizationManager.T("Perf.Feature." + f) };
                 var current = PerformanceProfile.FeatureOverride(f);
                 int idx = current == null ? 0 : (int)current.Value + 1;
                 combo.SetItems(labels, labels[idx]);
