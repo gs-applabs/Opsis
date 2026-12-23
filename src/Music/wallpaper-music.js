@@ -320,6 +320,7 @@ function paint(frame) {
                 if (left?.length === 256 && right?.length === 256) stereo = [left, right];
             }
         }
+        if(frame.reducedMotion || frame.preview) suite.reset();
         suite.draw(frame.preset, ctx, x, y, w, h, frequency, waveform, colors, stereo);
     }
     if (!round) {

@@ -539,6 +539,9 @@ uniform int historyHead;
 uniform int historyCount;
 uniform highp sampler2D stereoMap;
 uniform int stereoReady;
+uniform highp sampler2D previousFrame;
+uniform int feedbackReady;
+uniform vec2 feedbackFlow;
 out vec4 outColor;
 const float PI=3.14159265359;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
@@ -1136,6 +1139,23 @@ void main(){
  // Soft highlight compression, no clipping to a flat white drawing.
  col=col/(vec3(.70)+col);col=pow(max(col,vec3(0)),vec3(.84));
  outColor=vec4(col,opacity);
+
+ // Only cinematic mechanisms with an admitted temporal treatment use the
+ // previous output. Read/write targets are different textures. Accumulate
+ // premultiplied contributions, then return straight alpha for Canvas.
+ if(feedbackReady==1){
+   vec2 centered=uv-.5;
+   vec2 warped=rot(feedbackFlow.x)*centered*feedbackFlow.y+.5;
+   vec4 trail=texture(previousFrame,warped);
+   float edge=smoothstep(.0,.035,warped.x)*smoothstep(.0,.035,warped.y)*(1.-smoothstep(.965,1.,warped.x))*(1.-smoothstep(.965,1.,warped.y));
+   float oldAlpha=trail.a*edge*(.66+.10*bass);
+   float addAlpha=oldAlpha*(1.-opacity)*.85;
+   float combined=clamp(opacity+addAlpha,0.,.98);
+   vec3 premult=col*opacity+trail.rgb*addAlpha;
+   // Small, bounded luminous afterglow even over the current opaque core.
+   premult+=trail.rgb*oldAlpha*opacity*.13;
+   outColor=vec4(clamp(premult/max(combined,.0001),0.,1.),combined);
+ }
 }`;
  // Rasterize observed paired L/R samples into a fixed 256x256 density.
  // No second audio owner, no invented channel, no retained previous trace.
@@ -1177,13 +1197,54 @@ void main(){
   }
   return Object.freeze({tier:()=>tier,ceiling,observe,reset});
  }
- function createCinematic(allowSoftware,maxTier,adaptive){
+ // The mode IDs and underlying 30 mechanisms are unchanged. Different
+ // transport directions emphasize their existing motion, not new presets.
+ const feedbackProfiles=Object.freeze({
+  plasma:Object.freeze([.006,1.008]),tunnel:Object.freeze([0.,1.030]),
+  particles:Object.freeze([-.004,1.010]),starfield:Object.freeze([0.,1.026]),
+  fireworks:Object.freeze([.002,.993]),spiral:Object.freeze([.019,1.005]),
+  vortex:Object.freeze([-.025,1.018]),auroraRibbons:Object.freeze([-.002,1.003])
+ });
+ function feedbackEligible(mode,width,height){
+  // Two RGBA8 surfaces, max combined 16,588,800 bytes (FHD).
+  // Above this budget render the native scene directly, with no upscaling.
+  return Object.hasOwn(feedbackProfiles,mode)&&Number.isInteger(width)&&Number.isInteger(height)&&width>0&&height>0&&width*height<=1920*1080;
+ }
+ function createCinematic(allowSoftware,maxTier,adaptive,enableFeedback){
   let surface=null,gl=null,program=null,vao=null,uniforms=null,signalTexture=null,stereoTexture=null,failed=false,phase=0,status='legacy-canvas',failureReason=null;
+  let feedbackTargets=[],feedbackWidth=0,feedbackHeight=0,feedbackRead=0,feedbackFrames=0,feedbackUnavailable=false;
   const budget=createRenderBudget(maxTier,adaptive);let limitWidth=3840,limitHeight=3840,actualWidth=0,actualHeight=0;
   let historyHead=0,historyCount=0;const spectrumRow=new Uint8Array(128),stereoDensity=new Uint8Array(65536);
   function clearHistory(){historyHead=historyCount=0;spectrumRow.fill(0);stereoDensity.fill(0);}
   const rgb=hex=>{const n=parseInt(hex.slice(1),16);return [(n>>16)/255,((n>>8)&255)/255,(n&255)/255];};
+  function clearFeedback(){
+   if(gl)for(const item of feedbackTargets){try{gl.deleteFramebuffer(item.fbo);gl.deleteTexture(item.tex);}catch{}}
+   feedbackTargets=[];feedbackWidth=feedbackHeight=feedbackRead=feedbackFrames=0;
+  }
+  function ensureFeedback(w,h){
+   if(feedbackTargets.length===2&&feedbackWidth===w&&feedbackHeight===h)return true;
+   clearFeedback();
+   if(feedbackUnavailable)return false;
+   try{
+    gl.activeTexture(gl.TEXTURE2);
+    for(let i=0;i<2;i++){
+     const item={tex:gl.createTexture(),fbo:gl.createFramebuffer()};feedbackTargets.push(item);
+     if(!item.tex||!item.fbo)throw Error('feedback allocation');
+     gl.bindTexture(gl.TEXTURE_2D,item.tex);
+     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+     gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h);
+     gl.bindFramebuffer(gl.FRAMEBUFFER,item.fbo);
+     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,item.tex,0);
+     if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE||gl.getError()!==gl.NO_ERROR)throw Error('feedback framebuffer');
+     gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    feedbackWidth=w;feedbackHeight=h;return true;
+   }catch{clearFeedback();feedbackUnavailable=true;return false;}
+   finally{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);}
+  }
   function release(){
+   clearFeedback();feedbackUnavailable=false;
    if(gl){try{if(signalTexture)gl.deleteTexture(signalTexture);if(stereoTexture)gl.deleteTexture(stereoTexture);if(vao)gl.deleteVertexArray(vao);if(program)gl.deleteProgram(program);gl.getExtension('WEBGL_lose_context')?.loseContext();}catch{}}
    if(surface){surface.width=surface.height=0;}
    surface=gl=program=vao=uniforms=signalTexture=stereoTexture=null;phase=0;clearHistory();budget.reset();actualWidth=actualHeight=0;status='legacy-canvas';
@@ -1204,7 +1265,7 @@ void main(){
     try{vs=compile(gl.VERTEX_SHADER,shaderVertex);fs=compile(gl.FRAGMENT_SHADER,shaderFragment);program=gl.createProgram();if(!program)throw Error('program');gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program)||'shader link');}
     finally{if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);}
     vao=gl.createVertexArray();if(!vao)throw Error('vertex array');
-    uniforms=Object.fromEntries(['size','time','audio','palette[0]','mode','signalMap','historyHead','historyCount','stereoMap','stereoReady'].map(k=>[k,gl.getUniformLocation(program,k)]));
+    uniforms=Object.fromEntries(['size','time','audio','palette[0]','mode','signalMap','historyHead','historyCount','stereoMap','stereoReady','previousFrame','feedbackReady','feedbackFlow'].map(k=>[k,gl.getUniformLocation(program,k)]));
     if(Object.values(uniforms).some(v=>v===null))throw Error('uniform');
     // Fixed 34 KiB R8 texture. Two sample rows and 32 bounded history rows.
     signalTexture=gl.createTexture();if(!signalTexture)throw Error('signal texture');
@@ -1253,8 +1314,28 @@ void main(){
     gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,stereoTexture);gl.uniform1i(uniforms.stereoMap,1);
     gl.uniform1i(uniforms.stereoReady,stereoReady?1:0);
     if(stereoReady)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,256,256,gl.RED,gl.UNSIGNED_BYTE,stereoDensity);
+    // Never sample the attached draw texture. A failed feedback allocation
+    // disables the optional effect, not the existing native scene renderer.
+    const wantsFeedback=enableFeedback&&feedbackEligible(mode,W,H);
+    if(!wantsFeedback&&feedbackTargets.length)clearFeedback();
+    const feedbackActive=wantsFeedback&&ensureFeedback(W,H);
+    gl.activeTexture(gl.TEXTURE2);
+    // In the direct branch bind the existing complete RGBA-compatible R8
+    // signal texture. The shader does not read it when feedbackReady=0.
+    gl.bindTexture(gl.TEXTURE_2D,feedbackActive?feedbackTargets[feedbackRead].tex:signalTexture);
+    gl.uniform1i(uniforms.previousFrame,2);
+    gl.uniform1i(uniforms.feedbackReady,feedbackActive&&feedbackFrames>0?1:0);
+    gl.uniform2fv(uniforms.feedbackFlow,feedbackProfiles[mode]||[0,1]);
     gl.activeTexture(gl.TEXTURE0);
+    if(feedbackActive)gl.bindFramebuffer(gl.FRAMEBUFFER,feedbackTargets[1-feedbackRead].fbo);
     gl.drawArrays(gl.TRIANGLES,0,3);
+    if(feedbackActive){
+     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,feedbackTargets[1-feedbackRead].fbo);
+     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null);
+     gl.blitFramebuffer(0,0,W,H,0,0,W,H,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+     gl.bindFramebuffer(gl.FRAMEBUFFER,null);feedbackRead=1-feedbackRead;
+     feedbackFrames=Math.min(65535,feedbackFrames+1);
+    }
     if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL render');
     ctx.save();try{ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.translate(x,y);ctx.drawImage(surface,0,0,w,h);}finally{ctx.restore();}
     status='webgl2';
@@ -1262,13 +1343,13 @@ void main(){
     budget.observe(performance.now()-started,next.width>W||next.height>H);return true;
    }catch(error){failureReason=String(error?.message||error).slice(0,2048);release();failed=true;return false;}
   }
-  return {draw,release,status:()=>status,failureReason:()=>failureReason,resolution:()=>Object.freeze({width:actualWidth,height:actualHeight,tier:budget.tier(),ceiling:budget.ceiling}),resetPhase:()=>{phase=0;clearHistory();budget.reset();actualWidth=actualHeight=0;status='legacy-canvas';}};
+  return {draw,release,status:()=>status,failureReason:()=>failureReason,resolution:()=>Object.freeze({width:actualWidth,height:actualHeight,tier:budget.tier(),ceiling:budget.ceiling}),feedback:()=>Object.freeze({active:feedbackTargets.length===2,frames:feedbackFrames,width:feedbackWidth,height:feedbackHeight,bytes:feedbackWidth*feedbackHeight*8}),resetPhase:()=>{phase=0;clearHistory();clearFeedback();budget.reset();actualWidth=actualHeight=0;status='legacy-canvas';}};
  }
 
  const allModes=Object.freeze([...modes,...creativeIds]);
  const defaultPalette=Object.freeze(['#6366f1','#c084fc','#a78bfa','#e9d5ff']);
  function create(options={}){
-  const engine=createProducer(),creative=createCreative(),cinematic=createCinematic(options?.allowSoftware===true,options?.maxResolution==='uhd'?3:options?.maxResolution==='qhd'?2:0,options?.adaptive!==false);let previousMode=null,backend='legacy-canvas';
+  const engine=createProducer(),creative=createCreative(),cinematic=createCinematic(options?.allowSoftware===true,options?.maxResolution==='uhd'?3:options?.maxResolution==='qhd'?2:0,options?.adaptive!==false,options?.feedback===true);let previousMode=null,backend='legacy-canvas';
   const f=new Uint8Array(1024),t=new Uint8Array(1024);
   function samples(input,target,neutral){
    if(!(input instanceof Uint8Array)||!input.length){target.fill(neutral);return target;}
@@ -1312,8 +1393,9 @@ void main(){
    status(){return Object.freeze({mode:previousMode,backend});},
    diagnostics(){return Object.freeze({backend,reason:cinematic.failureReason()});},
    resolution(){return cinematic.resolution();},
+   feedback(){return cinematic.feedback();},
    reset(){engine.reset();creative.reset();cinematic.release();previousMode=null;backend='legacy-canvas';}
   });
  }
- return Object.freeze({modes:allModes,baselineModes:modes,creativeAssets,cinematicModes,cinematicPalettes,defaultPalette,rasterStereo,renderDimensions,createRenderBudget,create});
+ return Object.freeze({modes:allModes,baselineModes:modes,creativeAssets,cinematicModes,cinematicPalettes,defaultPalette,rasterStereo,renderDimensions,createRenderBudget,feedbackProfiles,feedbackEligible,create});
 });

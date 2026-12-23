@@ -4902,6 +4902,40 @@
       "validation": "Producer prior actual packaged 30/30 WebGL2; pure sizing/budget tests and 360 mock draw cases passed. Current full native evidence pending.",
       "limitations": "No new actual physical GPU, throughput, 4K full-screen wallpaper or aesthetic certification. Desktop overlay may remain below UHD due to its actual size and performance budget.",
       "assetRights": "Existing first-party MIT source; no new assets."
+    },
+    {
+      "id": "R5-MED-SPECTRUM-P70-TEMPORAL-FEEDBACK-20261223",
+      "kind": "design",
+      "target": "Existing shared cinematic music overlay — eight temporal treatments",
+      "paths": [
+        "src/Music/suite-visualizers.js",
+        "src/Music/WallpaperMusicSurface.cs",
+        "src/Music/wallpaper-music.js",
+        "tests/weather-spatial/MusicVisualEvidence.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/commit/63cf12eb2b224aeab2e56ba1c0cea726d818ac66",
+          "type": "Exact shared producer with bounded two-target framebuffer implementation",
+          "version": "63cf12eb2b224aeab2e56ba1c0cea726d818ac66"
+        },
+        {
+          "url": "https://www.geisswerks.com/about_milkdrop.html",
+          "type": "Existing first-party benchmark for feedback effects; no preset import",
+          "version": "MilkDrop 2"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/8ede348612b1913e48ba0f1711d55fa5aef8f64c/src/Music/wallpaper-music.js",
+          "type": "Current desktop music host and reduced motion/preview ownership",
+          "version": "8ede348612b1913e48ba0f1711d55fa5aef8f64c"
+        }
+      ],
+      "decisions": "Sync exact bytes; enable temporal feedback on live overlay for eight existing mechanisms, no new IDs. Preview and reduced-motion reset state before drawing; existing hidden/teardown paths preserved. Max FHD-area feedback textures, UHD scene direct. Actual previous frames only; no fabricated stereo or new capture owner.",
+      "validation": "Prior exact PASS69 ten Spectrum workflows passed, both native WebView2 jobs 30/30. Producer current pure policy and 360 mock cases passed. Existing native evidence exposes feedback state; real new FBO tests pending.",
+      "limitations": "No new actual physical GPU, throughput, aesthetic or integrated feedback certification. Overlay CI currently uses reduced-motion vectors, full temporal proof belongs to Media Suite native candidate.",
+      "assetRights": "Original first-party mathematical code under existing MIT; no third-party art or presets."
     }
   ]
 }
