@@ -518,10 +518,17 @@ internal static class Program
                             importDialog.Size=new Size(width,520);Application.DoEvents();
                             var footer=AllControls(importDialog).Single(x=>x.Name=="portable-footer");
                             var editor=AllControls(importDialog).Single(x=>x.Name=="portable-content");
-                            int innerWidth=status.Parent!.ClientSize.Width-status.Parent.Padding.Horizontal;
-                            Verify(status.Width==innerWidth&&footer.Width==innerWidth&&editor.Width==innerWidth&&
-                                editor.Bottom<=status.Top&&status.Bottom<=footer.Top&&footer.ClientRectangle.Contains(action.Bounds)&&
-                                importDialog.ImportedSnapshot!=null&&action.Enabled&&importDialog.DialogResult!=DialogResult.OK,
+                            // The dialog queues a second fit after a resize, so allow it a bounded
+                            // time to settle; a layout that stays wrong still fails.
+                            bool Settled()
+                            {
+                                int innerWidth=status.Parent!.ClientSize.Width-status.Parent.Padding.Horizontal;
+                                return status.Width==innerWidth&&footer.Width==innerWidth&&editor.Width==innerWidth&&
+                                    editor.Bottom<=status.Top&&status.Bottom<=footer.Top&&footer.ClientRectangle.Contains(action.Bounds);
+                            }
+                            bool settled=PumpUntil(Settled);
+                            Console.WriteLine($"TRACE portable staged resize {language} {width}: settled={settled}, status={status.Bounds}, editor={editor.Bounds}, footer={footer.Bounds}, action={action.Bounds}, parent={status.Parent!.ClientSize}, padding={status.Parent.Padding.Horizontal}, enabled={action.Enabled}, snapshot={importDialog.ImportedSnapshot!=null}");
+                            Verify(settled&&importDialog.ImportedSnapshot!=null&&action.Enabled&&importDialog.DialogResult!=DialogResult.OK,
                                 "actual "+language+" staged portable import survives resize "+width);
                         }
                         using(var frame=new Bitmap(importDialog.Width,importDialog.Height)){importDialog.DrawToBitmap(frame,new Rectangle(Point.Empty,importDialog.Size));frame.Save(Path.Combine(output,"portable-import-"+language+".png"));}
