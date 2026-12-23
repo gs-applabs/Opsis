@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "scope": "Recovery-first only; no new renders, admission or runtime change.",
+  "date": "2026-12-23",
+  "pendingRuns": [
+    {
+      "run": 51319922787,
+      "status": "queued",
+      "artifacts": 0
+    },
+    {
+      "run": 51322403863,
+      "status": "queued",
+      "artifacts": 0
+    }
+  ],
+  "weather": {
+    "ledger": "addons/opsis-100/authoring/weather-2026-12-08/approved-videos.json",
+    "ledgerGitBlob": "a5e529b8293a5f586fed0cf94891e8b3cd533659",
+    "expected": 10,
+    "priorRecovered": [
+      "opsis-100-066"
+    ],
+    "remaining": 9,
+    "archiveAudit": {
+      "artifact": 17657970283,
+      "run": 51312832436,
+      "name": "opsis-weather-windows-2022.zip",
+      "bytes": 141780944,
+      "sha256": "3972f24ffaf375f62af5bfe62e458879cdfc55b08db6d0ba4530c04d5d5273db",
+      "zipEntriesIncludingNested": 379,
+      "mediaEntries": 2,
+      "candidateHashes": 0,
+      "matched": 0,
+      "errors": 0
+    },
+    "originalLocalArchive": "OPSIS-100-Weather-Update-Source-and-Payload.zip",
+    "originalLocalArchiveSha256": "5177a2accdf1b87ad646617022972f9dca0afc04bb3f7dd4a1435be044485b88",
+    "originalLocalArchiveBytes": 204941851
+  },
+  "seasonal": {
+    "historicalBranch": "authoring/seasonal-source-recovery-r7",
+    "commit": "44255f8cc1f5b1e17ae19a320174c7e9c700abef",
+    "sourcePlates": 6,
+    "reviewVideos": 6,
+    "renderer": "addons/opsis-100/authoring/seasonal-r7/render.py",
+    "rendererBlob": "4107843494ab5eacf99f3803cb6658bf81b3cb62",
+    "disposition": "REJECTED_FOR_ORIGINAL_IDENTITY; historical evidence only, not approved R5 source",
+    "originalApprovedR5ProductionLayers": "missing"
+  },
+  "gaming": {
+    "queueCommit": "194be61215aa558602e3a8db88c56e8031652400",
+    "queuePath": "addons/opsis-100/authoring/GAMING-CINEMATIC-PRODUCTION-QUEUE.md",
+    "CP01": "local historical draft only, not approved final",
+    "Heywood": "excluded",
+    "SantoDomingo": "distinct review recovery still queued"
+  },
+  "spectrumOriginalR6": "exact source and payload remain unverified",
+  "tests": {
+    "localPass": 5,
+    "localTotal": 5,
+    "scriptBlob": "6e35479dd730de441fc69d574f0b1db2758e36a0",
+    "testBlob": "f6861edee666aac0c30c8a7a169c75fe0cdd48dd"
+  }
+}
