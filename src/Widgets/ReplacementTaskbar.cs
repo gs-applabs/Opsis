@@ -51,6 +51,7 @@ internal sealed class ReplacementTaskbar : Form
     private HistoricalTrayStatus.Snapshot _trayStatus=HistoricalTrayStatus.Snapshot.Unknown;
     private long _trayReadAt;
     private bool _trayRoom;
+    private int _detachedAppExtent;
     private string _textEra = "Opsis";
     private EraTaskbarArt.Palette? HistoricalPalette => EraTaskbarArt.For(_textEra);
     private readonly Button _desktop=new(){Text="▏",TabStop=true,Visible=false,AccessibleName="Show desktop / Εμφάνιση επιφάνειας εργασίας"};
@@ -67,6 +68,26 @@ internal sealed class ReplacementTaskbar : Form
     private uint _hoverPid, _hoverThread;
     private bool _hoverOpened;
     internal static int CenterOffset(int available, int occupied) => Math.Max(0,(available-Math.Max(0,occupied))/2);
+
+    // Allocate the actual detached bar, not its saved profile. Optional chrome
+    // must not consume the entire app viewport. Requests are in priority order;
+    // a zero extent means the corresponding control was not requested.
+    internal static (int Start,int Apps,bool[] Optional) FitDetachedChrome(int extent,int requestedStart,int desiredApps,int[] requested)
+    {
+        extent=Math.Max(0,extent);
+        int startMinimum=Math.Min(24,extent);
+        int apps=Math.Clamp(desiredApps,0,extent-startMinimum);
+        int start=Math.Clamp(requestedStart,startMinimum,extent-apps);
+        int remaining=extent-apps-start;
+        var keep=new bool[requested.Length];
+        for(int i=0;i<requested.Length;i++)
+        {
+            if(requested[i]<=0||requested[i]>remaining)continue;
+            keep[i]=true;
+            remaining-=requested[i];
+        }
+        return (start,apps+remaining,keep);
+    }
     private void ClearHover()
     {
         TaskbarWindowPreview.CloseHoverFor(Bounds);
@@ -410,6 +431,8 @@ internal sealed class ReplacementTaskbar : Form
         menu.Items.Add("Windows Quick Settings / Γρήγορες ρυθμίσεις", null, (_, _) => RunGesture("Quick settings"));
         menu.Items.Add("Opsis Quick Settings / Γρήγορες ρυθμίσεις Opsis", null, (_, _) => RunGesture("Opsis Quick settings"));
         menu.Items.Add("Volume / Ένταση", null, (_, _) => RunGesture("Volume"));
+        menu.Items.Add(MainWindow.StudioText("Task view", "Προβολή εργασιών"), null, (_, _) => RunGesture("Task view"));
+        menu.Items.Add(MainWindow.StudioText("Date and time settings", "Ρυθμίσεις ημερομηνίας και ώρας"), null, (_, _) => OpenSettings("ms-settings:dateandtime"));
         menu.Items.Add("OPSIS Widgets / Μικροεφαρμογές",null,(_,_)=>TrayApplicationContext.OpenPage?.Invoke("Widgets"));
         menu.Items.Add("Windows taskbar and tray settings / Ρυθμίσεις γραμμής εργασιών", null, (_, _) => OpenSettings("ms-settings:taskbar"));
         menu.Items.Add("Notification settings", null, (_, _) => OpenSettings("ms-settings:notifications"));
@@ -628,6 +651,26 @@ internal sealed class ReplacementTaskbar : Form
             shortcut.Size=vertical?new Size(32,Math.Max(24,DeviceDpi*24/96)):new Size(Math.Max(25,DeviceDpi*25/96),32);
             shortcut.Invalidate();
         }
+        // Normal native geometry retains its historical layout. Only detached
+        // layouts fit optional controls to the available physical extent.
+        _detachedAppExtent=0;
+        if(OpsisTaskbarDesigner.IsDetached(_visual))
+        {
+            int Axis(Control button)=>vertical?button.Height:button.Width;
+            var optional=new[]{_tray,_taskView,_clock,_desktop,_sound,_network,_notices,_battery};
+            var requested=optional.Select(button=>
+                (ReferenceEquals(button,_battery)?room&&(historical!=null||spectrumTray):button.Visible)?Axis(button):0).ToArray();
+            var allocation=FitDetachedChrome(vertical?ClientSize.Height:ClientSize.Width,Axis(_start),
+                Math.Max(32,Math.Min(64,DeviceDpi*48/96)),requested);
+            if(vertical)_start.Height=allocation.Start;else _start.Width=allocation.Start;
+            for(int i=0;i<optional.Length;i++)
+            {
+                if(ReferenceEquals(optional[i],_battery))_trayRoom=allocation.Optional[i];
+                else optional[i].Visible=allocation.Optional[i];
+            }
+            _detachedAppExtent=allocation.Apps;
+            _root.PerformLayout();
+        }
         foreach (var fixedButton in new[] { _start, _taskView, _clock, _desktop, _tray, _sound, _network, _notices, _battery }) StyleButton(fixedButton, false);
         RefreshHistoricalTray(true);
         _apps.FlowDirection = vertical ? FlowDirection.TopDown : FlowDirection.LeftToRight;
@@ -681,10 +724,19 @@ internal sealed class ReplacementTaskbar : Form
     private void AddItem(string label, Action click, bool active, IntPtr window = default,uint pid=0,uint thread=0,string? iconPath=null,
         HistoricalTaskGroups.Target[]? groupMembers=null,string? appId=null)
     {
+        int gap=_visual.Segmented?Math.Max(3,_visual.ButtonGap):_visual.ButtonGap;
+        int buttonWidth=_vertical?Math.Max(24,Width-2*Math.Max(3,_visual.ButtonGap)-2):_visual.ButtonWidth;
+        if(!_vertical&&_detachedAppExtent>0)
+        {
+            // At least one complete application button fits the available
+            // lane; additional entries remain in the existing scroll owner.
+            gap=Math.Min(gap,Math.Max(0,(_detachedAppExtent-24)/2));
+            buttonWidth=Math.Max(24,Math.Min(buttonWidth,_detachedAppExtent-2*gap));
+        }
         var item = new Button { Text = label, AutoEllipsis = true, AccessibleName = label,
-            Width = _vertical ? Math.Max(24, Width - 2 * Math.Max(3, _visual.ButtonGap) - 2) : _visual.ButtonWidth,
+            Width = buttonWidth,
             Height = OpsisTaskbarDesigner.ButtonHeight(_visual, _vertical, Height),
-            Margin = new Padding(_visual.Segmented ? Math.Max(3, _visual.ButtonGap) : _visual.ButtonGap), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand,
+            Margin = new Padding(gap), FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand,
             BackColor = active ? UiTheme.SurfaceHover : UiTheme.Surface, ForeColor = active ? UiTheme.AccentCyan : UiTheme.TextPrimary };
         item.Tag = groupMembers is {Length:>1}?groupMembers:(object)window;
         if((HistoricalPalette!=null||_textEra=="Opsis")&&!SystemInformation.HighContrast)

@@ -1163,6 +1163,21 @@ try
     terminalPluginHost.FolderLoader = _=>terminalLoads++;
     Check(!terminalPluginHost.ConsiderFolder(folder,true) && terminalLoads==0,
         "Terminal plugin host refuses further package loads");
+    // Real detached taskbar chrome allocation: exercise the exact helper
+    // used by ApplyState without creating a shell surface or changing settings.
+    foreach(int extent in new[]{100,144,240,420,800,1600})
+    {
+        var requests=new[]{25,42,104,22,25,25,25,25};
+        var fitted=MotionDesk.Widgets.ReplacementTaskbar.FitDetachedChrome(extent,66,48,requests);
+        int used=fitted.Start+fitted.Apps+requests.Where((size,index)=>fitted.Optional[index]).Sum();
+        Check(used==extent&&fitted.Start>=24&&fitted.Apps>=48,
+            "R5 detached taskbar retains app viewport at "+extent);
+        if(extent>=800)Check(fitted.Optional.All(x=>x)&&fitted.Start==66,
+            "R5 detached taskbar preserves full chrome when it fits "+extent);
+    }
+    var absentChrome=MotionDesk.Widgets.ReplacementTaskbar.FitDetachedChrome(100,66,48,new[]{0,0,104,0});
+    Check(!absentChrome.Optional.Any(x=>x)&&absentChrome.Apps>=48,
+        "R5 compact FLOAT keeps disabled or oversized optional controls out of the lane");
     Check(MotionDesk.Widgets.ReplacementTaskbar.CenterOffset(600,400)==100 &&
         MotionDesk.Widgets.ReplacementTaskbar.CenterOffset(300,400)==0,"Taskbar center alignment uses occupied extent");
     Check(MotionDesk.Widgets.TaskbarWindowPreview.MatchesIdentity(12,34,12,34) &&
