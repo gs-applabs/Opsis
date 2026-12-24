@@ -335,6 +335,12 @@ public sealed partial class MainWindow
                     }
                     catch (Exception ex) { MessageBox.Show(this, ex.Message, "Opsis Theme Bundle", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                 }),
+                (StudioText("Compare theme variants", "Σύγκριση παραλλαγών θέματος"), (_, _) =>
+                {
+                    using var dialog = new ThemeVariantsDialog();
+                    dialog.ShowDialog(this);
+                    RefreshScenes();
+                }),
                 (StudioText("Import theme bundle", "Εισαγωγή θέματος"), (_, _) =>
                 {
                     using var dialog = new OpenFileDialog

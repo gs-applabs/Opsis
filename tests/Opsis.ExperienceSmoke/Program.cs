@@ -41,6 +41,11 @@ if (args.Length == 2 && args[0] == "--verify-builtin-video-gallery")
     return;
 }
 
+if(args.Length==1&&args[0]=="--theme-variants")
+{
+    Environment.ExitCode=ThemeVariantChecks.Run();
+    return;
+}
 if(args.Length==2&&args[0]=="--quick-settings-review")
 {
     QuickSettingsEvidence.Export(args[1]);

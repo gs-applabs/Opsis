@@ -42,9 +42,17 @@ public static class OpsisThemeBundle
     public static void ExportCurrent(string name, string destination)
     {
         ValidatePackagePath(destination);
-        var appearance = AppearancePresets.Capture(name);
-        var scene = WeatherSceneComposer.Capture(name);
+        Export(AppearancePresets.Capture(name), WeatherSceneComposer.Capture(name), destination);
+    }
+
+    /// <summary>Write a validated bundle from given settings; never overwrites and never applies anything.</summary>
+    internal static void Export(AppearancePresets.Preset appearance, WeatherSceneComposer.Scene scene, string destination)
+    {
+        ValidatePackagePath(destination);
+        AppearancePresets.Validate(appearance);
         WeatherSceneComposer.Validate(scene);
+        if (!string.Equals(appearance.Name, scene.Name, StringComparison.Ordinal))
+            throw new InvalidDataException("Theme appearance and scene names differ.");
         var a = JsonSerializer.Serialize(appearance, Json);
         var b = JsonSerializer.Serialize(scene, Json);
         var header = JsonSerializer.Serialize(new PackageHeader
@@ -394,13 +402,22 @@ public static class OpsisThemeBundle
         var (header, appearance, scene) = ReadBundle(stream);
         if (!string.Equals(header.Name, reviewed.Name, StringComparison.Ordinal))
             throw new InvalidDataException("Reviewed theme identity changed.");
+        SaveNew(appearance, scene, "Before importing reviewed theme");
+        return header.Name;
+    }
+
+    /// <summary>Store one named preset and scene pair. Refuses existing names; no OS setting changes.</summary>
+    internal static void SaveNew(AppearancePresets.Preset appearance, WeatherSceneComposer.Scene scene, string snapshotReason)
+    {
+        AppearancePresets.Validate(appearance);
+        WeatherSceneComposer.Validate(scene);
         lock (ImportGate)
         {
-        // Neither target may be overwritten. No OS setting changes during import.
+        // Neither target may be overwritten.
         if (AppearancePresets.List().Contains(appearance.Name, StringComparer.OrdinalIgnoreCase) ||
             WeatherSceneComposer.List().Contains(scene.Name, StringComparer.OrdinalIgnoreCase))
             throw new IOException("A local preset or scene already uses this name.");
-        OpsisRecoveryHub.Snapshot("Before importing reviewed theme");
+        OpsisRecoveryHub.Snapshot(snapshotReason);
         AppearancePresets.SavePortable(appearance);
         try { WeatherSceneComposer.Save(scene); }
         catch (Exception failure)
@@ -408,7 +425,6 @@ public static class OpsisThemeBundle
             Compensate(failure, () => RemoveCreatedAppearance(appearance));
             throw;
         }
-        return header.Name;
         }
     }
 }
