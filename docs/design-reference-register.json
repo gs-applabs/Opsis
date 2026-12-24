@@ -6868,6 +6868,54 @@
       "decisions": "Initialize reset button reference before construction of the callbacks and guard only the pre-construction reference; retain existing behavior after construction. Update test to require one active serial runner and both original canonical compatibility jobs and exact Signature pin/command; retain every existing ABI and provider guard.",
       "validation": "Actual prior logs inspected; 8 source/route checks passed and JS syntax checked. New Windows compile and complete serial execution pending.",
       "limitations": "No new runtime or visual PASS yet. Older successful Media Suite phase applies to its exact candidate; other phases blocked/failed. Parallel approved wallpaper changes retained."
+    },
+    {
+      "id": "R5-OPS-VARIANTS-COLLECTIONS-RULE-PREVIEW-20261224",
+      "kind": "design",
+      "target": "Theme variant comparison, Explorer tag collections and workspace rule preview dialogs",
+      "paths": [
+        "src/Services/AutomationService.cs",
+        "src/Services/ExplorerCollections.cs",
+        "src/Services/OpsisThemeBundle.cs",
+        "src/Services/ThemeRecipeVariants.cs",
+        "src/UI/ExplorerCollectionsDialog.cs",
+        "src/UI/MainWindow.Experience.cs",
+        "src/UI/MainWindow.cs",
+        "src/UI/OpsisFileBrowser.cs",
+        "src/UI/ThemeVariantsDialog.cs",
+        "tests/Opsis.ExperienceSmoke/AutomationRuleChecks.cs",
+        "tests/Opsis.ExperienceSmoke/ExplorerCollectionChecks.cs",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "tests/Opsis.ExperienceSmoke/ThemeVariantChecks.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/0de91d90e251774734d25aa26310ea550fdc7c17/src/Services/OpsisThemeBundle.cs",
+          "type": "Existing production owner extended by this change",
+          "version": "0de91d90e251774734d25aa26310ea550fdc7c17"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/0de91d90e251774734d25aa26310ea550fdc7c17/src/UI/OpsisFileBrowser.cs",
+          "type": "Existing production owner extended by this change",
+          "version": "0de91d90e251774734d25aa26310ea550fdc7c17"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/0de91d90e251774734d25aa26310ea550fdc7c17/src/Services/AutomationService.cs",
+          "type": "Existing production owner extended by this change",
+          "version": "0de91d90e251774734d25aa26310ea550fdc7c17"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/0de91d90e251774734d25aa26310ea550fdc7c17/src/UI/MainWindow.ThemeReview.cs",
+          "type": "Existing production owner extended by this change",
+          "version": "0de91d90e251774734d25aa26310ea550fdc7c17"
+        }
+      ],
+      "assetRights": "No new images, icons, fonts or third-party assets; standard Windows Forms controls with existing UiTheme colors and fonts.",
+      "decisions": "Reuse the existing dialog, list and checkbox patterns and the existing owners. Comparison, tagging and rule preview change nothing on the desktop; saving a variant never overwrites; tagging never writes to the tagged file.",
+      "validation": "Release build and three local logic checks (13, 17 and 7 assertions). The new dialogs were not rendered or clicked.",
+      "limitations": "No visual, DPI, keyboard or screen reader acceptance. New texts are English and Greek only, like neighbouring StudioText entries."
     }
   ]
 }
