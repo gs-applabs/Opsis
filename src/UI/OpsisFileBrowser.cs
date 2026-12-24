@@ -196,6 +196,8 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
         AddItemAction("Move to folder… / Μετακίνηση σε φάκελο",()=>TransferSelected(true));
         AddItemAction("Request Recycle Bin / Μεταφορά στον Κάδο",RecycleSelected);
         AddItemAction("Reveal in Windows Explorer / Εμφάνιση στον Explorer",()=>{RevealSelected();return Task.CompletedTask;});
+        AddItemAction("Tags… / Ετικέτες…",()=>{EditTags();return Task.CompletedTask;});
+        AddItemAction("Tag collections… / Συλλογές ετικετών…",ShowCollections);
         _itemMenu.Opening+=(_,e)=>e.Cancel=_closed||_busy||Selected is not {Linked:false}; // single-item menu; Ctrl+C supports multiple selections
         _list.MouseDown+=(_,e)=>{
             if(e.Button!=MouseButtons.Right)return;
@@ -243,6 +245,29 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             foreach (var art in _iconArtwork) art.Dispose();
             foreach (var item in _artButtons) item.Button.Image?.Dispose();
         };
+    }
+
+    // Tags are Opsis metadata; the selected file or folder is never modified.
+    private void EditTags()
+    {
+        if(Selected is not {Linked:false} entry)return;
+        using var dialog=new Form{Text="Tags / Ετικέτες — "+entry.Name,StartPosition=FormStartPosition.CenterParent,
+            ClientSize=new Size(460,110),FormBorderStyle=FormBorderStyle.FixedDialog,MinimizeBox=false,MaximizeBox=false,
+            BackColor=UiTheme.Surface,ForeColor=UiTheme.TextPrimary,Font=UiTheme.FontBody};
+        var input=new TextBox{Dock=DockStyle.Top,Text=string.Join(", ",ExplorerCollections.TagsFor(entry.Path)),
+            AccessibleName="Tags separated by commas / Ετικέτες χωρισμένες με κόμμα",
+            PlaceholderText="work, taxes, 2026"};
+        var hint=new Label{Dock=DockStyle.Top,Height=26,Text=input.AccessibleName};
+        var ok=new Button{Dock=DockStyle.Bottom,Height=35,Text="Save / Αποθήκευση",DialogResult=DialogResult.OK};
+        dialog.Controls.Add(input);dialog.Controls.Add(hint);dialog.Controls.Add(ok);dialog.AcceptButton=ok;
+        if(dialog.ShowDialog(this)!=DialogResult.OK||_closed)return;
+        ExplorerCollections.SetTags(entry.Path,input.Text.Split(','));
+        _status.Text="Tags saved; the item was not changed / Οι ετικέτες αποθηκεύτηκαν";
+    }
+    private async Task ShowCollections()
+    {
+        using var dialog=new ExplorerCollectionsDialog();
+        if(dialog.ShowDialog(this)==DialogResult.OK&&!_closed&&dialog.Folder!=null)await Navigate(dialog.Folder);
     }
 
     private void AddItemAction(string title,Func<Task> action)
@@ -420,6 +445,7 @@ internal sealed class OpsisFileBrowser : EraChromeWindow
             Item("Close tab / Κλείσιμο καρτέλας",_closeTab.Enabled,()=>Do(CloseTab));
             Item("Save tabs / Αποθήκευση καρτελών",_saveTabs.Enabled,()=>Do(SaveTabs));
             Item("Saved folders / Συνεδρίες",_savedFolders.Enabled,ChooseSessionFolder);
+            Item("Tag collections / Συλλογές ετικετών",true,ShowCollections);
             Item("Open Recycle Bin / Κάδος",true,()=>Do(()=>{var info=new ProcessStartInfo("explorer.exe"){UseShellExecute=false};info.ArgumentList.Add("shell:RecycleBinFolder");Process.Start(info)?.Dispose();}));
         }
         _modernMenu.Show(anchor,new Point(0,anchor.Height));
