@@ -5951,7 +5951,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             foreach (var rule in AutomationService.Instance.Rules)
             {
                 var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 2, 0, 4) };
-                var check = new FlatCheckBox { Text = $"{rule.Name}  ·  {rule.TriggerProcess}  [{rule.PowerCondition}, ≤{rule.BatteryBelowPercent}%] →  {rule.Profile}", Checked = rule.Enabled, AutoSize = true, BackColor = UiTheme.PageBackground, Padding = new Padding(0, 4, 0, 0) };
+                var check = new FlatCheckBox { Text = $"{rule.Name}  ·  {rule.TriggerProcess}  [{rule.PowerCondition}, ≤{rule.BatteryBelowPercent}%{(rule.MonitorCount > 0 ? ", " + StudioText("monitors", "οθόνες") + " " + rule.MonitorCount : "")}] →  {rule.Profile}", Checked = rule.Enabled, AutoSize = true, BackColor = UiTheme.PageBackground, Padding = new Padding(0, 4, 0, 0) };
                 check.CheckedChanged += (_, _) => { rule.Enabled = check.Checked; AutomationService.Instance.Save(); };
                 row.Controls.Add(check);
 
@@ -5981,10 +5981,58 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 AutomationService.Instance.Save();
                 ShowAutomation();
             }));
+            addRow.Controls.Add(NewHoverButton(StudioText("Preview rules now", "Προεπισκόπηση κανόνων τώρα"), PreviewAutomationRules));
             panel.Controls.Add(addRow);
 
             SetPage("Page.Automation.Title", panel);
         }
+
+        // Read-only: explains each rule against the current state and lists what the winning profile would change.
+        private void PreviewAutomationRules()
+        {
+            try
+            {
+                RunningProcessCache.TryReadNames(out var names);
+                var context = AutomationService.CurrentContext(names);
+                var text = new System.Text.StringBuilder();
+                text.AppendLine(StudioText("Preview only. Nothing is loaded or changed.", "Μόνο προεπισκόπηση. Δεν φορτώνεται και δεν αλλάζει τίποτα."));
+                text.AppendLine();
+                text.AppendLine(StudioText("Monitors now: ", "Οθόνες τώρα: ") + context.Monitors);
+                foreach (var monitor in MonitorTopologyService.Current())
+                    text.AppendLine($"  {monitor.DeviceName}: {monitor.Bounds.Width}×{monitor.Bounds.Height} @ ({monitor.Bounds.X}, {monitor.Bounds.Y}), {monitor.Dpi} DPI" +
+                        (monitor.Primary ? StudioText(" (primary)", " (κύρια)") : ""));
+                text.AppendLine();
+                foreach (var item in AutomationService.Explain(AutomationService.Instance.Rules, context))
+                {
+                    text.AppendLine($"{item.Rule.Name} → {item.Rule.Profile}: " + DescribeRuleState(item.State) +
+                        (item.Wins ? StudioText(" — this one would be used", " — αυτός θα χρησιμοποιηθεί") : ""));
+                    if (!item.Wins) continue;
+                    try
+                    {
+                        var review = WorkspaceProfileService.Review(item.Rule.Profile);
+                        text.AppendLine($"  {StudioText("Widget changes", "Αλλαγές widget")}: {review.Changes.Count}, " +
+                            $"{StudioText("zone changes", "αλλαγές ζωνών")}: {review.Zones.Count}");
+                        foreach (var setting in review.Settings)
+                            text.AppendLine($"  {setting.Key}: {setting.Before} → {setting.After}");
+                    }
+                    catch (Exception ex) { text.AppendLine("  " + ex.Message); }
+                }
+                MessageBox.Show(this, text.ToString(), StudioText("Rule preview", "Προεπισκόπηση κανόνων"));
+            }
+            catch (Exception ex) { ReportStatus(ex.Message, StatusKind.Error); }
+        }
+
+        private static string DescribeRuleState(AutomationService.RuleState state) => state switch
+        {
+            AutomationService.RuleState.Disabled => StudioText("off", "ανενεργός"),
+            AutomationService.RuleState.Incomplete => StudioText("incomplete", "ελλιπής"),
+            AutomationService.RuleState.PowerMismatch => StudioText("power source differs", "διαφορετική τροφοδοσία"),
+            AutomationService.RuleState.BatteryMismatch => StudioText("battery not below the limit", "η μπαταρία δεν είναι κάτω από το όριο"),
+            AutomationService.RuleState.MonitorMismatch => StudioText("different number of monitors", "διαφορετικός αριθμός οθονών"),
+            AutomationService.RuleState.ProcessUnknown => StudioText("running programs unavailable", "μη διαθέσιμη λίστα προγραμμάτων"),
+            AutomationService.RuleState.ProcessNotRunning => StudioText("program not running", "το πρόγραμμα δεν εκτελείται"),
+            _ => StudioText("matches", "ισχύει")
+        };
 
         private static HoverButton NewHoverButton(string text, Action onClick)
         {
@@ -6004,7 +6052,7 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             {
                 Text = LocalizationManager.T("Automation.RuleDialogTitle"),
                 StartPosition = FormStartPosition.CenterParent,
-                Size = new Size(440, 340),
+                Size = new Size(440, 372),
                 FormBorderStyle = FormBorderStyle.FixedDialog,
                 MinimizeBox = false,
                 MaximizeBox = false,
@@ -6026,13 +6074,18 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
                 Location = new Point(195, 170), AutoSize = true, ForeColor = UiTheme.TextPrimary };
             var belowNumber = new NumericUpDown { Location = new Point(195, 190), Width = 160, Minimum = 0, Maximum = 100,
                 Value = Math.Clamp(rule.BatteryBelowPercent, 0, 100) };
-            var okBtn = new Button { Text = LocalizationManager.T("Common.OK"), Location = new Point(228, 244), DialogResult = DialogResult.OK };
-            var cancelBtn = new Button { Text = LocalizationManager.T("Common.Cancel"), Location = new Point(316, 244), DialogResult = DialogResult.Cancel };
+            var monitorLabel = new Label { Text = StudioText("Only with this many monitors (0 = any)", "Μόνο με τόσες οθόνες (0 = όσες να 'ναι)"),
+                Location = new Point(14, 224), AutoSize = true, ForeColor = UiTheme.TextPrimary };
+            var monitorNumber = new NumericUpDown { Location = new Point(14, 244), Width = 90, Minimum = 0, Maximum = 16,
+                Value = Math.Clamp(rule.MonitorCount, 0, 16), AccessibleName = monitorLabel.Text };
+            var okBtn = new Button { Text = LocalizationManager.T("Common.OK"), Location = new Point(228, 282), DialogResult = DialogResult.OK };
+            var cancelBtn = new Button { Text = LocalizationManager.T("Common.Cancel"), Location = new Point(316, 282), DialogResult = DialogResult.Cancel };
             dialog.Controls.Add(nameLabel); dialog.Controls.Add(nameBox);
             dialog.Controls.Add(procLabel); dialog.Controls.Add(procBox);
             dialog.Controls.Add(profileLabel); dialog.Controls.Add(profileBox);
             dialog.Controls.Add(powerLabel); dialog.Controls.Add(powerCombo);
             dialog.Controls.Add(belowLabel); dialog.Controls.Add(belowNumber);
+            dialog.Controls.Add(monitorLabel); dialog.Controls.Add(monitorNumber);
             dialog.Controls.Add(okBtn); dialog.Controls.Add(cancelBtn);
             dialog.AcceptButton = okBtn; dialog.CancelButton = cancelBtn;
             dialog.HandleCreated += (_, _) => GlassBlur.ApplyWindowDropShadow(dialog.Handle);
@@ -6040,11 +6093,12 @@ WmvConversionService.PromptInstallFfmpeg(wmvFiles.Length);
             if (dialog.ShowDialog(this) != DialogResult.OK || string.IsNullOrWhiteSpace(nameBox.Text)) return false;
             var draft = new AutomationRule { Name=nameBox.Text.Trim(), TriggerProcess=procBox.Text.Trim(),
                 Profile=profileBox.Text.Trim(), PowerCondition=powerCombo.SelectedItem?.ToString() ?? "Any",
-                BatteryBelowPercent=(int)belowNumber.Value, Enabled=rule.Enabled };
+                BatteryBelowPercent=(int)belowNumber.Value, MonitorCount=(int)monitorNumber.Value, Enabled=rule.Enabled };
             try { AutomationService.ValidateTemplate(draft); }
             catch(Exception ex) { MessageBox.Show(this, ex.Message, "Opsis"); return false; }
             rule.Name=draft.Name; rule.TriggerProcess=draft.TriggerProcess; rule.Profile=draft.Profile;
             rule.PowerCondition=draft.PowerCondition; rule.BatteryBelowPercent=draft.BatteryBelowPercent;
+            rule.MonitorCount=draft.MonitorCount;
             return true;
         }
 

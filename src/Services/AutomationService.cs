@@ -11,6 +11,9 @@ public sealed class AutomationRule
     public bool Enabled { get; set; } = true;
     public string PowerCondition { get; set; } = "Any"; // Any | Battery | AC
     public int BatteryBelowPercent { get; set; } // 0: no battery threshold
+    // 0: any display setup. Omitted when unused so existing rule files keep their bytes.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int MonitorCount { get; set; }
 }
 
 public sealed class AutomationService : IDisposable
@@ -21,7 +24,7 @@ public sealed class AutomationService : IDisposable
         if (data.Length is <= 0 or > 16384) throw new InvalidDataException("Automation template exceeds quota.");
         using var doc = JsonDocument.Parse(data);
         PluginCapabilityManifest.RequireUniqueFields(doc.RootElement);
-        var allowed = new HashSet<string>(StringComparer.Ordinal) { "Name", "TriggerProcess", "Profile", "Enabled", "PowerCondition", "BatteryBelowPercent" };
+        var allowed = new HashSet<string>(StringComparer.Ordinal) { "Name", "TriggerProcess", "Profile", "Enabled", "PowerCondition", "BatteryBelowPercent", "MonitorCount" };
         if (doc.RootElement.EnumerateObject().Any(x => !allowed.Contains(x.Name)))
             throw new InvalidDataException("Unsupported automation template field.");
         var rule = doc.RootElement.Deserialize<AutomationRule>() ?? throw new InvalidDataException("Invalid automation template.");
@@ -38,8 +41,9 @@ public sealed class AutomationService : IDisposable
             NormalizeProcessTrigger(rule.TriggerProcess) == null ||
             rule.TriggerProcess.Any(c => !char.IsLetterOrDigit(c) && c is not ('.' or '_' or '-' or ' ')) ||
             rule.PowerCondition is not ("Any" or "Battery" or "AC") ||
-            rule.BatteryBelowPercent is < 0 or > 100 ||
-            (string.IsNullOrWhiteSpace(rule.TriggerProcess) && rule.PowerCondition == "Any" && rule.BatteryBelowPercent == 0))
+            rule.BatteryBelowPercent is < 0 or > 100 || rule.MonitorCount is < 0 or > 16 ||
+            (string.IsNullOrWhiteSpace(rule.TriggerProcess) && rule.PowerCondition == "Any" && rule.BatteryBelowPercent == 0 &&
+                rule.MonitorCount == 0))
             throw new InvalidDataException("Invalid automation rule; choose a process or power trigger and a local profile name.");
     }
 
@@ -49,7 +53,8 @@ public sealed class AutomationService : IDisposable
         if (Rules.Count >= MaximumRules || Rules.Any(x => string.Equals(x.Name,rule.Name,StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException("Rule limit reached or rule name already exists.");
         var copy = new AutomationRule { Name=rule.Name, TriggerProcess=rule.TriggerProcess, Profile=rule.Profile,
-            PowerCondition=rule.PowerCondition, BatteryBelowPercent=rule.BatteryBelowPercent, Enabled=false };
+            PowerCondition=rule.PowerCondition, BatteryBelowPercent=rule.BatteryBelowPercent,
+            MonitorCount=rule.MonitorCount, Enabled=false };
         OpsisRecoveryHub.Snapshot("Before importing automation template");
         Rules.Add(copy);
         try { Save(); } catch { Rules.Remove(copy); Reconcile(); throw; }
@@ -91,8 +96,52 @@ public sealed class AutomationService : IDisposable
 
     internal static bool HasTrigger(AutomationRule rule) => rule.Enabled &&
         rule.PowerCondition is ("Any" or "Battery" or "AC") && rule.BatteryBelowPercent is >= 0 and <= 100 &&
+        rule.MonitorCount is >= 0 and <= 16 &&
         NormalizeProcessTrigger(rule.TriggerProcess) is string process && IsExactProfileName(rule.Profile) &&
-        (process.Length > 0 || rule.PowerCondition is "Battery" or "AC" || rule.BatteryBelowPercent > 0);
+        (process.Length > 0 || rule.PowerCondition is "Battery" or "AC" || rule.BatteryBelowPercent > 0 || rule.MonitorCount > 0);
+
+    internal sealed record RuleContext(bool OnBattery, bool OnAc, float BatteryFraction, int Monitors,
+        IReadOnlySet<string>? Processes);
+    internal enum RuleState { Disabled, Incomplete, PowerMismatch, BatteryMismatch, MonitorMismatch, ProcessUnknown, ProcessNotRunning, Matches }
+    internal sealed record RuleExplanation(AutomationRule Rule, RuleState State, bool Wins);
+
+    internal static RuleContext CurrentContext(IReadOnlySet<string>? processes)
+    {
+        var power = System.Windows.Forms.SystemInformation.PowerStatus;
+        return new RuleContext(power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline,
+            power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online, power.BatteryLifePercent,
+            System.Windows.Forms.Screen.AllScreens.Length, processes);
+    }
+
+    // The single condition check used by both the timer and the preview.
+    internal static RuleState Match(AutomationRule rule, RuleContext context)
+    {
+        if (!rule.Enabled) return RuleState.Disabled;
+        if (!HasTrigger(rule)) return RuleState.Incomplete;
+        if ((rule.PowerCondition == "Battery" && !context.OnBattery) || (rule.PowerCondition == "AC" && !context.OnAc))
+            return RuleState.PowerMismatch;
+        if (rule.BatteryBelowPercent > 0 && !(context.BatteryFraction is >= 0 and <= 1 &&
+            context.BatteryFraction * 100 <= rule.BatteryBelowPercent))
+            return RuleState.BatteryMismatch;
+        if (rule.MonitorCount > 0 && context.Monitors != rule.MonitorCount) return RuleState.MonitorMismatch;
+        string process = NormalizeProcessTrigger(rule.TriggerProcess)!;
+        if (process.Length == 0) return RuleState.Matches;
+        if (context.Processes == null) return RuleState.ProcessUnknown;
+        return context.Processes.Contains(process) ? RuleState.Matches : RuleState.ProcessNotRunning;
+    }
+
+    /// <summary>Dry run: why each rule would or would not apply now. Loads and changes nothing.</summary>
+    internal static IReadOnlyList<RuleExplanation> Explain(IEnumerable<AutomationRule> rules, RuleContext context)
+    {
+        bool taken = false;
+        return rules.Select(rule =>
+        {
+            var state = Match(rule, context);
+            bool wins = state == RuleState.Matches && !taken;
+            taken |= wins;
+            return new RuleExplanation(rule, state, wins);
+        }).ToArray();
+    }
     internal static bool MayRun(bool ready, bool demand, bool permitted, bool review, bool hold) =>
         ready && demand && permitted && !review && !hold;
     internal static bool HasEnabledRules => _instance is { _configurationValid: true } service && service._committed.Any(HasTrigger);
@@ -165,7 +214,7 @@ public sealed class AutomationService : IDisposable
         {
             int index = unused.FindIndex(old => old.Name == row.Name && old.TriggerProcess == row.TriggerProcess &&
                 old.Profile == row.Profile && old.Enabled == row.Enabled && old.PowerCondition == row.PowerCondition &&
-                old.BatteryBelowPercent == row.BatteryBelowPercent);
+                old.BatteryBelowPercent == row.BatteryBelowPercent && old.MonitorCount == row.MonitorCount);
             if (index >= 0)
             {
                 result.Add(unused[index]);
@@ -173,7 +222,7 @@ public sealed class AutomationService : IDisposable
             }
             else result.Add(new AutomationRule { Name = row.Name, TriggerProcess = row.TriggerProcess,
                 Profile = row.Profile, Enabled = row.Enabled, PowerCondition = row.PowerCondition,
-                BatteryBelowPercent = row.BatteryBelowPercent });
+                BatteryBelowPercent = row.BatteryBelowPercent, MonitorCount = row.MonitorCount });
         }
         return result;
     }
@@ -270,24 +319,11 @@ public sealed class AutomationService : IDisposable
             if (!RunningProcessCache.TryReadNames(out var names)) return;
             processNames = names;
         }
-        var power = System.Windows.Forms.SystemInformation.PowerStatus;
+        var context = CurrentContext(processNames);
         AutomationRule? winner = null;
         foreach (var r in active)
         {
-            bool powerMatches = r.PowerCondition switch
-            {
-                "Battery" => power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Offline,
-                "AC" => power.PowerLineStatus == System.Windows.Forms.PowerLineStatus.Online,
-                "Any" => true,
-                _ => false
-            };
-            if (r.BatteryBelowPercent > 0)
-                powerMatches &= power.BatteryLifePercent is >= 0 and <= 1 &&
-                    power.BatteryLifePercent * 100 <= Math.Clamp(r.BatteryBelowPercent, 1, 100);
-            string? trigger = NormalizeProcessTrigger(r.TriggerProcess);
-            bool running = powerMatches && trigger != null &&
-                (trigger.Length == 0 || processNames?.Contains(trigger) == true);
-            if (!running) { _wasRunning.Remove(r); continue; }
+            if (Match(r, context) != RuleState.Matches) { _wasRunning.Remove(r); continue; }
             if (!_wasRunning.Add(r)) continue;
             // One workspace owner per polling cycle: first newly matching
             // rule in the saved list wins, rather than reloading several profiles.

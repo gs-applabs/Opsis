@@ -51,6 +51,11 @@ if(args.Length==1&&args[0]=="--explorer-collections")
     Environment.ExitCode=ExplorerCollectionChecks.Run();
     return;
 }
+if(args.Length==1&&args[0]=="--rule-preview")
+{
+    Environment.ExitCode=AutomationRuleChecks.Run();
+    return;
+}
 if(args.Length==2&&args[0]=="--quick-settings-review")
 {
     QuickSettingsEvidence.Export(args[1]);
