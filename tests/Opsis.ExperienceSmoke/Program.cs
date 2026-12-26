@@ -1408,6 +1408,19 @@ try
         !UpdateCheckService.TryParseStableReleaseTag("vv3.6.0", out _) &&
         UpdateCheckService.CompareProductVersions(new Version(3,6,0), new Version(3,6,0,0)) == 0,
         "stable release tags and zero revision equivalence");
+    var noticeCurrent = new Version(3, 5, 0);
+    var noticeFound = new Version(3, 6, 0);
+    Check(UpdateCheckService.ShouldNotifyRelease(noticeCurrent, noticeFound, null),
+        "unseen newer release is admitted");
+    Check(!UpdateCheckService.ShouldNotifyRelease(noticeCurrent, noticeFound, "v3.6.0.0") &&
+        !UpdateCheckService.ShouldNotifyRelease(noticeCurrent, noticeFound, "V3.6.0"),
+        "normalized aliases never repeat a seen release");
+    Check(!UpdateCheckService.ShouldNotifyRelease(noticeCurrent, noticeFound, "v3.6.1") &&
+        !UpdateCheckService.ShouldNotifyRelease(noticeFound, noticeFound, null),
+        "older or current release cannot generate a new notification");
+    Check(!UpdateCheckService.ShouldNotifyRelease(noticeCurrent, noticeFound, null, noticeFound) &&
+        UpdateCheckService.ShouldNotifyRelease(noticeCurrent, new Version(3,6,1), null, noticeFound),
+        "session acceptance suppresses repeat after persistent write failure");
     Check(UpdateCheckService.Parse(u83Metadata.Replace(u83Tag, u83Tag + "-rc1"), u83Current) == null,
         "stable updater rejects RC suffix even if metadata falsely declares stable");
     Check(UpdateCheckService.Parse(u83Metadata, u83Current)?.CanInstallAutomatically == true,

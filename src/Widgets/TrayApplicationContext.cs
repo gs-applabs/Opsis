@@ -63,6 +63,9 @@ namespace MotionDesk.Widgets
         private bool _compatibilityIsolationApplied;
         private System.Threading.CancellationTokenSource? _releaseCheckCancellation;
         private long _nextReleaseProbe;
+        private UpdateCheckService.UpdateInfo? _pendingReleaseNotification;
+        private long _pendingReleaseExpiresAt;
+        private Version? _lastAcceptedRelease;
         private bool _compatibilityIsolationComplete;
         private readonly HashSet<string> _isolatedOwners = new(StringComparer.Ordinal);
 
@@ -964,39 +967,80 @@ namespace MotionDesk.Widgets
             catch (Exception ex) { RotatingLogger.Write("Endurance sample unavailable: " + ex.GetType().Name); }
         }
 
+        private bool ReleaseNotificationsAllowed() =>
+            !_containersOnly && !SafeModeService.IsSafeMode && !WindowsUpdateGuard.RequiresReview &&
+            !WindowsUpdateGuard.RuntimeHold && System.Threading.Volatile.Read(ref _exitStarted) == 0 &&
+            Environment.GetEnvironmentVariable("OPSIS_E2E") != "1" && AppSettings.Peek().UpdateCheckEnabled;
+
         private async void CheckReleaseNotifications()
         {
-            if (_containersOnly || SafeModeService.IsSafeMode || WindowsUpdateGuard.RequiresReview || WindowsUpdateGuard.RuntimeHold ||
-                System.Threading.Volatile.Read(ref _exitStarted) != 0 ||
-                Environment.GetEnvironmentVariable("OPSIS_E2E") == "1" ||
-                _releaseCheckCancellation != null || Environment.TickCount64 < _nextReleaseProbe ||
+            if (!ReleaseNotificationsAllowed())
+            {
+                _pendingReleaseNotification = null;
+                return;
+            }
+            if (_releaseCheckCancellation != null || Environment.TickCount64 < _nextReleaseProbe ||
                 MonitorTopologyService.IsPresentationDisplay()) return;
             _nextReleaseProbe = Environment.TickCount64 + ExperienceSafetyIntervalMs;
             using var cancellation = new System.Threading.CancellationTokenSource();
             _releaseCheckCancellation = cancellation;
             try
             {
-                var update = await UpdateCheckService.CheckIfDueAsync(cancellation.Token);
-                if (update == null || cancellation.IsCancellationRequested ||
-                    System.Threading.Volatile.Read(ref _exitStarted) != 0) return;
+                // A successfully fetched release can be temporarily refused by
+                // the presentation boundary. Keep it until the existing
+                // check interval expires; do not make a new request per retry.
+                if (_pendingReleaseNotification != null && Environment.TickCount64 >= _pendingReleaseExpiresAt)
+                    _pendingReleaseNotification = null;
+                if (_pendingReleaseNotification == null)
+                {
+                    var found = await UpdateCheckService.CheckIfDueAsync(cancellation.Token);
+                    if (cancellation.IsCancellationRequested || !ReleaseNotificationsAllowed()) return;
+                    _pendingReleaseNotification = found;
+                    _pendingReleaseExpiresAt = Environment.TickCount64 + (long)UpdateCheckService.AutoCheckInterval.TotalMilliseconds;
+                }
+                if (_pendingReleaseNotification is not { } update) return;
+                if (!ReleaseNotificationsAllowed() || cancellation.IsCancellationRequested)
+                {
+                    _pendingReleaseNotification = null;
+                    return;
+                }
                 var settings = AppSettings.Load();
-                if (!settings.UpdateCheckEnabled || settings.LastNotifiedUpdateTag == update.Tag ||
-                    MonitorTopologyService.IsPresentationDisplay()) return;
-                ShowPrivateBalloon(5000, "OPSIS",
-                    string.Format(LocalizationManager.T("About.UpdateNewer"), update.Version), ToolTipIcon.Info);
-                AppSettings.Update(s => s.LastNotifiedUpdateTag = update.Tag);
+                if (!settings.UpdateCheckEnabled ||
+                    !UpdateCheckService.ShouldNotifyRelease(UpdateCheckService.CurrentVersion, update.Version,
+                        settings.LastNotifiedUpdateTag, _lastAcceptedRelease))
+                {
+                    _pendingReleaseNotification = null;
+                    return;
+                }
+                if (!ShowPrivateBalloon(5000, "OPSIS",
+                    string.Format(LocalizationManager.T("About.UpdateNewer"), update.Version), ToolTipIcon.Info))
+                    return;
+
+                // Only an accepted submission consumes this event. Retain the
+                // in-memory version even if settings persistence later fails.
+                _lastAcceptedRelease = update.Version;
+                _pendingReleaseNotification = null;
+                AppSettings.Update(s =>
+                {
+                    if (UpdateCheckService.ShouldNotifyRelease(UpdateCheckService.CurrentVersion,
+                        update.Version, s.LastNotifiedUpdateTag))
+                        s.LastNotifiedUpdateTag = update.Tag;
+                });
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-            catch (Exception ex) { RotatingLogger.Write("Release notification: " + ex.Message); }
+            catch (Exception ex) { RotatingLogger.Write("Release notification: " + ex.GetType().Name); }
             finally { _releaseCheckCancellation = null; }
         }
 
         // Privacy boundary for our own Windows toast/balloon messages. Windows and
         // third-party application notifications are outside Opsis' control.
-        private void ShowPrivateBalloon(int timeout, string title, string message, ToolTipIcon icon)
+        // True is accepted submission, not proof of on-screen display.
+        private bool ShowPrivateBalloon(int timeout, string title, string message, ToolTipIcon icon)
         {
-            if (MonitorTopologyService.IsPresentationDisplay()) return;
+            if (System.Threading.Volatile.Read(ref _exitStarted) != 0 ||
+                MonitorTopologyService.IsPresentationDisplay() || !_trayIcon.Visible) return false;
             _trayIcon.ShowBalloonTip(timeout, title, message, icon);
+            return true;
         }
 
         private void ShowMainWindow(string? page = null)

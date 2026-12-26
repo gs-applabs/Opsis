@@ -273,6 +273,14 @@ namespace MotionDesk.Services
             return Normalize(left).CompareTo(Normalize(right));
         }
 
+        internal static bool ShouldNotifyRelease(Version current, Version found, string? lastNotifiedTag, Version? acceptedInSession = null)
+        {
+            if (CompareProductVersions(found, current) <= 0 ||
+                (acceptedInSession != null && CompareProductVersions(found, acceptedInSession) <= 0)) return false;
+            return string.IsNullOrWhiteSpace(lastNotifiedTag) ||
+                !TryParseStableReleaseTag(lastNotifiedTag, out var seen) || CompareProductVersions(found, seen) > 0;
+        }
+
         public static bool TryParseVersion(string text, out Version version)
         {
             text = text.Trim().TrimStart('v', 'V');

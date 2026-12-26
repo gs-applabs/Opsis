@@ -6916,6 +6916,34 @@
       "decisions": "Reuse the existing dialog, list and checkbox patterns and the existing owners. Comparison, tagging and rule preview change nothing on the desktop; saving a variant never overwrites; tagging never writes to the tagged file.",
       "validation": "Release build and three local logic checks (13, 17 and 7 assertions). The new dialogs were not rendered or clicked.",
       "limitations": "No visual, DPI, keyboard or screen reader acceptance. New texts are English and Greek only, like neighbouring StudioText entries."
+    },
+    {
+      "id": "R5-OPS-RELEASE-NOTIFICATION-ADMISSION-20261226",
+      "kind": "nonvisual",
+      "target": "Existing tray release notification admission",
+      "paths": [
+        "src/Services/UpdateCheckService.cs",
+        "src/Widgets/TrayApplicationContext.cs",
+        "tests/Opsis.ExperienceSmoke/Program.cs",
+        "docs/design-reference-register.json",
+        "docs/merge-r41/README.md"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/caea77029a042ac075d95509a4ee7177c604a7bb/src/Widgets/TrayApplicationContext.cs",
+          "type": "Existing native tray owner",
+          "version": "caea77029a042ac075d95509a4ee7177c604a7bb"
+        },
+        {
+          "url": "https://github.com/gs-applabs/Opsis/blob/caea77029a042ac075d95509a4ee7177c604a7bb/src/Services/UpdateCheckService.cs",
+          "type": "Existing stable release and cadence policy",
+          "version": "caea77029a042ac075d95509a4ee7177c604a7bb"
+        }
+      ],
+      "assetRights": "No new assets or visual controls.",
+      "decisions": "Keep existing native balloon, title, body, tray icon and appearance. Defer refused delivery in memory within the existing interval; normalize release identity and record only accepted submissions.",
+      "validation": "Four regression assertions authored in existing experience smoke; no native execution.",
+      "limitations": "No new shared producer pin or custom UI adoption; real OS delivery, visual and host acceptance pending."
     }
   ]
 }
