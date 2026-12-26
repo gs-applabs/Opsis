@@ -87,3 +87,55 @@ test('#99 upgrade side by side and uninstall are explicit Windows QA gates',()=>
   assert.match(w,/windows-2025/);
   assert.match(w,/if: success\(\)/);
 });
+
+// Port of MIT-licensed OpsisMediaSuite/test/visualizer-recovery.test.js at 338c85f91229fc88d98f2dab071eccee2595b6d3.
+const V=require('../src/Music/suite-visualizers.js');
+
+function fakeGl(surface){
+ const state={lost:false};
+ const results={getParameter:name=>name==='MAX_VIEWPORT_DIMS'?[8192,8192]:8192,getShaderParameter:()=>true,getProgramParameter:()=>true,
+  getError:()=>'NO_ERROR',checkFramebufferStatus:()=>'FRAMEBUFFER_COMPLETE',isContextLost:()=>state.lost,getExtension:()=>null};
+ state.gl=new Proxy({},{get:(_,key)=>{
+  if(key==='drawingBufferWidth')return surface.width;
+  if(key==='drawingBufferHeight')return surface.height;
+  if(/^[A-Z0-9_]+$/.test(key))return key;
+  return results[key]||(()=>({}));
+ }});
+ return state;
+}
+
+test('a lost graphics context is rebuilt a bounded number of times',t=>{
+ const contexts=[];
+ const previousDocument=Object.getOwnPropertyDescriptor(globalThis,'document');
+ globalThis.document={createElement:()=>{const surface={width:0,height:0};surface.getContext=()=>{contexts.push(fakeGl(surface));return contexts.at(-1).gl;};return surface;}};
+ t.after(()=>{if(previousDocument)Object.defineProperty(globalThis,'document',previousDocument);else delete globalThis.document;});
+ const renderer=V.create(),mode=V.cinematicModes[0];
+ const ctx=new Proxy({},{get:(_,key)=>key==='getTransform'?undefined:/^create/.test(key)?()=>({addColorStop(){}}):()=>{},set:()=>true});
+ const frame=()=>{renderer.draw(mode,ctx,640,360,new Uint8Array(1024),new Uint8Array(1024).fill(128));return renderer.status().backend;};
+ assert.equal(frame(),'webgl2');
+ for(let loss=1;loss<=3;loss++){
+  contexts.at(-1).lost=true;
+  assert.equal(frame(),'legacy-canvas');
+  assert.equal(frame(),'webgl2','recovered after loss '+loss);
+ }
+ contexts.at(-1).lost=true;
+ assert.equal(frame(),'legacy-canvas');
+ assert.equal(frame(),'legacy-canvas','a GPU that keeps failing is left alone');
+ assert.equal(contexts.length,4);
+});
+
+test('shared renderer catalog and host stereo integration remain compatible',()=> {
+ const renderer=require('../src/Music/suite-visualizers.js');
+ assert.equal(renderer.baselineModes.length,20);
+ assert.equal(renderer.creativeAssets.length,10);
+ assert.equal(renderer.modes.length,30);
+ assert.equal(new Set(renderer.modes).size,30);
+ const settings=read('src/Music/MusicOverlaySettings.cs');
+ for(const mode of renderer.modes)assert.ok(settings.includes('"'+mode+'"'),mode);
+ assert.match(read('src/Music/WallpaperMusicSurface.cs'),/draw: renderer\.drawRegion/);
+ assert.match(read('src/Music/DesktopMusicController.cs'),/audible && settings\.Preset == VisualPreset\.StereoConstellation/);
+ assert.match(read('src/Services/AudioSpectrumService.cs'),/_privateInput\?\.CopyStereo\(left, right\) \?\? SharedLoopbackCapture\.CopyStereo/);
+ const wall=read('src/Music/wallpaper-music.js');
+ assert.match(wall,/if \(frame\.preview\) \{\s*\/\/ Explicit gallery preview/);
+ assert.match(wall,/left\?\.length === 256 && right\?\.length === 256/);
+});

@@ -1249,6 +1249,10 @@ void main(){
    if(surface){surface.width=surface.height=0;}
    surface=gl=program=vao=uniforms=signalTexture=stereoTexture=null;phase=0;clearHistory();budget.reset();actualWidth=actualHeight=0;status='legacy-canvas';
   }
+  // A driver restart or resume from sleep drops the context. Rebuild a few times;
+  // a GPU that keeps failing stays on the canvas renderer.
+  let losses=0;
+  function lose(){failureReason='WebGL context lost';release();failed=++losses>3;return false;}
   function init(){
    if(failed)return false;
    if(gl)return !gl.isContextLost();
@@ -1286,7 +1290,7 @@ void main(){
   }
   function draw(mode,ctx,x,y,w,h,f,t,p,stereo){
    if(!cinematicModes.includes(mode))return false;
-   if(!init()){if(gl?.isContextLost()){failureReason='WebGL context lost';release();failed=true;}return false;}
+   if(!init()){if(gl?.isContextLost())lose();return false;}
    try{
     const started=performance.now(),m=ctx.getTransform?.(),d=Math.max(1,Math.min(4,Math.hypot(m?.a??1,m?.b??0),Math.hypot(m?.c??0,m?.d??1)));
     const chosen=renderDimensions(w,h,d,budget.tier(),limitWidth,limitHeight),W=chosen.width,H=chosen.height;
@@ -1341,7 +1345,7 @@ void main(){
     status='webgl2';
     const next=renderDimensions(w,h,d,Math.min(budget.ceiling,budget.tier()+1),limitWidth,limitHeight);
     budget.observe(performance.now()-started,next.width>W||next.height>H);return true;
-   }catch(error){failureReason=String(error?.message||error).slice(0,2048);release();failed=true;return false;}
+   }catch(error){if(gl?.isContextLost())return lose();failureReason=String(error?.message||error).slice(0,2048);release();failed=true;return false;}
   }
   return {draw,release,status:()=>status,failureReason:()=>failureReason,resolution:()=>Object.freeze({width:actualWidth,height:actualHeight,tier:budget.tier(),ceiling:budget.ceiling}),setFeedbackAllowed(value){feedbackAllowed=enableFeedback&&value===true;if(!feedbackAllowed)clearFeedback();},feedback:()=>Object.freeze({active:feedbackTargets.length===2,frames:feedbackFrames,width:feedbackWidth,height:feedbackHeight,bytes:feedbackWidth*feedbackHeight*8}),resetPhase:()=>{phase=0;clearHistory();clearFeedback();budget.reset();actualWidth=actualHeight=0;status='legacy-canvas';}};
  }

@@ -6916,6 +6916,37 @@
       "decisions": "Reuse the existing dialog, list and checkbox patterns and the existing owners. Comparison, tagging and rule preview change nothing on the desktop; saving a variant never overwrites; tagging never writes to the tagged file.",
       "validation": "Release build and three local logic checks (13, 17 and 7 assertions). The new dialogs were not rendered or clicked.",
       "limitations": "No visual, DPI, keyboard or screen reader acceptance. New texts are English and Greek only, like neighbouring StudioText entries."
+    },
+    {
+      "id": "R5-OPS-SHARED-GL-RECOVERY-RECONCILE-20261226",
+      "kind": "design",
+      "target": "Shared Media Suite / Spectrum renderer context recovery",
+      "paths": [
+        "src/Music/suite-visualizers.js",
+        "tests/Session4.test.cjs",
+        "docs/design-reference-register.json"
+      ],
+      "sources": [
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/blob/338c85f91229fc88d98f2dab071eccee2595b6d3/renderer/shared-visualizers.js",
+          "type": "Canonical renderer",
+          "version": "04eb1559ae9c3e6eb7564059f1d773c3ccb2a149"
+        },
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/blob/338c85f91229fc88d98f2dab071eccee2595b6d3/test/visualizer-recovery.test.js",
+          "type": "Fake GL regression source",
+          "version": "af6b804ea508f7aef0e12270e02681a14d71e049"
+        },
+        {
+          "url": "https://github.com/gs-applabs/OpsisMediaSuite/blob/338c85f91229fc88d98f2dab071eccee2595b6d3/LICENSE",
+          "type": "MIT license",
+          "version": "6a9cf496a1a6e5047a738afdc64e44dd31a3b31d"
+        }
+      ],
+      "decisions": "Byte-identical canonical renderer after review of all three differing hunks; bounded loss recovery, preserve current 30 modes, host-only promotional mode, isolated input and reduced motion. Do not regress to older 26-mode pin.",
+      "validation": "Source comparison and authored adapted fake GL/catalog tests; not executed in this session.",
+      "limitations": "Native WebView2 GPU reset and physical GPU acceptance pending; no binary promotion.",
+      "assetRights": "Existing MIT shared renderer and MIT test; existing attribution unchanged."
     }
   ]
 }
