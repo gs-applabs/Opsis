@@ -241,3 +241,23 @@ test('late native desktop read cannot replace recovered canvas or other scene', 
     await work;
     assert.equal(run('fallbackWrites'),0);
 });
+
+
+test('equivalent host performance profiles retain per-monitor adaptive history', () => {
+    const { run } = fixture();
+    run(`applyReducedMotion = () => {}; resizeCanvas = () => {}; sendSignaturePolicy = () => {};
+        cfg.perf = { targetFps: 30, renderScale: 1, adaptive: true };
+        adaptiveScale = .625; frameCount = 42; frameIndex = 42; slowMs = 1200; fastMs = 0;
+        opsisSetPerf({ adaptive: true, renderScale: 1, targetFps: 30 });`);
+    assert.equal(run('adaptiveScale'), .625);
+    assert.equal(run('frameCount'), 42);
+    assert.equal(run('slowMs'), 1200);
+    run('opsisSetPerf({ targetFps: 60, renderScale: 1, adaptive: true })');
+    assert.equal(run('adaptiveScale'), 1);
+    assert.equal(run('frameCount'), 0);
+    assert.equal(run('slowMs'), 0);
+    run(`adaptiveScale = .75; frameCount = 20;
+        opsisSetPerf({ targetFps: 60, renderScale: 1, adaptive: false });`);
+    assert.equal(run('adaptiveScale'), 1);
+    assert.equal(run('frameCount'), 0);
+});

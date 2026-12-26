@@ -269,9 +269,15 @@ resizeCanvas();
 // 2.4.0: the C# side sends ONE profile (cfg.perf, from PerformanceProfile) that follows the hardware tier and the dynamic scaling; it is updated live by opsisSetPerf.
 window.opsisSetPerf = p => {
     const before = cfg.performanceMode;
+    const previous = cfg.perf;
+    const sameProfile = previous != null && p != null &&
+        Object.keys(previous).length === Object.keys(p).length &&
+        Object.keys(previous).every(key => Object.prototype.hasOwnProperty.call(p, key) && Object.is(previous[key], p[key]));
     cfg.perf = p;
     if (['High','Balanced','Low Power','Battery'].includes(p?.performanceMode)) cfg.performanceMode = p.performanceMode;
-    adaptiveScale = 1; resetFrameStats(); applyReducedMotion(); resizeCanvas(); sendSignaturePolicy();
+    // Repeated host notifications must not erase the monitor's adaptive history.
+    if (!sameProfile || before !== cfg.performanceMode) { adaptiveScale = 1; resetFrameStats(); }
+    applyReducedMotion(); resizeCanvas(); sendSignaturePolicy();
     if (before !== cfg.performanceMode) {
         clearInterval(audioTimer);
         if (!isPaused && cfg.mode !== 'Ancient Athens' && cfg.performanceMode !== 'Battery')
