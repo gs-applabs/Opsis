@@ -6810,6 +6810,12 @@ try
     Check(!SharedLoopbackCapture.CopyLatest(sharedTerminalSamples) && sharedTerminalSamples.All(v=>v==0) &&
         !SharedLoopbackCapture.IsAvailable && !SharedLoopbackCapture.HasRecentSignal,
         "shared audio terminal reads are silent before owner drain");
+    var terminalStereoLeft = Enumerable.Repeat((byte)255, AudioSpectrumService.VisualizerWaveformLength).ToArray();
+    var terminalStereoRight = Enumerable.Repeat((byte)0, AudioSpectrumService.VisualizerWaveformLength).ToArray();
+    Array.Fill(sharedTerminalSamples, 1f);
+    Check(!SharedLoopbackCapture.CopyLatest(sharedTerminalSamples, terminalStereoLeft, terminalStereoRight, out bool terminalStereoReady) &&
+        !terminalStereoReady && sharedTerminalSamples.All(v=>v==0) && terminalStereoLeft.All(v=>v==128) && terminalStereoRight.All(v=>v==128),
+        "terminal shared capture clears the entire synchronized mono/stereo snapshot");
     var terminalVolume = SystemControlService.GetVolumeSnapshot();
     Check(!terminalVolume.Available && SystemControlService.GetPowerPlans().Count==0,
         "terminal Quick Settings cannot admit endpoint or power-plan reads");
@@ -6823,6 +6829,10 @@ try
         var silentFrame = terminalSpectrum.GetVisualizerFrame();
         Check(silentFrame.Frequency.All(v=>v==0) && silentFrame.Waveform.All(v=>v==128),
             "terminal canvas spectrum and waveform are silent");
+        Array.Fill(terminalStereoLeft, (byte)255); Array.Fill(terminalStereoRight, (byte)0);
+        Check(terminalSpectrum.GetBands(terminalStereoLeft, terminalStereoRight, out bool terminalFrameStereo).All(v=>v==0) &&
+            !terminalFrameStereo && terminalStereoLeft.All(v=>v==128) && terminalStereoRight.All(v=>v==128),
+            "terminal spectrum clears paired channels without reopening capture");
         terminalSpectrum.SetActive(true);
         terminalSpectrum.Dispose();
         silentFrame = terminalSpectrum.GetVisualizerFrame();
@@ -6839,6 +6849,11 @@ try
         Check(!terminalInput.CopyLatest(terminalSamples) && terminalSamples.All(v=>v==0) &&
             terminalInput.TerminalResourcesReleased,
             "private visualizer input refuses terminal admission without opening a device or retry timer");
+        Array.Fill(terminalSamples, 1f); Array.Fill(terminalStereoLeft, (byte)255); Array.Fill(terminalStereoRight, (byte)0);
+        Check(!terminalInput.CopyLatest(terminalSamples, terminalStereoLeft, terminalStereoRight, out bool terminalPrivateStereo) &&
+            !terminalPrivateStereo && terminalSamples.All(v=>v==0) && terminalStereoLeft.All(v=>v==128) && terminalStereoRight.All(v=>v==128) &&
+            terminalInput.TerminalResourcesReleased,
+            "terminal private mono/stereo snapshot is neutral and never falls back to another capture owner");
     }
     Console.WriteLine($"COMPLETE {passed} validated assertions");
 }

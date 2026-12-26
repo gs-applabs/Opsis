@@ -50,6 +50,18 @@ internal sealed class VisualizerInputCapture : IDisposable
         }
     }
 
+    // Keep an explicitly selected input isolated, with one lock per snapshot.
+    internal bool CopyLatest(float[] destination, byte[] left, byte[] right, out bool stereoReady)
+    {
+        lock (gate)
+        {
+            bool captured = CopyLatest(destination);
+            stereoReady = captured && CopyStereo(left, right);
+            if (!stereoReady) StereoSampleRing.Clear(left, right);
+            return captured;
+        }
+    }
+
     internal bool CopyStereo(byte[] left, byte[] right)
     {
         lock (gate)

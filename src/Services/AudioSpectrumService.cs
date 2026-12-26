@@ -91,8 +91,15 @@ namespace MotionDesk.Services
         // Επιστρέφει BandCount τιμές 0..1 (dB-scaled). Αν το loopback capture απέτυχε να
         // αρχικοποιηθεί (π.χ. καμία συσκευή ήχου), επιστρέφει όλα μηδέν αντί να πετάξει exception
         // — ο caller απλά βλέπει επίπεδες μπάρες, όχι crash.
-        public float[] GetBands()
+        public float[] GetBands() => GetBands(null, null, out _);
+
+        internal float[] GetBands(byte[]? left, byte[]? right, out bool stereoReady)
         {
+            if ((left == null) != (right == null) ||
+                left != null && (left.Length != VisualizerWaveformLength || right!.Length != VisualizerWaveformLength))
+                throw new ArgumentException("Unexpected stereo visualizer buffer size.");
+            stereoReady = false;
+            if (left != null) StereoSampleRing.Clear(left, right!);
             if (_disposed || !_acquired || RuntimeSessionPolicy.IsTerminating) { ClearFrame(); return _bands; }
 
             // Bluetooth/HDMI device reconnect: fade from silence into the new live
@@ -103,7 +110,15 @@ namespace MotionDesk.Services
                 _captureGeneration = generation;
                 _resumeFade = 0f;
             }
-            if (!(_privateInput?.CopyLatest(_samples) ?? SharedLoopbackCapture.CopyLatest(_samples)))
+            bool captured;
+            if (left != null)
+            {
+                captured = _privateInput != null
+                    ? _privateInput.CopyLatest(_samples, left, right!, out stereoReady)
+                    : SharedLoopbackCapture.CopyLatest(_samples, left, right!, out stereoReady);
+            }
+            else captured = _privateInput?.CopyLatest(_samples) ?? SharedLoopbackCapture.CopyLatest(_samples);
+            if (!captured)
             {
                 ClearFrame();
                 return _bands;

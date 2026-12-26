@@ -107,6 +107,18 @@ internal static class SharedLoopbackCapture
         }
     }
 
+    // Hold the existing capture lock across mono and paired-channel copies.
+    internal static bool CopyLatest(float[] dest, byte[] left, byte[] right, out bool stereoReady)
+    {
+        lock (Sync)
+        {
+            bool captured = CopyLatest(dest);
+            stereoReady = captured && CopyStereo(left, right);
+            if (!stereoReady) StereoSampleRing.Clear(left, right);
+            return captured;
+        }
+    }
+
     internal static bool CopyStereo(byte[] left, byte[] right)
     {
         lock (Sync)

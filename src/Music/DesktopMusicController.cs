@@ -185,9 +185,11 @@ internal sealed class DesktopMusicController : IDisposable
                 }
                 else
                 {
-                    var bands = spectrum?.GetBands() ?? Silence;
+                    bool stereo = false;
+                    bool requestStereo = audible && settings.Preset == VisualPreset.StereoConstellation;
+                    var bands = spectrum == null ? Silence : spectrum.GetBands(
+                        requestStereo ? stereoLeft : null, requestStereo ? stereoRight : null, out stereo);
                     spectrum?.CopyVisualizerFrame(frequency, waveform);
-                    bool stereo = audible && settings.Preset == VisualPreset.StereoConstellation && spectrum?.TryCopyStereoFrame(stereoLeft, stereoRight) == true;
                     if (!stereo) StereoSampleRing.Clear(stereoLeft, stereoRight);
                     _ = surface.RenderAsync(display, settings, snapshot, bands, preview && !audible && snapshot == null,
                         spectrum == null ? null : frequency, spectrum == null ? null : waveform,

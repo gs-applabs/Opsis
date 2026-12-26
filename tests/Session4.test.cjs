@@ -134,6 +134,8 @@ test('shared renderer catalog and host stereo integration remain compatible',()=
  for(const mode of renderer.modes)assert.ok(settings.includes('"'+mode+'"'),mode);
  assert.match(read('src/Music/WallpaperMusicSurface.cs'),/draw: renderer\.drawRegion/);
  assert.match(read('src/Music/DesktopMusicController.cs'),/audible && settings\.Preset == VisualPreset\.StereoConstellation/);
+ assert.match(read('src/Music/DesktopMusicController.cs'),/spectrum\.GetBands\(\s*requestStereo \? stereoLeft : null, requestStereo \? stereoRight : null, out stereo\)/);
+ assert.match(read('src/Services/AudioSpectrumService.cs'),/_privateInput\.CopyLatest\(_samples, left, right!, out stereoReady\)\s*:\s*SharedLoopbackCapture\.CopyLatest/);
  assert.match(read('src/Services/AudioSpectrumService.cs'),/_privateInput\?\.CopyStereo\(left, right\) \?\? SharedLoopbackCapture\.CopyStereo/);
  const wall=read('src/Music/wallpaper-music.js');
  assert.match(wall,/if \(frame\.preview\) \{\s*\/\/ Explicit gallery preview/);
