@@ -139,12 +139,22 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
         status.TextAlign=ContentAlignment.TopLeft;
         var progress=new ProgressBar{Name="portable-progress",Dock=DockStyle.Fill,Margin=Padding.Empty,Height=12,Style=ProgressBarStyle.Marquee,
             MarqueeAnimationSpeed=0,Visible=false,AccessibleName=T("Backup operation in progress","Επεξεργασία αντιγράφου")};
-        var footer=new FlowLayoutPanel{Name="portable-footer",Dock=DockStyle.Fill,Margin=Padding.Empty,AutoSize=false,
-            FlowDirection=FlowDirection.RightToLeft,WrapContents=true};
-        var close=new Button{Name="portable-close",Text=T("Cancel","Ακύρωση"),AutoSize=true,DialogResult=DialogResult.Cancel};
+        // One deterministic native footer row: unused space, action, close.
+        // Flow wrapping can briefly retain the old caption's geometry when
+        // an asynchronous import changes both button captions.
+        var footer=new TableLayoutPanel{Name="portable-footer",Dock=DockStyle.Fill,Margin=Padding.Empty,
+            AutoSize=false,ColumnCount=3,RowCount=1,RightToLeft=RightToLeft.No,
+            GrowStyle=TableLayoutPanelGrowStyle.FixedSize};
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        footer.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+        var close=new Button{Name="portable-close",Text=T("Cancel","Ακύρωση"),AutoSize=true,
+            Anchor=AnchorStyles.Right,DialogResult=DialogResult.Cancel};
         var action=new Button{Name="portable-action",AutoSize=true,Enabled=false,CausesValidation=false,
+            Anchor=AnchorStyles.Right,
             Text=importing?T("Authenticate and stage","Έλεγχος και εισαγωγή"):T("Export encrypted file","Εξαγωγή κρυπτογραφημένου αρχείου")};
-        footer.Controls.Add(close);footer.Controls.Add(action);
+        footer.Controls.Add(action,1,0);footer.Controls.Add(close,2,0);
         // Native table owns every child width and position. Only row heights
         // are measured, and the terminal rows never depend on their prior bounds.
         scroll.Controls.Add(content);
@@ -168,8 +178,9 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
                 int measured=TextRenderer.MeasureText(status.Text,status.Font,new Size(textWidth,32767),
                     TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height;
                 int statusHeight=Math.Max(status.Font.Height*2+8,measured+status.Font.Height+8)+status.Padding.Vertical;
-                int footerHeight=Math.Max(footer.GetPreferredSize(new Size(width,0)).Height,
-                    footer.Controls.Cast<Control>().Max(c=>c.GetPreferredSize(Size.Empty).Height+c.Margin.Vertical)+footer.Padding.Vertical);
+                // The footer is a single native row: use its children's
+                // actual preferred heights, not the previous container height.
+                int footerHeight=footer.Controls.Cast<Control>().Max(c=>c.GetPreferredSize(Size.Empty).Height+c.Margin.Vertical)+footer.Padding.Vertical;
                 int progressHeight=progress.Visible?Math.Max(12,DeviceDpi*12/96):0;
                 if(body.RowStyles[1].Height!=statusHeight)body.RowStyles[1].Height=statusHeight;
                 if(body.RowStyles[2].Height!=progressHeight)body.RowStyles[2].Height=progressHeight;
@@ -204,6 +215,8 @@ internal sealed class PortableSettingsBackupDialog : AppDialog
         // not a second geometry owner. Native table layout updates child widths.
         SizeChanged+=(_,_)=>FitAfterResize();
         status.FontChanged+=(_,_)=>FitAfterResize();
+        action.TextChanged+=(_,_)=>FitAfterResize();
+        close.TextChanged+=(_,_)=>FitAfterResize();
         progress.VisibleChanged+=(_,_)=>FitAfterResize();
         Shown+=(_,_)=>FitAfterResize();
         bool Ready()=>!string.IsNullOrWhiteSpace(path.Text)&&

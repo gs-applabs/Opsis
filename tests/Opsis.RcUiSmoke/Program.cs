@@ -520,11 +520,13 @@ internal static class Program
                             var editor=AllControls(importDialog).Single(x=>x.Name=="portable-content");
                             // The dialog queues a second fit after a resize, so allow it a bounded
                             // time to settle; a layout that stays wrong still fails.
+                            var close=AllControls(importDialog).Single(x=>x.Name=="portable-close");
                             bool Settled()
                             {
                                 int innerWidth=status.Parent!.ClientSize.Width-status.Parent.Padding.Horizontal;
-                                return status.Width==innerWidth&&footer.Width==innerWidth&&editor.Width==innerWidth&&
-                                    editor.Bottom<=status.Top&&status.Bottom<=footer.Top&&footer.ClientRectangle.Contains(action.Bounds);
+                                return footer is TableLayoutPanel&&status.Width==innerWidth&&footer.Width==innerWidth&&editor.Width==innerWidth&&
+                                    editor.Bottom<=status.Top&&status.Bottom<=footer.Top&&footer.ClientRectangle.Contains(action.Bounds)&&
+                                    footer.ClientRectangle.Contains(close.Bounds)&&!action.Bounds.IntersectsWith(close.Bounds);
                             }
                             bool settled=PumpUntil(Settled);
                             Console.WriteLine($"TRACE portable staged resize {language} {width}: settled={settled}, status={status.Bounds}, editor={editor.Bounds}, footer={footer.Bounds}, action={action.Bounds}, parent={status.Parent!.ClientSize}, padding={status.Parent.Padding.Horizontal}, enabled={action.Enabled}, snapshot={importDialog.ImportedSnapshot!=null}");
