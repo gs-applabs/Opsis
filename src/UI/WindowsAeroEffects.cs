@@ -62,6 +62,43 @@ internal static class WindowsAeroEffects
     internal sealed record FrameResult(bool Accepted,string Detail);
     // Shared own-window frame contract, used by production caption and live
     // material sample. Successful API readback is not a pixel/blur guarantee.
+    internal static FrameResult RequestOwnFrame(Form form,int material,int top)
+    {
+        if(form.IsDisposed||form.Disposing||!form.IsHandleCreated)return new(false,"Window handle unavailable");
+#if SIGNATURE_COMPOSITION_PREVIEW
+        // Same per-form material lease as the shared full/secondary frame.
+        // Preserve the host's additional admission policy and diagnostic.
+        if(material is not (2 or 3)||top<0||top>1024)
+        {
+            Opsis.UI.GlassBackdrop.ApplyCaption(form,null,0);
+            return new(false,"Unsupported material or extent");
+        }
+        var host=ObserveHost();
+        if(!host.Permitted||!host.BackdropSupported||host.Composition!=true)
+        {
+            Opsis.UI.GlassBackdrop.ApplyCaption(form,null,0);
+            return new(false,"Material suspended or DWM composition unavailable");
+        }
+        bool accepted=Opsis.UI.GlassBackdrop.ApplyCaption(form,material,top);
+        return new(accepted,accepted?
+            "Backdrop readback and frame extension accepted; visibility depends on composition":
+            "Shared backdrop ownership, runtime policy or frame request refused");
+#else
+        return RequestOwnFrame(form.Handle,material,top);
+#endif
+    }
+    internal static void ClearOwnFrame(Form form,bool mica=false)
+    {
+        if(form.IsDisposed||form.Disposing||!form.IsHandleCreated)return;
+#if SIGNATURE_COMPOSITION_PREVIEW
+        if(mica){RequestOwnFrame(form,2,0);return;}
+        Opsis.UI.GlassBackdrop.ApplyCaption(form,null,0);
+#else
+        TryExtendFrame(form.Handle,0);
+        GlassBlur.TryApplySystemBackdrop(form.Handle,mica?2:1);
+#endif
+    }
+
     internal static FrameResult RequestOwnFrame(IntPtr hwnd,int material,int top)
     {
         if(hwnd==IntPtr.Zero)return new(false,"Window handle unavailable");

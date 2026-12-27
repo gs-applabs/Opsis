@@ -52,10 +52,10 @@ internal sealed class AeroNativeMaterialSample : Form
         WindowsAeroEffects.FrameResult result;
         if(_material.SelectedIndex==2)
         {
-            WindowsAeroEffects.TryExtendFrame(Handle,0);GlassBlur.TryApplySystemBackdrop(Handle,1);
+            WindowsAeroEffects.ClearOwnFrame(this);
             result=new(false,"Solid comparison selected / Συμπαγής εμφάνιση");
         }
-        else result=WindowsAeroEffects.RequestOwnFrame(Handle,_material.SelectedIndex==0?3:2,top);
+        else result=WindowsAeroEffects.RequestOwnFrame(this,_material.SelectedIndex==0?3:2,top);
         BackColor=result.Accepted?Color.Black:SystemInformation.HighContrast?SystemColors.Control:UiTheme.Surface;
         _body.BackColor=SystemInformation.HighContrast?SystemColors.Window:UiTheme.Surface;
         _status.ForeColor=SystemInformation.HighContrast?SystemColors.WindowText:UiTheme.TextPrimary;

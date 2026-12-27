@@ -250,11 +250,10 @@ public class EraChromeWindow : Form
         // or the WinForms client remains opaque. No whole-window opacity.
         // A shared native request verifies the actual backdrop attribute;
         // the deterministic caption remains available when this fails.
-        _aeroFrameExtended=glass&&WindowsAeroEffects.RequestOwnFrame(Handle,3,D(CurrentPalette.Height)).Accepted;
+        _aeroFrameExtended=glass&&WindowsAeroEffects.RequestOwnFrame(this,3,D(CurrentPalette.Height)).Accepted;
         if(!glass)
         {
-            WindowsAeroEffects.TryExtendFrame(Handle,0);
-            GlassBlur.TryApplySystemBackdrop(Handle,mica?2:1);
+            WindowsAeroEffects.ClearOwnFrame(this,mica);
         }
         _lastFrameState=WindowState;
         int corner=_customFrame?CornerPreference(_chromeEra,WindowState==FormWindowState.Maximized):0;
