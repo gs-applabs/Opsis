@@ -15,6 +15,9 @@ namespace MotionDesk.Widgets
         private MotionDesk.Containers.ContainerHost? _nativeContainers;
         private Opsis.Containers.PipeServer? _controlPipe;
         private readonly NotifyIcon _trayIcon = null!;
+#if SIGNATURE_COMPOSITION_PREVIEW
+        private readonly Opsis.UI.NotificationRouter _notifications = new();
+#endif
         private Icon? _ownedTrayIcon;
         private string _appliedTrayStyle="Original";
         private static readonly string[] TrayStyles = { "Original", "Information", "Shield", "Warning", "Question" };
@@ -982,9 +985,17 @@ namespace MotionDesk.Widgets
                 var settings = AppSettings.Load();
                 if (!settings.UpdateCheckEnabled || settings.LastNotifiedUpdateTag == update.Tag ||
                     MonitorTopologyService.IsPresentationDisplay()) return;
-                ShowPrivateBalloon(5000, "OPSIS",
-                    string.Format(LocalizationManager.T("About.UpdateNewer"), update.Version), ToolTipIcon.Info);
-                AppSettings.Update(s => s.LastNotifiedUpdateTag = update.Tag);
+                var title = "OPSIS";
+                var body = string.Format(LocalizationManager.T("About.UpdateNewer"), update.Version);
+#if SIGNATURE_COMPOSITION_PREVIEW
+                var message = new Opsis.UI.NotificationMessage("spectrum:release:" + update.Tag, title, body);
+                var result = _notifications.Present(message, Opsis.UI.NotificationChannel.WindowsBalloon,
+                    _ => false, _ => ShowPrivateBalloon(5000, title, body, ToolTipIcon.Info));
+                if (result is Opsis.UI.NotificationResult.Accepted or Opsis.UI.NotificationResult.Duplicate)
+#else
+                if (ShowPrivateBalloon(5000, title, body, ToolTipIcon.Info))
+#endif
+                    AppSettings.Update(s => s.LastNotifiedUpdateTag = update.Tag);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
             catch (Exception ex) { RotatingLogger.Write("Release notification: " + ex.Message); }
@@ -993,10 +1004,26 @@ namespace MotionDesk.Widgets
 
         // Privacy boundary for our own Windows toast/balloon messages. Windows and
         // third-party application notifications are outside Opsis' control.
-        private void ShowPrivateBalloon(int timeout, string title, string message, ToolTipIcon icon)
+        private bool ShowPrivateBalloon(int timeout, string title, string message, ToolTipIcon icon)
         {
-            if (MonitorTopologyService.IsPresentationDisplay()) return;
+            if (System.Threading.Volatile.Read(ref _exitStarted) != 0 ||
+                MonitorTopologyService.IsPresentationDisplay() || _trayIcon is null ||
+                !_trayIcon.Visible || _trayIcon.Icon is null) return false;
+#if SIGNATURE_COMPOSITION_PREVIEW
+            var severity = icon switch
+            {
+                ToolTipIcon.Warning => Opsis.UI.NotificationSeverity.Warning,
+                ToolTipIcon.Error => Opsis.UI.NotificationSeverity.Error,
+                _ => Opsis.UI.NotificationSeverity.Information
+            };
+            // Transient events retain the host's existing admission/cooldown.
+            // Only releases have a stable deduplication identity at this boundary.
+            return Opsis.UI.WindowsBalloon.TryShow(_trayIcon,
+                new Opsis.UI.NotificationMessage("spectrum:transient", title, message, severity), timeout);
+#else
             _trayIcon.ShowBalloonTip(timeout, title, message, icon);
+            return true;
+#endif
         }
 
         private void ShowMainWindow(string? page = null)
