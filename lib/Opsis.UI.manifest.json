@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "version": "0.7.0",
+  "assemblyName": "Opsis.UI",
+  "assemblyVersion": "0.1.0.0",
+  "fileVersion": "0.7.0.0",
+  "targetFramework": "net11.0-windows",
+  "sha256": "1a0abf38ad63c0a3f3bf21ad08ef781cad621320c6d2e2669082027ee36a86f9",
+  "gitBlob": "f479cd7ef1e66ce2b86b8ffd2f25ce74021b9d66",
+  "source": "d96d01df75d681255cb981ecb022971816c794ea",
+  "run": "52057591603",
+  "consumerSource": "04816965d52e71d4f79da5208412cbb9ae0b2448",
+  "release": "https://github.com/gs-applabs/Opsis.UI-public/releases/tag/v0.7.0",
+  "releaseCommit": "b02a784beb7c1badc1364a7126b7bcf64a08f1c4",
+  "status": "stable-core-library",
+  "rollback": {
+    "sourceCommit": "04816965d52e71d4f79da5208412cbb9ae0b2448",
+    "sha256": "84fa9cb89627af87c28f467403c48f24ec43db8c8d0aca319652470b4f914737"
+  }
+}

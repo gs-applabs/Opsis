@@ -1722,6 +1722,21 @@
       "validation": "52G run 50580688056 failed required decisions; 52H run 50580788800 failed append-only validation. New immediate and aggregate checks required.",
       "limitations": "This is documentation of a prior metadata process error, not retroactive certification or a change to the original run results.",
       "assetRights": "No new assets."
+    },
+    {
+      "id": "R5-UI070-STABLE-ADOPTION-20261227",
+      "kind": "nonvisual",
+      "target": "Official OPSIS.UI v0.7.0 stable WinForms dependency",
+      "paths": [
+        "lib/Opsis.UI.dll",
+        "Opsis.csproj",
+        "lib/Opsis.UI.manifest.json"
+      ],
+      "reason": "Replace the already integrated shared dependency with the exact owner-authorized stable binary. No UI layout, graphics, theme assets, artwork, or control redesign.",
+      "decisions": "Keep the frozen 0.1.0.0 ABI and the hash gate; use exact tested release bytes; coordinate host and plugins to share one library. Preserve optional Composition path and approved visual settings.",
+      "validation": "Run 52057591603 verified the host and both plugins with these exact bytes. Post-adoption normal build and installed lifecycle still pending.",
+      "limitations": "Not a product release or physical visual acceptance; old plugin packages cannot be mixed with the new host hash.",
+      "assetRights": "MIT upstream shared library; no new artwork."
     }
   ]
 }

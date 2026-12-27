@@ -86,3 +86,9 @@
 ## Όρια / κριτήρια αποδοχής
 
 Δεν έχει πραγματοποιηθεί Windows/.NET 11 compile, tests, CI, έλεγχος DLL 1.0.0.0 σε εγκατεστημένα plugins ή build Inno Setup. Το αρχείο δεν αποτελεί εγκαταστάτη ούτε τελική έκδοση. Οι 8 μερικές καταστάσεις και οι 40 εκκρεμότητες δεν πρέπει να δηλώνονται ως ολοκληρωμένες.
+
+## OPSIS.UI 0.7.0 — stable host adoption (27/12/2026)
+
+Η κανονική μεταγλώττιση του host χρησιμοποιεί πλέον το ακριβές DLL της σταθερής v0.7.0 (SHA-256 `1a0abf38ad63c0a3f3bf21ad08ef781cad621320c6d2e2669082027ee36a86f9`). Διατηρούνται ABI 0.1.0.0, ο έλεγχος SHA-256, ο υπάρχων loader και η ξεχωριστή πειραματική Composition. Run 52057591603 πιστοποίησε τα ίδια bytes πριν από την αλλαγή pin. Δεν δημοσιεύεται νέα έκδοση OPSIS Spectrum. Η μετάβαση των plugins και ο έλεγχος εγκατάστασης παραμένουν ξεχωριστά.
+
+<!-- R5-CONTINUITY {"id":"R5-OPSIS-UI070-STABLE-ADOPTION-20261227","baseline":"04816965d52e71d4f79da5208412cbb9ae0b2448","requirements":["UI-PRODUCER","CORE-04"],"existing":"Host already uses shared WinForms DLL; prior production hash pinned.","delta":"Replace normal-build DLL and SHA with exact stable release, record provenance and rollback.","paths":["Opsis.csproj","lib/Opsis.UI.dll","lib/Opsis.UI.manifest.json","docs/design-reference-register.json"],"tests":"Exact bytes accepted in run 52057591603, post-pin normal build pending.","limitations":"No application publication, physical or installer acceptance."} -->
