@@ -148,22 +148,18 @@ internal static class WindowsAeroEffects
                 mode=="Follow"?"Follow Windows":"DWM requests accepted: "+mode+" (set-only)";
         }
     }
+#if !SIGNATURE_COMPOSITION_PREVIEW
     private sealed class SecondaryLease
     {
         internal IntPtr Handle;
-#if SIGNATURE_COMPOSITION_PREVIEW
-        // New shared source candidate only. Production remains on its exact
-        // certified binary and legacy lease until the unified candidate passes.
-        internal readonly Opsis.UI.SystemBackdropLease Lease=new();
-#else
         internal readonly AeroBackdropLease Lease=new();
-#endif
     }
     private static readonly ConditionalWeakTable<Form, SecondaryLease> Owned = new();
     private static void ForgetSecondaryHandle(object? sender,EventArgs e)
     {
         if(sender is Form form)Owned.Remove(form);
     }
+#endif
     internal static bool Requested
     {
         get
@@ -190,6 +186,10 @@ internal static class WindowsAeroEffects
     internal static void ApplySecondary(Form f)
     {
         if (!f.IsHandleCreated || f.IsDisposed || f.Disposing) return;
+#if SIGNATURE_COMPOSITION_PREVIEW
+        // Single shared per-form owner for primary Glass and secondary EPIFANEIA.
+        Opsis.UI.GlassBackdrop.ApplySecondary(f, Effective);
+#else
         // HandleDestroyed is the generation boundary, not the numeric HWND.
         // Reinstall one static handler only; the weak table does not root forms.
         f.HandleDestroyed-=ForgetSecondaryHandle;
@@ -202,5 +202,6 @@ internal static class WindowsAeroEffects
         int? Read()=>CurrentGeneration()&&TryRead(handle,out int value)?value:null;
         bool Write(int value)=>CurrentGeneration()&&GlassBlur.TryApplySystemBackdrop(handle,value);
         state.Lease.Refresh(Effective,Read(),Write,Read);
+#endif
     }
 }
