@@ -151,7 +151,13 @@ internal static class WindowsAeroEffects
     private sealed class SecondaryLease
     {
         internal IntPtr Handle;
+#if SIGNATURE_COMPOSITION_PREVIEW
+        // New shared source candidate only. Production remains on its exact
+        // certified binary and legacy lease until the unified candidate passes.
+        internal readonly Opsis.UI.SystemBackdropLease Lease=new();
+#else
         internal readonly AeroBackdropLease Lease=new();
+#endif
     }
     private static readonly ConditionalWeakTable<Form, SecondaryLease> Owned = new();
     private static void ForgetSecondaryHandle(object? sender,EventArgs e)
