@@ -1,5 +1,9 @@
 # CLAUDE.md — OPSIS Desktop Customization 2.8.0.2500 / R10
 
+## 0. Mandatory first read
+
+Before any project document or work, read the current [APPLICATION-CAPABILITIES.md](https://github.com/gs-applabs/gs-applabs/blob/main/APPLICATION-CAPABILITIES.md) from central main. Follow the registry's source/branch preflight, deduplication and end-of-session update contract; then follow local AGENTS.md and master roadmap. This applies to every Claude session and branch.
+
 > This repository is a **QA handoff reconstructed from user-provided source ZIP snapshots**, NOT the official GitHub commit history. All commits tagged `[RECONSTRUCTED source snapshot]` are review artifacts only. The last product code checkpoint is **R10**; the last handoff commit changes only documentation.
 >
 > Do not report a release, Windows installer, verified plugin sandbox or passing .NET build until the corresponding real Windows checks complete. This is **preview source**.
